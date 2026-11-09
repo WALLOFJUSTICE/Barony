@@ -2737,6 +2737,14 @@ int generateDungeon(char* levelset, Uint32 seed)
 						// pick random location across all map.
 						x = 2 + (map_rng.rand() % tempMap->width) * tempMap->width;
 						y = 2 + (map_rng.rand() % tempMap->height) * tempMap->height;
+						while ( x + tempMap->width >= map.width )
+						{
+							x = 2 + (map_rng.rand() % tempMap->width) * tempMap->width;
+						}
+						while ( y + tempMap->height >= map.height )
+						{
+							y = 2 + (map_rng.rand() % tempMap->height) * tempMap->height;
+						}
 					}
 					else if ( secretlevelexit && c == 1 )
 					{
@@ -2857,6 +2865,11 @@ int generateDungeon(char* levelset, Uint32 seed)
 			node_t* subRoomNode = nullptr;
 			int subroomLogCount = 0;
 			static char submapLogMsg[256] = "";
+
+#ifndef NDEBUG
+			printlog("[MAP GENERATOR]: Picked room at index %d, x: %d, y: %d, levelnum: %d, levelnum2: %d", c, x, y, levelnum, levelnum2);
+#endif
+
 			if ( (((c == 1 && !secretlevelexit) || (c == 3 && secretlevelexit)) && treasureRoomLevel)
 				&& treasureRoomLevel->innerSubRooms.find(levelnum2) != treasureRoomLevel->innerSubRooms.end()
 				&& treasureRoomLevel->innerSubRooms[levelnum2].count > 0 )
@@ -8932,6 +8945,13 @@ int generateDungeon(char* levelset, Uint32 seed)
 
 	printlog("successfully generated a dungeon with %d rooms, %d monsters, %d gold, %d items, %d decorations.\n", roomcount, nummonsters, numGenGold, numGenItems, numGenDecorations);
 	//messagePlayer(0, "successfully generated a dungeon with %d rooms, %d monsters, %d gold, %d items, %d decorations.", roomcount, nummonsters, numGenGold, numGenItems, numGenDecorations);
+
+	//static Uint32 tmpSeed = 0;
+	//std::string tmpBuf = "/setmapseed ";
+	//tmpBuf += std::to_string(tmpSeed);
+	//consoleCommand(tmpBuf.c_str());
+	//++tmpSeed;
+
 	return secretlevelexit;
 }
 
