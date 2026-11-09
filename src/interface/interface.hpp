@@ -1036,6 +1036,16 @@ public:
 			ETERNAL_SHRINE_STATE_ACTIVE2,
 			ETERNAL_SHRINE_STATE_END
 		};
+		enum EternalItemActions_t
+		{
+			ETERNAL_ITEM_NONE,
+			ETERNAL_ITEM_OK,
+			ETERNAL_ITEM_UNIDENTIFIED,
+			ETERNAL_ITEM_INVALID,
+			ETERNAL_ITEM_SPELL_NO_ASCENSION,
+			ETERNAL_ITEM_SPELL_NO_PIPS,
+			ETERNAL_ITEM_SPELL_ASCENSION_LEARNED,
+		};
 
 		static const int ETERNALSHRINE_SLOT_SEND = -1;
 
@@ -1118,7 +1128,7 @@ public:
 		const int getSelectedEternalShrineX() const { return selectedEternalShrineSlotX; }
 		const int getSelectedEternalShrineY() const { return selectedEternalShrineSlotY; }
 		Frame* getEternalShrineSlotFrame(int x, int y) const;
-		bool inventoryItemAllowedInGUI(Item* item);
+		bool inventoryItemAllowedInGUI(Item* item, EternalItemActions_t* outActionType = nullptr);
 		//void setItemDisplayNameAndPrice(Item* item, bool isTooltipForResultPotion, bool isTooltipForRecipe);
 		bool warpMouseToSelectedEternalShrineItem(Item * snapToItem, Uint32 flags);
 		bool itemIsFromGUI(Item * item);
@@ -1153,15 +1163,6 @@ public:
 		std::vector<std::pair<Uint32, AssistNotification_t>> notifications;
 		AssistNotification_t* addNotification(std::string _title, std::string _body, std::string _img, AssistNotification_t::NotificationTypes _notifType);*/
 
-		enum EternalItemActions_t
-		{
-			ETERNAL_ITEM_NONE,
-			ETERNAL_ITEM_OK,
-			ETERNAL_ITEM_UNIDENTIFIED,
-			ETERNAL_ITEM_INVALID,
-			ETERNAL_ITEM_NOTHING_TO_CLAIM,
-			ETERNAL_ITEM_FLAG_DISABLED,
-		};
 		EternalItemActions_t itemActionType = ETERNAL_ITEM_NONE;
 		real_t animInvalidAction = 0.0;
 		Uint32 animInvalidActionTicks = 0;

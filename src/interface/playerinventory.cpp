@@ -10716,11 +10716,30 @@ void Player::Inventory_t::updateInventory()
 					{
 						if ( eternalShrineGUI.isInteractable )
 						{
-							if ( !(eternalShrineGUI.sendItem1Uid != 0 && bCompactView)
-								&& !(bCompactView && !eternalShrineGUI.bSendItemAllowed) )
+							if ( !(eternalShrineGUI.sendItem1Uid != 0 && players[player]->bUseCompactGUIWidth())
+								&& !(players[player]->bUseCompactGUIWidth() && !eternalShrineGUI.bSendItemAllowed) )
 							{
-								tooltipOpen = true;
-								players[player]->hud.updateFrameTooltip(item, tooltipCoordX, tooltipCoordY, justify);
+								if ( players[player]->bUseCompactGUIWidth() )
+								{
+									GenericGUIMenu::EternalShrineGUI_t::EternalItemActions_t action = GenericGUIMenu::EternalShrineGUI_t::ETERNAL_ITEM_INVALID;
+									eternalShrineGUI.inventoryItemAllowedInGUI(item, &action);
+									if ( action == GenericGUIMenu::EternalShrineGUI_t::ETERNAL_ITEM_SPELL_ASCENSION_LEARNED
+										|| action == GenericGUIMenu::EternalShrineGUI_t::ETERNAL_ITEM_SPELL_NO_ASCENSION
+										|| action == GenericGUIMenu::EternalShrineGUI_t::ETERNAL_ITEM_SPELL_NO_PIPS )
+									{
+										// hide tooltip in favor of error msg
+									}
+									else
+									{
+										tooltipOpen = true;
+										players[player]->hud.updateFrameTooltip(item, tooltipCoordX, tooltipCoordY, justify);
+									}
+								}
+								else
+								{
+									tooltipOpen = true;
+									players[player]->hud.updateFrameTooltip(item, tooltipCoordX, tooltipCoordY, justify);
+								}
 							}
 						}
 						else

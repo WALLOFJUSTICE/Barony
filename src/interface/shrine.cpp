@@ -7692,6 +7692,22 @@ void GenericGUIMenu::EternalShrineGUI_t::updateEternalShrine()
 	}
 	itemDisplayTooltip->setDisabled(true);
 
+	bool itemActionOK = itemActionType == ETERNAL_ITEM_OK;
+	if ( itemActionOK )
+	{
+		animInvalidAction = 0.0;
+		animInvalidActionTicks = 0;
+	}
+	else
+	{
+		// shaking feedback for invalid action
+		// constant decay for animation
+		const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
+		real_t setpointDiffX = fpsScale * 1.0 / 25.0;
+		animInvalidAction -= setpointDiffX;
+		animInvalidAction = std::max(0.0, animInvalidAction);
+	}
+
 	if ( currentView == ASSIST_SHRINE_VIEW_WAITING )
 	{
 		animTooltip = 0.0;
@@ -7786,6 +7802,30 @@ void GenericGUIMenu::EternalShrineGUI_t::updateEternalShrine()
 			activateSelectionGlyph->pos = pos;
 			activateSelectionGlyph->disabled = false;
 			activateSelectionPrompt->setDisabled(false);
+			activateSelectionPrompt->setColor(makeColorRGB(255, 255, 255));
+		}
+		else if ( (itemActionType == ETERNAL_ITEM_SPELL_ASCENSION_LEARNED
+			|| itemActionType == ETERNAL_ITEM_SPELL_NO_PIPS
+			|| itemActionType == ETERNAL_ITEM_SPELL_NO_ASCENSION) && strcmp(activateSelectionPrompt->getText(), "") )
+		{
+			SDL_Rect pos{ 0, 0, 0, 0 };
+			pos.x += baseFrame->getSize().x + itemDisplayTooltip->getSize().x;
+			pos.y += baseFrame->getSize().y + itemDisplayTooltip->getSize().y;
+			pos.x += displayItemTextImg->pos.x + displayItemTextImg->pos.w / 2;
+			pos.y += displayItemTextImg->pos.y + displayItemTextImg->pos.h;
+			pos.y += 4;
+			pos.x += -4 + 4 * (cos(animInvalidAction * 4 * PI));
+
+			auto activateSelectionPromptPos = SDL_Rect{ pos.x, pos.y + 1, baseFrame->getSize().w, 24 };
+			if ( auto textGet = activateSelectionPrompt->getTextObject() )
+			{
+				activateSelectionPromptPos.x -= textGet->getWidth() / 2;
+				//activateSelectionPromptPos.x += (8 + pos.w) / 2;
+			}
+			activateSelectionGlyph->disabled = true;
+			activateSelectionPrompt->setSize(activateSelectionPromptPos);
+			activateSelectionPrompt->setDisabled(false);
+			activateSelectionPrompt->setColor(hudColors.characterSheetRed);
 		}
 	}
 	else
@@ -8026,6 +8066,9 @@ void GenericGUIMenu::EternalShrineGUI_t::updateEternalShrine()
 	{
 		if ( itemActionType != ETERNAL_ITEM_OK && !tryShrineRequestAction && itemActionType != ETERNAL_ITEM_NONE )
 		{
+			animInvalidAction = 1.0;
+			animInvalidActionTicks = ticks;
+			// play bad feedback sfx
 			playSound(90, 64);
 		}
 		if ( (player->GUI.activeModule == Player::GUI_t::MODULE_ETERNALSHRINE 
@@ -8728,7 +8771,7 @@ Frame* GenericGUIMenu::EternalShrineGUI_t::getEternalShrineSlotFrame(int x, int 
 	return nullptr;
 }
 
-bool GenericGUIMenu::EternalShrineGUI_t::inventoryItemAllowedInGUI(Item* item)
+bool GenericGUIMenu::EternalShrineGUI_t::inventoryItemAllowedInGUI(Item* item, GenericGUIMenu::EternalShrineGUI_t::EternalItemActions_t* outActionType)
 {
 	if ( !item ) { return false; }
 	/*if ( item->status == BROKEN )
@@ -8744,9 +8787,15 @@ bool GenericGUIMenu::EternalShrineGUI_t::inventoryItemAllowedInGUI(Item* item)
 			{
 				if ( auto spell = getSpellFromItem(parentGUI.gui_player, item, false) )
 				{
-					if ( spell->ascended_spell_id >= 0
-						&& ( (players[parentGUI.gui_player]->mechanics.getDivineFavorPips() >= Player::DIVINE_FAVOR_PIPS_MAX)
-							|| ((players[parentGUI.gui_player]->mechanics.getDivineFavorPips() - 1) / 2) >= ((spell->difficulty / 20))))
+					if ( spell->ascended_spell_id < 0 )
+					{
+						if ( outActionType )
+						{
+							*outActionType = ETERNAL_ITEM_SPELL_NO_ASCENSION;
+						}
+						return false;
+					}
+					else if ( spell->ascended_spell_id >= 0 )
 					{
 						bool learnedSpell = false;
 						for ( auto node = stats[parentGUI.gui_player]->inventory.first; node; node = node->next )
@@ -8769,9 +8818,30 @@ bool GenericGUIMenu::EternalShrineGUI_t::inventoryItemAllowedInGUI(Item* item)
 								}
 							}
 						}
+
 						if ( !learnedSpell )
 						{
-							return true;
+							if ( (players[parentGUI.gui_player]->mechanics.getDivineFavorPips() >= Player::DIVINE_FAVOR_PIPS_MAX)
+								|| ((players[parentGUI.gui_player]->mechanics.getDivineFavorPips() - 1) / 2) >= ((spell->difficulty / 20)) )
+							{
+								return true;
+							}
+							else
+							{
+								if ( outActionType )
+								{
+									*outActionType = ETERNAL_ITEM_SPELL_NO_PIPS;
+								}
+								return false;
+							}
+						}
+						else
+						{
+							if ( outActionType )
+							{
+								*outActionType = ETERNAL_ITEM_SPELL_ASCENSION_LEARNED;
+							}
+							return false;
 						}
 					}
 				}
@@ -8871,9 +8941,18 @@ GenericGUIMenu::EternalShrineGUI_t::EternalItemActions_t GenericGUIMenu::Eternal
 			if ( ascensionType == ASCENSION_SPELL )
 			{
 				resultAction = ETERNAL_ITEM_INVALID;
-				if ( inventoryItemAllowedInGUI(item) )
+
+				EternalItemActions_t action = ETERNAL_ITEM_OK;
+				if ( inventoryItemAllowedInGUI(item, &action) )
 				{
 					resultAction = ETERNAL_ITEM_OK;
+				}
+				else
+				{
+					if ( action != ETERNAL_ITEM_INVALID )
+					{
+						resultAction = action;
+					}
 				}
 			}
 			else
@@ -8950,6 +9029,28 @@ GenericGUIMenu::EternalShrineGUI_t::EternalItemActions_t GenericGUIMenu::Eternal
 					activateSelectionPrompt->setText(Language::get(6988));
 				}
 			}*/
+		}
+		else if ( resultAction != ETERNAL_ITEM_INVALID )
+		{
+			if ( currentView == ASSIST_SHRINE_VIEW_ACTION
+				&& parentGUI.guiType == GUICurrentType::GUI_TYPE_ETERNALSHRINE_ASCENSION )
+			{
+				if ( sendItem1Uid == 0 )
+				{
+					if ( resultAction == ETERNAL_ITEM_SPELL_ASCENSION_LEARNED )
+					{
+						activateSelectionPrompt->setText(Language::get(7460));
+					}
+					else if ( resultAction == ETERNAL_ITEM_SPELL_NO_ASCENSION )
+					{
+						activateSelectionPrompt->setText(Language::get(7459));
+					}
+					else if ( resultAction == ETERNAL_ITEM_SPELL_NO_PIPS )
+					{
+						activateSelectionPrompt->setText(Language::get(7458));
+					}
+				}
+			}
 		}
 
 		itemActionType = resultAction;
