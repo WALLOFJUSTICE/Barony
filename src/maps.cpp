@@ -4519,7 +4519,8 @@ int generateDungeon(char* levelset, Uint32 seed)
 					customExitEntity, entity2, GeneratePathTypes::GENERATE_PATH_CHECK_EXIT, true);
 				if ( path == NULL )
 				{
-					//assert(false && "No exit pathing!");
+					assert(false && "No exit pathing!");
+					//consoleCommand("/levelgentest 0");
 				}
 				else
 				{
@@ -5567,6 +5568,8 @@ int generateDungeon(char* levelset, Uint32 seed)
 		}
 	}
 
+	std::set<Uint32> generatedBreakables;
+
 	if ( !strncmp(map.filename, "keep", 4) )
 	{
 		Uint32 hauntedTrapSeed = map_rng.getU32();
@@ -5745,6 +5748,14 @@ int generateDungeon(char* levelset, Uint32 seed)
 						}
 					}
 				}
+			}
+		}
+
+		for ( auto& breakable : possibleContainers )
+		{
+			if ( breakable->colliderContainedEntity == 0 && breakable->colliderHideMonster == 0 )
+			{
+				generatedBreakables.insert(breakable->getUID());
 			}
 		}
 	}
@@ -5929,6 +5940,7 @@ int generateDungeon(char* levelset, Uint32 seed)
 				{
 					if ( possiblelocations[y + x * map.height] == true
 						&& !map.trapexcludelocations[x + y * map.width]
+						&& !decorationexcludelocations[x + y * map.width]
 						&& !map.tileHasAttribute(x, y, 0, map_t::TILE_ATTRIBUTE_EXIT_ROOM) && !map.tileHasAttribute(x, y, 0, map_t::TILE_ATTRIBUTE_TREASURE_ROOM) )
 					{
 						if ( x < map.width / 2 && y < map.height / 2 )
@@ -6100,7 +6112,9 @@ int generateDungeon(char* levelset, Uint32 seed)
 			{
 				for ( int y = 0; y < map.height; ++y )
 				{
-					if ( possiblelocations[y + x * map.height] == true && !map.trapexcludelocations[x + y * map.width]
+					if ( possiblelocations[y + x * map.height] == true 
+						&& !map.trapexcludelocations[x + y * map.width]
+						&& !decorationexcludelocations[x + y * map.width]
 						&& !map.tileHasAttribute(x, y, 0, map_t::TILE_ATTRIBUTE_EXIT_ROOM) && !map.tileHasAttribute(x, y, 0, map_t::TILE_ATTRIBUTE_TREASURE_ROOM) )
 					{
 						if ( (x > 0 && wireSpots.find((x - 1) + 10000 * y) != wireSpots.end())
@@ -7933,7 +7947,6 @@ int generateDungeon(char* levelset, Uint32 seed)
 	int breakableMonsters = 0;
 	int breakableMonsterLimit = 2 + (currentlevel / LENGTH_OF_LEVEL_REGION) * (1 + map_rng.rand() % 2);
 	static ConsoleVariable<int> cvar_breakableMonsterLimit("/breakable_monster_limit", 0);
-	std::set<Uint32> generatedBreakables;
 	int breakableMonsterChance = 10;
 	if ( !strncmp(map.filename, "fortress", 8) )
 	{
@@ -8454,7 +8467,6 @@ int generateDungeon(char* levelset, Uint32 seed)
 					}
 					list_RemoveNode(ent->mynode);
 					it = shrines.erase(it);
-					consoleCommand("/levelgentest 0");
 					continue; // no path
 				}
 				list_FreeAll(path);

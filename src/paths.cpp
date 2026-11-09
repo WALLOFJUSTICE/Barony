@@ -415,6 +415,18 @@ int pathCheckObstacle(int x, int y, Entity* my, Entity* target, GeneratePathType
 					{
 						return 1;
 					}
+					else
+					{
+						if ( entity->doorDisableLockpicks == 1 && entity->doorForceLockedUnlocked == 2
+							&& entity->doorDisableOpening == 1 && entity->doorUnlockWhenPowered == 0 )
+						{
+							// door is normally openable
+						}
+						else
+						{
+							return 1;
+						}
+					}
 				}
 				else
 				{
