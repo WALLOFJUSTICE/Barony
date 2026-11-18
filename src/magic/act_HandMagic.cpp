@@ -354,12 +354,19 @@ bool rangefinderTargetEnemyType(int caster, spell_t& spell, Entity& entity)
 		{
 			return true;
 		}
+		else if ( entity.behavior == &actMonster )
+		{
+			Monster race = entity.getMonsterTypeFromSprite();
+			if ( race == MIMIC
+				|| race == MINIMIMIC
+				|| entity.isConstructMonster(race) )
+			{
+				return true;
+			}
+		}
 
 		return entity.isDamageableCollider() || entity.behavior == &actFurniture
-			|| entity.behavior == &actChest || entity.behavior == &actDoor 
-			|| (entity.behavior == &actMonster 
-				&& (entity.getMonsterTypeFromSprite() == MIMIC
-					|| entity.getMonsterTypeFromSprite() == MINIMIMIC));
+			|| entity.behavior == &actChest || entity.behavior == &actDoor;
 	}
 	else if ( spell.ID == SPELL_SPLINTER_GEAR )
 	{

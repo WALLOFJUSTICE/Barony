@@ -227,7 +227,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // KOBOLD
     {
-        421,
+        421, 2708
     },
 
     // SCARAB
@@ -239,7 +239,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // CRYSTALGOLEM
     {
-        475,
+        475, 2682, 2717
     },
 
     // INCUBUS
@@ -270,7 +270,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // INSECTOID
     {
-        455, 726, 760, 1057,
+        455, 726, 760, 1057, 2692, 2702
     },
 
     // GOATMAN
@@ -1137,8 +1137,8 @@ static const int MONSTER_SPECIAL_COOLDOWN_SHADOW_TELEMIMICINVISI_ATTACK = 500;
 static const int MONSTER_SPECIAL_COOLDOWN_SHADOW_PASIVE_TELEPORT = 250;
 static const int MONSTER_SPECIAL_COOLDOWN_SHADOW_SPELLCAST = 250;
 static const int MONSTER_SPECIAL_COOLDOWN_SHADOW_TELEPORT = 300;
-static const int MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW = 250;
-static const int MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID = 500;
+static const int MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW = 200;
+static const int MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID = 350;
 static const int MONSTER_SPECIAL_COOLDOWN_SPIDER_CAST = 500;
 static const int MONSTER_SPECIAL_COOLDOWN_INCUBUS_CONFUSION = 500;
 static const int MONSTER_SPECIAL_COOLDOWN_INCUBUS_STEAL = 500;

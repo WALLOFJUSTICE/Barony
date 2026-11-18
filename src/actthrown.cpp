@@ -1899,6 +1899,8 @@ void actThrown(Entity* my)
 								break;
 							}
 							case BLACKIRON_DART:
+							case BLACKIRON_DART_FRENZY:
+							{
 								if ( hit.entity->setEffect(EFF_DISRUPTED, 
 									((hitstats && hitstats->getEffectActive(EFF_DISRUPTED)) ? Uint8(2) : Uint8(1)), 
 									8 * TICKS_PER_SECOND, false) )
@@ -1920,7 +1922,13 @@ void actThrown(Entity* my)
 										}
 									}
 								}
+
+								if ( itemType == BLACKIRON_DART_FRENZY )
+								{
+									spellEffectConflicted(parent, hit.entity);
+								}
 								break;
+							}
 							case SILVER_PLUMBATA:
 							{
 								Uint8 effectStrength = hitstats->getEffectActive(EFF_INCOHERENCE);

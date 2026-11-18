@@ -21,6 +21,7 @@
 #include "player.hpp"
 #include "magic/magic.hpp"
 #include "prng.hpp"
+#include "mod_tools.hpp"
 
 void initCrystalgolem(Entity* my, Stat* myStats)
 {
@@ -36,6 +37,15 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 		MONSTER_SPOTVAR = 3;
 		MONSTER_IDLESND = 266;
 		MONSTER_IDLEVAR = 3;
+
+		if ( myStats->getAttribute("special_npc") == "sherman_pilot"
+			|| myStats->getAttribute("special_npc") == "golem_pilot" )
+		{
+			MONSTER_SPOTSND = 273;
+			MONSTER_SPOTVAR = 2;
+			MONSTER_IDLESND = 295;
+			MONSTER_IDLEVAR = 2;
+		}
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
 	{
@@ -55,6 +65,17 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 			int customItemsToGenerate = ITEM_CUSTOM_SLOT_LIMIT;
 
 			// boss variants
+			bool boss =
+				rng.rand() % 50 == 0 &&
+				!my->flags[USERFLAG2] &&
+				!myStats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS];
+			if ( (boss || (*cvar_summonBosses && conductGameChallenges[CONDUCT_CHEATS_ENABLED])) 
+				&& myStats->leader_uid == 0
+				&& myStats->getAttribute("special_npc") == "" )
+			{
+				myStats->setAttribute("special_npc", "golem_pilot");
+				strcpy(myStats->name, MonsterData_t::getSpecialNPCName(*myStats).c_str());
+			}
 
 			// random effects
 			if ( rng.rand() % 8 == 0 && myStats->getAttribute("spawn_no_sleep") == "" )
@@ -75,11 +96,54 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 														 // count any inventory items set to default in edtior
 			int defaultItems = countDefaultItems(myStats);
 
-			my->setHardcoreStats(*myStats);
-
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
+			if ( myStats->getAttribute("special_npc") == "sherman_pilot"
+				|| myStats->getAttribute("special_npc") == "golem_pilot" )
 			{
+				if ( myStats->getAttribute("special_npc") == "golem_pilot" )
+				{
+					my->sprite = 2717;
+				}
+				else
+				{
+					my->sprite = 2682;
+				}
+
+				myStats->HP += 100;
+				myStats->MAXHP = myStats->HP;
+				myStats->OLDHP = myStats->HP;
+				myStats->DEX += 3;
+				myStats->PER += 20;
+				myStats->LVL += 5;
+
+				myStats->clearEffect(EFF_ASLEEP);
+				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
+
+				MONSTER_SPOTSND = 273;
+				MONSTER_SPOTVAR = 2;
+				MONSTER_IDLESND = 295;
+				MONSTER_IDLEVAR = 2;
+
+				switch ( defaultItems )
+				{
+				case 6:
+				case 5:
+				case 4:
+				case 3:
+					newItem(static_cast<ItemType>(TOOL_COMPACT_MAGIC_SCRAP), static_cast<Status>(DECREPIT), 0, 10, rng.rand(), false, &myStats->inventory);
+				case 2:
+					newItem(static_cast<ItemType>(TOOL_COMPACT_METAL_SCRAP), static_cast<Status>(DECREPIT), 0, 10, rng.rand(), false, &myStats->inventory);
+				case 1:
+					newItem(static_cast<ItemType>(CRYSTAL_BREASTPIECE + rng.rand() % 5), static_cast<Status>(EXCELLENT), 1, 1, rng.rand(), false, &myStats->inventory);
+					break;
+				default:
+					break;
+				}
+			}
+			else
+			{
+				// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
+				switch ( defaultItems )
+				{
 				case 6:
 				case 5:
 				case 4:
@@ -126,12 +190,17 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 					break;
 				default:
 					break;
+				}
 			}
+
+			my->setHardcoreStats(*myStats);
 		}
 	}
 
+	bool isPilot = (my->sprite == 2682 || my->sprite == 2717);
+
 	// torso
-	Entity* entity = newEntity(476, 1, map.entities, nullptr); //Limb entity.
+	Entity* entity = newEntity(isPilot ? 2683 : 476, 1, map.entities, nullptr); //Limb entity.
 	entity->sizex = 4;
 	entity->sizey = 4;
 	entity->skill[2] = my->getUID();
@@ -150,7 +219,7 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 	my->bodyparts.push_back(entity);
 
 	// right leg
-	entity = newEntity(480, 1, map.entities, nullptr); //Limb entity.
+	entity = newEntity(isPilot ? 2687 : 480, 1, map.entities, nullptr); //Limb entity.
 	entity->sizex = 4;
 	entity->sizey = 4;
 	entity->skill[2] = my->getUID();
@@ -169,7 +238,7 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 	my->bodyparts.push_back(entity);
 
 	// left leg
-	entity = newEntity(479, 1, map.entities, nullptr); //Limb entity.
+	entity = newEntity(isPilot ? 2686 : 479, 1, map.entities, nullptr); //Limb entity.
 	entity->sizex = 4;
 	entity->sizey = 4;
 	entity->skill[2] = my->getUID();
@@ -188,7 +257,7 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 	my->bodyparts.push_back(entity);
 
 	// right arm
-	entity = newEntity(478, 1, map.entities, nullptr); //Limb entity.
+	entity = newEntity(isPilot ? 2685 : 478, 1, map.entities, nullptr); //Limb entity.
 	entity->sizex = 4;
 	entity->sizey = 4;
 	entity->skill[2] = my->getUID();
@@ -207,7 +276,7 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 	my->bodyparts.push_back(entity);
 
 	// left arm
-	entity = newEntity(477, 1, map.entities, nullptr); //Limb entity.
+	entity = newEntity(isPilot ? 2684 : 477, 1, map.entities, nullptr); //Limb entity.
 	entity->sizex = 4;
 	entity->sizey = 4;
 	entity->skill[2] = my->getUID();
@@ -233,16 +302,110 @@ void actCrystalgolemLimb(Entity* my)
 
 void crystalgolemDie(Entity* my)
 {
+	bool isPilot = (my->sprite == 2682 || my->sprite == 2717);
+
+	if ( isPilot )
+	{
+		playSoundEntity(my, 298 + local_rng.rand() % 4, 128);
+
+		my->flags[PASSABLE] = true;
+		if ( Entity* monster = summonMonster(KOBOLD, my->x, my->y) )
+		{
+			if ( Stat* myStats = my->getStats() )
+			{
+				if ( Stat* monsterStats = monster->getStats() )
+				{
+					if ( MonsterData_t::nameMatchesSpecialNPCName(*myStats, "sherman_pilot") )
+					{
+						monsterStats->setAttribute("special_npc", "sherman");
+						strcpy(monsterStats->name, MonsterData_t::getSpecialNPCName(*monsterStats).c_str());
+					}
+					else
+					{
+						strcpy(monsterStats->name, Language::get(7464));
+					}
+
+					if ( my->monsterTarget != 0 )
+					{
+						if ( Entity* target = uidToEntity(my->monsterTarget) )
+						{
+							if ( target->getStats() )
+							{
+								monster->monsterAcquireAttackTarget(*target, MONSTER_STATE_PATH);
+							}
+						}
+					}
+
+					if ( myStats->leader_uid != 0 )
+					{
+						if ( Entity* leader = uidToEntity(myStats->leader_uid) )
+						{
+							if ( forceFollower(*leader, *monster) )
+							{
+								if ( leader->behavior == &actPlayer )
+								{
+									Compendium_t::Events_t::eventUpdateMonster(leader->skill[2], Compendium_t::CPDM_RECRUITED, monster, 1);
+									monster->monsterAllyIndex = leader->skill[2];
+									if ( multiplayer == SERVER )
+									{
+										serverUpdateEntitySkill(monster, 42); // update monsterAllyIndex for clients.
+									}
+
+									// change the color of the hit entity.
+									Compendium_t::Events_t::eventUpdateMonster(leader->skill[2], Compendium_t::CPDM_RECRUITED, monster, 1);
+									monster->flags[USERFLAG2] = true;
+									serverUpdateEntityFlag(monster, USERFLAG2);
+
+									if ( monsterChangesColorWhenAlly(monsterStats) )
+									{
+										int bodypart = 0;
+										for ( node_t* node = monster->children.first; node != nullptr; node = node->next )
+										{
+											if ( bodypart >= LIMB_HUMANOID_TORSO )
+											{
+												Entity* tmp = (Entity*)node->element;
+												if ( tmp )
+												{
+													tmp->flags[USERFLAG2] = true;
+													//serverUpdateEntityFlag(tmp, USERFLAG2);
+												}
+											}
+											++bodypart;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	my->removeMonsterDeathNodes();
 
 	for ( int c = 0; c < 6; c++ )
 	{
 		Entity* gib = spawnGib(my);
-		if (c < 6) {
-		    gib->sprite = 475 + c;
-		    gib->skill[5] = 1; // poof
+		if ( gib )
+		{
+			if ( isPilot )
+			{
+				if ( c < 5 ) {
+					gib->sprite = 2683 + c;
+					gib->skill[5] = 1; // poof
+					serverSpawnGibForClient(gib);
+				}
+			}
+			else
+			{
+				if ( c < 6 ) {
+					gib->sprite = 475 + c;
+					gib->skill[5] = 1; // poof
+					serverSpawnGibForClient(gib);
+				}
+			}
 		}
-		serverSpawnGibForClient(gib);
 	}
 
 	playSoundEntity(my, 269 + local_rng.rand() % 4, 128);
@@ -260,6 +423,32 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	Entity* leftbody = nullptr;
 	Entity* leftarm = nullptr;
 	int bodypart;
+
+	bool debugModel = monsterDebugModels(my, &dist);
+
+	if ( multiplayer != CLIENT )
+	{
+		if ( myStats->getAttribute("special_npc") == "sherman_pilot"
+			|| myStats->getAttribute("special_npc") == "golem_pilot" )
+		{
+			if ( myStats->getAttributeInt("pilot_melee") > 0  )
+			{
+				myStats->modifyAttributeInt("pilot_melee", -1);
+				if ( Entity* target = uidToEntity(my->monsterTarget) )
+				{
+					if ( entityDist(my, target) >= 40.0 )
+					{
+						myStats->modifyAttributeInt("pilot_melee", -5);
+					}
+				}
+				if ( MONSTER_ATTACK > 0 )
+				{
+					myStats->setAttributeInt("pilot_melee", std::max(1, myStats->getAttributeInt("pilot_melee")));
+				}
+				myStats->setAttributeInt("pilot_melee", std::max(0, myStats->getAttributeInt("pilot_melee")));
+			}
+		}
+	}
 
 	// set invisibility //TODO: isInvisible()?
 	if ( multiplayer != CLIENT )
@@ -328,6 +517,8 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 		my->creatureHandleLiftZ();
 	}
 
+	bool isPilot = (my->sprite == 2682 || my->sprite == 2717);
+
 	//Move bodyparts
 	for (bodypart = 0, node = my->children.first; node != nullptr; node = node->next, bodypart++)
 	{
@@ -338,7 +529,17 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 			{
 				if ( my->monsterAnimationLimbOvershoot >= ANIMATE_OVERSHOOT_TO_SETPOINT )
 				{
-					limbAnimateWithOvershoot(my, ANIMATE_PITCH, 0.2, PI / 4, 0.1, 0, ANIMATE_DIR_POSITIVE);
+					if ( isPilot )
+					{
+						if ( limbAnimateToLimit(my, ANIMATE_PITCH, 0.1, 0.0, false, 0.0) )
+						{
+							my->monsterAnimationLimbOvershoot = 0;
+						}
+					}
+					else
+					{
+						limbAnimateWithOvershoot(my, ANIMATE_PITCH, 0.2, PI / 4, 0.1, 0, ANIMATE_DIR_POSITIVE);
+					}
 				}
 			}
 			continue;
@@ -356,7 +557,9 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				// set leftbody to the left leg.
 				leftbody = (Entity*)node->next->element;
 			}
-			if ( bodypart == 3 || MONSTER_ATTACK == 0 )
+			if ( bodypart == 3 || MONSTER_ATTACK == 0 
+				|| (MONSTER_ATTACK == MONSTER_POSE_SPECIAL_WINDUP1
+					|| MONSTER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1) )
 			{
 				// swing right leg, left arm in sync.
 				if ( dist > 0.1 )
@@ -502,7 +705,8 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						// init rotations
 						entity->pitch = 0;
 						entity->roll = 0;
-						createParticleDot(my);
+						//createParticleDot(my);
+						createParticleFociLight(my, SPELL_NONE, false);
 						if ( multiplayer != CLIENT )
 						{
 							myStats->setEffectActive(EFF_PARALYZED, 1);
@@ -554,6 +758,19 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 					}
 					MONSTER_ATTACKTIME++; // manually increment counter
 				}
+
+				/*else if ( MONSTER_ATTACK == MONSTER_POSE_SPECIAL_WINDUP1
+					|| MONSTER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 )
+				{
+					if ( entity->pitch < 0 || entity->pitch >= PI )
+					{
+						limbAnimateToLimit(entity, ANIMATE_PITCH, 0.2, 0.0, false, 0);
+					}
+					else
+					{
+						limbAnimateToLimit(entity, ANIMATE_PITCH, -0.2, 0.0, false, 0);
+					}
+				}*/
 			}
 		}
 		else if ( bodypart == 4 || bodypart == 5 )
@@ -593,6 +810,139 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						else if ( entity->skill[0] == 1 )
 						{
 							limbAnimateToLimit(entity, ANIMATE_PITCH, -0.25, 0, false, 0);
+						}
+					}
+					else if ( MONSTER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1 )
+					{
+						if ( MONSTER_ATTACKTIME == 0 )
+						{
+							// init rotations
+							entity->pitch = 0;
+							entity->roll = 0;
+							entity->skill[0] = 0;
+						}
+
+						if ( entity->skill[0] == 0 )
+						{
+							if ( limbAnimateToLimit(entity, ANIMATE_PITCH, 0.05, PI / 4, false, 0.0) )
+							{
+								entity->skill[0] = 1;
+							}
+						}
+						else if ( entity->skill[0] == 1 )
+						{
+							if ( limbAnimateToLimit(entity, ANIMATE_PITCH, -0.2, 14 * PI / 8, false, 0.0) )
+							{
+								entity->skill[0] = 2;
+							}
+						}
+						else if ( entity->skill[0] == 2 )
+						{
+							if ( limbAnimateToLimit(entity, ANIMATE_PITCH, 0.05, 0.0, false, 0.0) )
+							{
+								entity->skill[0] = 3;
+							}
+						}
+
+						if ( MONSTER_ATTACKTIME == 20 )
+						{
+							if ( multiplayer != CLIENT )
+							{
+								CastSpellProps_t props;
+								if ( local_rng.rand() % 4 == 0 )
+								{
+									props.powerBonusPercent = 100;
+									castSpell(my->getUID(), getSpellFromID(SPELL_BLEED), true, false, false, &props);
+								}
+								else
+								{
+									props.powerBonusPercent = 50;
+									castSpell(my->getUID(), getSpellFromID(SPELL_MAGICMISSILE), true, false, false, &props);
+								}
+							}
+						}
+
+						if ( MONSTER_ATTACKTIME >= 45 )
+						{
+							MONSTER_ATTACK = 0;
+							entity->skill[0] = leftbody->skill[0];
+							entity->pitch = leftbody->pitch;
+							entity->roll = 0;
+						}
+					}
+					else if ( MONSTER_ATTACK == MONSTER_POSE_SPECIAL_WINDUP1 )
+					{
+						if ( MONSTER_ATTACKTIME == 0 )
+						{
+							// init rotations
+							entity->pitch = 0;
+							entity->roll = 0;
+							entity->skill[0] = 0;
+							playSoundEntityLocal(my, 170, 64);
+							playSoundEntityLocal(my, 887, 128);
+						}
+
+						if ( MONSTER_ATTACKTIME <= 50 )
+						{
+							if ( multiplayer != CLIENT )
+							{
+								limbAnimateToLimit(my, ANIMATE_PITCH, -0.1, 11 * PI / 6, false, 0.1);
+							}
+							limbAnimateToLimit(entity, ANIMATE_PITCH, -0.1, 11 * PI / 8, true, 0.1);
+							limbAnimateToLimit(entity, ANIMATE_ROLL, -0.05, 15 * PI / 8, false, 0.0);
+							//entity->roll = -(PI / 8) * std::min(1.0, MONSTER_ATTACKTIME / 50.0);
+
+							if ( MONSTER_ATTACKTIME == 50 )
+							{
+								if ( multiplayer != CLIENT )
+								{
+									my->monsterAnimationLimbOvershoot = ANIMATE_OVERSHOOT_TO_SETPOINT;
+								}
+							}
+						}
+						else
+						{
+							if ( entity->skill[0] == 0 )
+							{
+								if ( limbAnimateToLimit(entity, ANIMATE_PITCH, 0.2, PI / 4, false, 0.0) )
+								{
+									entity->skill[0] = 1;
+								}
+							}
+							else if ( entity->skill[0] == 1 )
+							{
+								if ( limbAnimateToLimit(entity, ANIMATE_PITCH, -0.2, 0.0, false, 0.0) )
+								{
+									entity->skill[0] = 2;
+								}
+							}
+							limbAnimateToLimit(entity, ANIMATE_ROLL, 0.1, 0.0, false, 0.0);
+
+							if ( MONSTER_ATTACKTIME == 70 )
+							{
+								if ( multiplayer != CLIENT && (MONSTER_ATTACKTIME - 70) % 10 == 0 )
+								{
+									CastSpellProps_t props;
+									if ( local_rng.rand() % 3 == 0 )
+									{
+										props.powerBonusPercent = 100;
+										castSpell(my->getUID(), getSpellFromID(SPELL_FORCE_BOMBARDMENT), true, false, false, &props);
+									}
+									else
+									{
+										props.powerBonusPercent = 200;
+										castSpell(my->getUID(), getSpellFromID(SPELL_FORCE_VOLLEY), true, false, false, &props);
+									}
+								}
+							}
+
+							if ( MONSTER_ATTACKTIME >= 100 )
+							{
+								MONSTER_ATTACK = 0;
+								entity->skill[0] = leftbody->skill[0];
+								entity->pitch = leftbody->pitch;
+								entity->roll = 0;
+							}
 						}
 					}
 				}
@@ -654,12 +1004,14 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 		{
 			// torso
 			case 2:
+				entity->sprite = isPilot ? 2683 : 476;
 				entity->x -= .5 * cos(my->yaw);
 				entity->y -= .5 * sin(my->yaw);
 				entity->z += 2.25;
 				break;
 			// right leg
 			case 3:
+				entity->sprite = isPilot ? 2687 : 480;
 				entity->x += 2 * cos(my->yaw + PI / 2) - 1.25 * cos(my->yaw);
 				entity->y += 2 * sin(my->yaw + PI / 2) - 1.25 * sin(my->yaw);
 				entity->z += 5;
@@ -675,6 +1027,7 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				break;
 			// left leg
 			case 4:
+				entity->sprite = isPilot ? 2686 : 479;
 				entity->x -= 2 * cos(my->yaw + PI / 2) + 1.25 * cos(my->yaw);
 				entity->y -= 2 * sin(my->yaw + PI / 2) + 1.25 * sin(my->yaw);
 				entity->z += 5;
@@ -690,6 +1043,7 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				break;
 			// right arm
 			case 5:
+				entity->sprite = isPilot ? 2685 : 478;
 				entity->x += 3.5 * cos(my->yaw + PI / 2) - 1 * cos(my->yaw);
 				entity->y += 3.5 * sin(my->yaw + PI / 2) - 1 * sin(my->yaw);
 				entity->z += .1;
@@ -698,15 +1052,141 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				{
 					entity->pitch = 0;
 				}
+
+				if ( entity->sprite == 2685 )
+				{
+					entity->x += limbs[CRYSTALGOLEM][7][0] * cos(my->yaw + PI / 2) + limbs[CRYSTALGOLEM][7][1] * cos(my->yaw);
+					entity->y += limbs[CRYSTALGOLEM][7][0] * sin(my->yaw + PI / 2) + limbs[CRYSTALGOLEM][7][1] * sin(my->yaw);
+					entity->z += limbs[CRYSTALGOLEM][7][2];
+
+					entity->focalx = limbs[CRYSTALGOLEM][6][0]; // -.25
+					entity->focaly = limbs[CRYSTALGOLEM][6][1]; // 0
+					entity->focalz = limbs[CRYSTALGOLEM][6][2]; // 3
+
+					if ( ticks % 5 == 0 && MONSTER_ATTACKTIME < 50
+						&& (MONSTER_ATTACK == MONSTER_POSE_SPECIAL_WINDUP1 || MONSTER_ATTACK == MONSTER_POSE_MAGIC_WINDUP1) )
+					{
+						Entity* gib = spawnGib(entity, 16);
+						gib->flags[INVISIBLE] = false;
+						gib->flags[SPRITE] = true;
+						gib->flags[NOUPDATE] = true;
+						gib->flags[UPDATENEEDED] = false;
+						gib->lightBonus = vec4(0.2f, 0.2f, 0.2f, 0.f);
+						//gib->x += 3.5 * cos(entity->yaw);
+						//gib->y += 3.5 * sin(entity->yaw);
+						gib->z = entity->z;
+						gib->scalex = 0.25f; //MAKE 'EM SMALL PLEASE!
+						gib->scaley = 0.25f;
+						gib->scalez = 0.25f;
+						gib->sprite = 16; //TODO: Originally. 22. 16 -- spark sprite instead?
+						gib->yaw = ((local_rng.rand() % 6) * 60) * PI / 180.0;
+						gib->pitch = (local_rng.rand() % 360) * PI / 180.0;
+						gib->roll = (local_rng.rand() % 360) * PI / 180.0;
+						gib->vel_x = cos(entity->yaw) * .1;
+						gib->vel_y = sin(entity->yaw) * .1;
+						gib->vel_z = -.15;
+						gib->fskill[3] = 0.01;
+						gib->fskill[4] = 0.01; // GIB_SHRINK
+						gib->skill[4] = 25; // GIB_LIFESPAN
+
+						real_t focalx = entity->focalx + 3.5;
+						real_t focaly = entity->focaly;
+						real_t focalz = entity->focalz + 1.5;
+
+						// magic code to translate focals into pure coords (doesn't include focaly)
+						real_t xoffset = focalz * sin(entity->pitch + PI) * cos(entity->roll) * cos(entity->yaw);
+						real_t yoffset = focalz * sin(entity->pitch + PI) * cos(entity->roll) * sin(entity->yaw);
+						xoffset += focalz * sin(entity->roll + PI) * cos(entity->yaw + PI / 2);
+						yoffset += focalz * sin(entity->roll + PI) * sin(entity->yaw + PI / 2);
+
+						xoffset += focalx * cos(entity->yaw) * sin(entity->pitch + PI / 2) + focaly * cos(entity->yaw + PI / 2);
+						yoffset += focalx * sin(entity->yaw) * sin(entity->pitch + PI / 2) + focaly * sin(entity->yaw + PI / 2);
+
+						real_t zoffset = focalz * cos(entity->pitch) * cos(entity->roll);
+						zoffset += focalx * sin(entity->pitch);
+						gib->x += xoffset;
+						gib->y += yoffset;
+						gib->z += zoffset;
+
+						if ( MONSTER_ATTACKTIME < 25 && ticks % 10 == 0 && MONSTER_ATTACK == MONSTER_POSE_SPECIAL_WINDUP1 )
+						{
+							Uint32 color = makeColor(255, 77, 231, 255);
+							for ( int i = 0; i < 4; ++i )
+							{
+								if ( Entity* fx = createParticleAOEIndicator(entity,
+									gib->x, gib->y, gib->z, TICKS_PER_SECOND, 24.0) )
+								{
+									//fx->yaw = my->yaw + PI / 2;
+									if ( i == 0 )
+									{
+									}
+									if ( i >= 2 )
+									{
+										fx->pitch -= PI / 8;
+									}
+									else
+									{
+										fx->pitch += PI / 8;
+									}
+									if ( i % 2 == 1 )
+									{
+										fx->pitch += PI;
+									}
+									fx->z -= 7.5;
+									fx->actSpriteFollowUID = 0;
+									fx->actSpriteCheckParentExists = 0;
+									fx->scalex = 0.25;
+									fx->scaley = 0.25;
+									fx->fskill[0] = 0.125; // rotate
+									if ( auto indicator = AOEIndicators_t::getIndicator(fx->skill[10]) )
+									{
+										//indicator->arc = PI / 2;
+										indicator->indicatorColor = color;
+										indicator->loop = false;
+										indicator->framesPerTick = 1;
+										indicator->ticksPerUpdate = 1;
+										indicator->delayTicks = 0;
+										indicator->expireAlphaRate = 0.9;
+										indicator->cacheType = AOEIndicators_t::CACHE_SUBJUGATE;
+									}
+								}
+							}
+						}
+					}
+				}
+				else
+				{
+					entity->focalx = limbs[CRYSTALGOLEM][4][0]; // -.25
+					entity->focaly = limbs[CRYSTALGOLEM][4][1]; // 0
+					entity->focalz = limbs[CRYSTALGOLEM][4][2]; // 3
+				}
 				break;
 			// left arm
 			case 6:
+				entity->sprite = isPilot ? 2684 : 477;
 				entity->x -= 3.5 * cos(my->yaw + PI / 2) + 1 * cos(my->yaw);
 				entity->y -= 3.5 * sin(my->yaw + PI / 2) + 1 * sin(my->yaw);
 				entity->z += .1;
 				if ( my->z >= 1.4 && my->z <= 1.6 )
 				{
 					entity->pitch = 0;
+				}
+
+				if ( entity->sprite == 2684 )
+				{
+					entity->x += limbs[CRYSTALGOLEM][9][0] * cos(my->yaw + PI / 2) + limbs[CRYSTALGOLEM][9][1] * cos(my->yaw);
+					entity->y += limbs[CRYSTALGOLEM][9][0] * sin(my->yaw + PI / 2) + limbs[CRYSTALGOLEM][9][1] * sin(my->yaw);
+					entity->z += limbs[CRYSTALGOLEM][9][2];
+
+					entity->focalx = limbs[CRYSTALGOLEM][8][0]; // -.25
+					entity->focaly = limbs[CRYSTALGOLEM][8][1]; // 0
+					entity->focalz = limbs[CRYSTALGOLEM][8][2]; // 3
+				}
+				else
+				{
+					entity->focalx = limbs[CRYSTALGOLEM][5][0]; // -.25
+					entity->focaly = limbs[CRYSTALGOLEM][5][1]; // 0
+					entity->focalz = limbs[CRYSTALGOLEM][5][2]; // 3
 				}
 				break;
 		}

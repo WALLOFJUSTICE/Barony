@@ -2951,6 +2951,23 @@ void buttonSpriteProperties(button_t* my)
 				}
 				break;
 			}
+			case 47: // automat claw
+				snprintf(spriteProperties[0], 4, "%d", static_cast<int>(selectedEntity[0]->automatClawX));
+				snprintf(spriteProperties[1], 4, "%d", static_cast<int>(selectedEntity[0]->automatClawY));
+				snprintf(spriteProperties[2], 4, "%d", static_cast<int>(selectedEntity[0]->automatClawStartX));
+				snprintf(spriteProperties[3], 4, "%d", static_cast<int>(selectedEntity[0]->automatClawStartY));
+				snprintf(spriteProperties[4], 4, "%d", static_cast<int>(selectedEntity[0]->automatClawAestheticLight));
+				newwindow = 48;
+				inputstr = spriteProperties[0];
+				cursorflash = ticks;
+				menuVisible = 0;
+				subwindow = 1;
+				subx1 = xres / 2 - 200;
+				subx2 = xres / 2 + 200;
+				suby1 = yres / 2 - 120;
+				suby2 = yres / 2 + 120;
+				strcpy(subtext, "Automat Claw Properties:");
+				break;
 			default:
 				strcpy(message, "No properties available for current sprite.");
 				messagetime = 60;
@@ -4176,6 +4193,13 @@ void buttonSpritePropertiesConfirm(button_t* my)
 				{
 					selectedEntity[0]->sawtrapType = (Sint32)atoi(spriteProperties[1]);
 				}
+				break;
+			case 47: // automat claw
+				selectedEntity[0]->automatClawX = (Sint32)atoi(spriteProperties[0]);
+				selectedEntity[0]->automatClawY = (Sint32)atoi(spriteProperties[1]);
+				selectedEntity[0]->automatClawStartX = (Sint32)atoi(spriteProperties[2]);
+				selectedEntity[0]->automatClawStartY = (Sint32)atoi(spriteProperties[3]);
+				selectedEntity[0]->automatClawAestheticLight = (Sint32)atoi(spriteProperties[4]);
 				break;
 			default:
 				break;

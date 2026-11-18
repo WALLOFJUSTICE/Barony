@@ -84,20 +84,6 @@ void initMonsterS(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			switch ( defaultItems )
-			{
-			case 6:
-			case 5:
-			case 4:
-			case 3:
-			case 2:
-			case 1:
-				break;
-			default:
-				break;
-			}
-
 			enum SalamanderType
 			{
 				SALAMANDER_RADIANT,
@@ -150,6 +136,29 @@ void initMonsterS(Entity* my, Stat* myStats)
 			if ( myStats->getAttribute("salamander_type").find("radiant") != std::string::npos )
 			{
 				type = SALAMANDER_RADIANT;
+			}
+
+			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
+			switch ( defaultItems )
+			{
+			case 6:
+			case 5:
+			case 4:
+			case 3:
+			case 2:
+			case 1:
+			{
+				if ( type == SALAMANDER_ZEALOT )
+				{
+					if ( rng.rand() % 8 == 0 )
+					{
+						newItem(SILVER_PLUMBATA, SERVICABLE, 0, 2 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+					}
+				}
+			}
+				break;
+			default:
+				break;
 			}
 
 			//give weapon
@@ -571,6 +580,41 @@ void Entity::salamanderChooseWeapon(const Entity* target, double dist)
 		{
 			setBugbearStrafeDir(true);
 			//monsterStrafeDirection = -1 + ((local_rng.rand() % 2 == 0) ? 2 : 0);
+		}
+
+		if ( ticks % 10 == 0 && local_rng.rand() % 10 == 0 && monsterAttack == 0 && myStats->getAttribute("salamander_type") == "zealot" )
+		{
+			node_t* thrownNode = itemNodeInInventory(myStats, -1, THROWN);
+			if ( thrownNode )
+			{
+				bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, thrownNode, false, false);
+				if ( swapped )
+				{
+					myStats->setAttributeInt("salamander_weapon", 4 * TICKS_PER_SECOND);
+					myStats->setAttribute("salamander_thrown", "1");
+				}
+			}
+		}
+	}
+
+	if ( myStats->getAttributeInt("salamander_weapon") > 0 )
+	{
+		myStats->modifyAttributeInt("salamander_weapon", -1);
+	}
+
+	if ( myStats->getAttributeInt("salamander_weapon") == 0 && monsterAttack == 0 )
+	{
+		if ( myStats->getAttribute("salamander_thrown") == "1" )
+		{
+			if ( !myStats->weapon || !isMeleeWeapon(*myStats->weapon) )
+			{
+				node_t* weaponNode = getMeleeWeaponItemNodeInInventory(myStats);
+				if ( weaponNode )
+				{
+					bool swapped = swapMonsterWeaponWithInventoryItem(this, myStats, weaponNode, false, false);
+				}
+			}
+			myStats->setAttribute("salamander_thrown", "");
 		}
 	}
 

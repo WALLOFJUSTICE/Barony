@@ -383,6 +383,9 @@ void actSawTrapEnd(Entity* my);
 void actSawTrapBlade(Entity* my);
 void createWaterSplash(real_t x, real_t y, int lifetime, bool ignoreTileCentering = false, bool grease = false);
 void actWaterSplashParticle(Entity* my);
+void actAutomatClawCircuit(Entity* my);
+void actAutomatClaw(Entity* my);
+void actAutomatClawItem(Entity* my);
 
 void startMessages();
 bool frameRateLimit(Uint32 maxFrameRate, bool resetAccumulator = true, bool sleep = false);

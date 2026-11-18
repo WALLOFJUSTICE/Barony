@@ -772,6 +772,14 @@ public:
 	Sint32& sawtrapType = skill[10];
 	Sint32& sawtrapAmbience = skill[11];
 	Sint32& sawtrapMapGen = skill[12];
+
+	Sint32& automatClawX = skill[0];
+	Sint32& automatClawY = skill[1];
+	Sint32& automatClawState = skill[3];
+	Sint32& automatClawItemModel = skill[4];
+	Sint32& automatClawStartX = skill[8];
+	Sint32& automatClawStartY = skill[9];
+	Sint32& automatClawAestheticLight = skill[10];
 	
 	enum SawTrapType : int
 	{
@@ -1608,7 +1616,7 @@ void actTextSource(Entity* my);
 //checks if a sprite falls in certain sprite ranges
 
 static const int NUM_ITEM_STRINGS = ITEM_ENUM_MAX + 3;
-static const int NUM_ITEM_STRINGS_BY_TYPE = 252;
+static const int NUM_ITEM_STRINGS_BY_TYPE = 258;
 
 // furniture types.
 static const int FURNITURE_TABLE = 0;
@@ -1683,6 +1691,9 @@ bool eternalShrineProcessAnvilItem(const int player, Uint32 shrineUid, int shrin
 bool eternalShrineProcessAscensionItem(const int player, Uint32 shrineUid, int shrineType, Item* item, std::set<int>& learnedSpells);
 bool eternalShrineProcessSupplication(const int player, Uint32 shrineUid, int shrineType);
 bool eternalShrineProcessMusic(const int player, Uint32 shrineUid, int shrineType);
+
+int pedestalHasOrbToSprite(int hasOrb);
+int pedestalOrbTypeToItemType(int orbType);
 
 enum EntityHungerIntervals : int
 {

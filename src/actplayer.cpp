@@ -14718,7 +14718,10 @@ void actPlayer(Entity* my)
 											entity->skill[11] = item->status;
 											entity->skill[12] = item->beatitude;
 											int qtyToDrop = 1;
-											if ( c >= 10 && (item->type == TOOL_METAL_SCRAP || item->type == TOOL_MAGIC_SCRAP) )
+											if ( c >= 10 && (item->type == TOOL_METAL_SCRAP 
+												|| item->type == TOOL_MAGIC_SCRAP
+												|| item->type == TOOL_COMPACT_METAL_SCRAP
+												|| item->type == TOOL_COMPACT_MAGIC_SCRAP) )
 											{
 												qtyToDrop = 10;
 												c -= 9;

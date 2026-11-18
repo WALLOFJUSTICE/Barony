@@ -3245,8 +3245,15 @@ last of your magic is drained!#
 2839 %s
  ...#
 
-2850 type:rand#
-2851 %s Response 1.#
+2840 type:seq#
+2841 %s 
+ Beep boop 1.#
+2842 %s 
+ Beep boop 2.#
+2843 %s 
+ Beep boop 3.#
+2844 %s 
+ ...#
 
 2860 type:rand#
 2861 %s Response 1.#
@@ -7783,5 +7790,12 @@ to accept invitation.#
 7455 You feel watched...#
 7456 floor trap#
 7457 You see a floor trap.#
+7458 Not enough Favor#
+7459 Impossible Ascension#
+7460 Ascension learned#
+7461 inert automaton#
+7462 inert golem#
+7463 inert golem mk II#
+7464 kobold pilot#
 
 7999 END#

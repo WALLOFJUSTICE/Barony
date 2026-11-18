@@ -1875,6 +1875,18 @@ void Entity::effectTimes()
 					messagePlayer(player, MESSAGE_STATUS, Language::get(6876));
 				}
 			}
+			else if ( c == EFF_FLUTTER )
+			{
+				if ( behavior == &actMonster )
+				{
+					int x = std::min(std::max<unsigned int>(0, this->x / 16), map.width - 1);
+					int y = std::min(std::max<unsigned int>(0, this->y / 16), map.height - 1);
+					if ( !map.tiles[0 + y * MAPLAYERS + x * MAPLAYERS * map.height] )
+					{
+						myStats->EFFECTS_TIMERS[c] = std::max(TICKS_PER_SECOND, myStats->EFFECTS_TIMERS[c]);
+					}
+				}
+			}
 
 			if ( c == EFF_MAGICIANS_ARMOR )
 			{
@@ -2305,6 +2317,7 @@ void Entity::effectTimes()
 								}
 							}
 						}
+						updateClient = true;
 						break;
 					case EFF_MAGICREFLECT:
 						dissipate = true; //Remove the effect by default.
@@ -12024,102 +12037,154 @@ void Entity::attack(int pose, int charge, Entity* target)
 		}
 
 		bool isIllusion = false;
-		if ( myStats->type == INCUBUS
-			&& !strncmp(myStats->name, "inner demon", strlen("inner demon")) )
+		if ( behavior == &actMonster )
 		{
-			isIllusion = true;
-		}
-		else if ( myStats->type == MONSTER_ADORCISED_WEAPON )
-		{
-			isIllusion = true;
-		}
-
-		if ( myStats->type == REVENANT_SKULL && pose == MONSTER_POSE_MAGIC_CAST1 )
-		{
-			if ( myStats->getAttribute("revenant_skull") == "" )
+			if ( myStats->type == INCUBUS
+				&& !strncmp(myStats->name, "inner demon", strlen("inner demon")) )
 			{
-				if ( local_rng.rand() % 10 == 0 )
+				isIllusion = true;
+			}
+			else if ( myStats->type == MONSTER_ADORCISED_WEAPON )
+			{
+				isIllusion = true;
+			}
+
+			if ( myStats->type == REVENANT_SKULL && pose == MONSTER_POSE_MAGIC_CAST1 )
+			{
+				if ( myStats->getAttribute("revenant_skull") == "" )
 				{
-					castSpell(uid, getSpellFromID(SPELL_ENFEEBLE), true, false);
+					if ( local_rng.rand() % 10 == 0 )
+					{
+						castSpell(uid, getSpellFromID(SPELL_ENFEEBLE), true, false);
+					}
+					else
+					{
+						castSpell(uid, getSpellFromID(SPELL_REVENANT_PUSH), true, false);
+					}
 				}
 				else
 				{
-					castSpell(uid, getSpellFromID(SPELL_REVENANT_PUSH), true, false);
-				}
-			}
-			else
-			{
-				if ( myStats->getAttribute("summon_skull") != "" )
-				{
-					if ( Entity* target = uidToEntity(this->monsterTarget) )
+					if ( myStats->getAttribute("summon_skull") != "" )
 					{
-						if ( Stat* targetStats = target->getStats() )
+						if ( Entity* target = uidToEntity(this->monsterTarget) )
 						{
-							if ( !targetStats->getEffectActive(EFF_ENFEEBLE) )
+							if ( Stat* targetStats = target->getStats() )
 							{
-								castSpell(uid, getSpellFromID(SPELL_ENFEEBLE), true, false);
-								return;
+								if ( !targetStats->getEffectActive(EFF_ENFEEBLE) )
+								{
+									castSpell(uid, getSpellFromID(SPELL_ENFEEBLE), true, false);
+									return;
+								}
 							}
 						}
 					}
+					castSpell(uid, &spell_ghost_bolt, true, false);
 				}
-				castSpell(uid, &spell_ghost_bolt, true, false);
+				return;
 			}
-			return;
-		}
-		if ( myStats->type == FLAME_ELEMENTAL )
-		{
-			if ( pose == MONSTER_POSE_MAGIC_CAST1 )
+			if ( myStats->type == FLAME_ELEMENTAL )
 			{
-				if ( myStats->getAttribute("npc_spell_id") != "" )
+				if ( pose == MONSTER_POSE_MAGIC_CAST1 )
 				{
-					int spellID = std::stoi(myStats->getAttribute("npc_spell_id"));
-					if ( spellID > 0 )
+					if ( myStats->getAttribute("npc_spell_id") != "" )
 					{
-						castSpell(uid, getSpellFromID(spellID), true, false);
+						int spellID = std::stoi(myStats->getAttribute("npc_spell_id"));
+						if ( spellID > 0 )
+						{
+							castSpell(uid, getSpellFromID(spellID), true, false);
+						}
+						else
+						{
+							castSpell(uid, &spell_fireball, true, false);
+						}
+						myStats->setAttribute("npc_spell_id", "");
 					}
 					else
 					{
 						castSpell(uid, &spell_fireball, true, false);
 					}
-					myStats->setAttribute("npc_spell_id", "");
 				}
 				else
 				{
-					castSpell(uid, &spell_fireball, true, false);
+					CastSpellProps_t props;
+					props.powerBonusPercent = (myStats->INT / 2) * 100 * 0.5;
+					castSpell(uid, getSpellFromID(SPELL_FOCI_FIRE), true, false, false, &props);
 				}
-			}
-			else
-			{
-				CastSpellProps_t props;
-				props.powerBonusPercent = (myStats->INT / 2) * 100 * 0.5;
-				castSpell(uid, getSpellFromID(SPELL_FOCI_FIRE), true, false, false, &props);
-			}
-			return;
-		}
-		if ( myStats->type == SALAMANDER && pose == MONSTER_POSE_MAGIC_CAST1 )
-		{
-			CastSpellProps_t props;
-			props.powerBonusPercent = 100;
-			castSpell(uid, getSpellFromID(SPELL_FIREBLAST), true, false, false, &props);
-			return;
-		}
-		if ( myStats->type == LICH && myStats->getAttribute("LICH_SPELL") != "" )
-		{
-			int spellID = std::stoi(myStats->getAttribute("LICH_SPELL"));
-			myStats->setAttribute("LICH_SPELL", "");
-			if ( spellID > 0 && spellID < NUM_SPELLS )
-			{
-				castSpell(uid, getSpellFromID(spellID), true, false, false);
 				return;
 			}
-		}
-		if ( myStats->type == MONSTER_ADORCISED_WEAPON && (myStats->getAttribute("spirit_weapon") != "" || monsterSpecialState == ADORCISED_WEAPON_SPECIAL_CHARGE)
-			&& target == nullptr )
-		{
-			if ( !hasRangedWeapon() )
+			if ( myStats->type == SALAMANDER && pose == MONSTER_POSE_MAGIC_CAST1 )
 			{
-				return; // don't hit basic hits, only slide through targeted hits
+				CastSpellProps_t props;
+				props.powerBonusPercent = 100;
+				castSpell(uid, getSpellFromID(SPELL_FIREBLAST), true, false, false, &props);
+				return;
+			}
+			if ( myStats->type == INSECTOID && pose == 1 && myStats->weapon
+				&& myStats->weapon->type == SPELLBOOK_ACID_SPRAY )
+			{
+				if ( myStats->getAttribute("special_npc") == "xaz" )
+				{
+					CastSpellProps_t props;
+					props.powerBonusPercent = 100;
+					if ( !myStats->getEffectActive(EFF_TOXIC_WEAPON) && local_rng.rand() % 3 == 0 )
+					{
+						castSpell(uid, getSpellFromID(SPELL_TOXIC_ATTACKS), true, false, false, &props);
+						return;
+					}
+					else if ( local_rng.rand() % 2 )
+					{
+						castSpell(uid, getSpellFromID(SPELL_TOXIC_BOMB), true, false, false, &props);
+						return;
+					}
+					else
+					{
+						castSpell(uid, getSpellFromID(SPELL_WEB_BOMB), true, false, false, &props);
+						return;
+					}
+				}
+				else if ( myStats->getAttribute("special_npc") == "kerri" )
+				{
+					CastSpellProps_t props;
+					props.powerBonusPercent = 100;
+
+					Entity* target = uidToEntity(this->monsterTarget);
+					if ( target )
+					{
+						if ( !myStats->getEffectActive(EFF_FLUTTER) 
+							&& entityDist(target, this) <= 48.0 )
+						{
+							castSpell(uid, getSpellFromID(SPELL_BUFFET), true, false, false, &props);
+							return;
+						}
+						if ( Stat* targetStats = target->getStats() )
+						{
+							if ( !targetStats->getEffectActive(EFF_ENFEEBLE) )
+							{
+								props.targetUID = target->getUID();
+								castSpell(uid, getSpellFromID(SPELL_ENFEEBLE), true, false, false, &props);
+								return;
+							}
+						}
+					}
+				}
+			}
+			if ( myStats->type == LICH && myStats->getAttribute("LICH_SPELL") != "" )
+			{
+				int spellID = std::stoi(myStats->getAttribute("LICH_SPELL"));
+				myStats->setAttribute("LICH_SPELL", "");
+				if ( spellID > 0 && spellID < NUM_SPELLS )
+				{
+					castSpell(uid, getSpellFromID(spellID), true, false, false);
+					return;
+				}
+			}
+			if ( myStats->type == MONSTER_ADORCISED_WEAPON && (myStats->getAttribute("spirit_weapon") != "" || monsterSpecialState == ADORCISED_WEAPON_SPECIAL_CHARGE)
+				&& target == nullptr )
+			{
+				if ( !hasRangedWeapon() )
+				{
+					return; // don't hit basic hits, only slide through targeted hits
+				}
 			}
 		}
 
@@ -22584,7 +22649,7 @@ bool Entity::checkFriend(Entity* your)
 	if ( (your->behavior == &actPlayer && monsterCanTradeWith(your->isEntityPlayer()))
 		|| (behavior == &actPlayer && your->monsterCanTradeWith(isEntityPlayer())) )
 	{
-		return true;
+		return false;
 	}
 
 	if ( myStats->type == GYROBOT )
@@ -24554,13 +24619,44 @@ int Entity::getAttackPose() const
 		}
 		else if ( myStats->type == CRYSTALGOLEM )
 		{
-			if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOLEM )
+			if ( myStats->getAttribute("special_npc") == "sherman_pilot"
+				|| myStats->getAttribute("special_npc") == "golem_pilot" )
 			{
-				pose = MONSTER_POSE_MELEE_WINDUP3;
+				if ( myStats->getAttributeInt("pilot_melee") <= 0 )
+				{
+					if ( local_rng.rand() % 4 == 0 || myStats->getAttributeInt("pilot_cast") >= 5 )
+					{
+						myStats->setAttributeInt("pilot_cast", 0);
+						pose = MONSTER_POSE_SPECIAL_WINDUP1;
+					}
+					else
+					{
+						myStats->modifyAttributeInt("pilot_cast", 1);
+						pose = MONSTER_POSE_MAGIC_WINDUP1;
+					}
+				}
+				else
+				{
+					if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOLEM )
+					{
+						pose = MONSTER_POSE_MELEE_WINDUP3;
+					}
+					else
+					{
+						pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
+					}
+				}
 			}
 			else
 			{
-				pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
+				if ( this->monsterSpecialTimer == MONSTER_SPECIAL_COOLDOWN_GOLEM )
+				{
+					pose = MONSTER_POSE_MELEE_WINDUP3;
+				}
+				else
+				{
+					pose = MONSTER_POSE_MELEE_WINDUP1 + local_rng.rand() % 2;
+				}
 			}
 		}
 		else if ( myStats->type == COCKATRICE )
@@ -24694,6 +24790,14 @@ bool Entity::hasRangedWeapon(bool ignoreMonsterNPCType) const
 			|| myStats->type == FLAME_ELEMENTAL) )
 		{
 			return true;
+		}
+		if ( myStats && myStats->type == CRYSTALGOLEM
+			&& (myStats->getAttribute("special_npc") == "sherman_pilot" || myStats->getAttribute("special_npc") == "golem_pilot"))
+		{
+			if ( myStats->getAttributeInt("pilot_melee") <= 0 )
+			{
+				return true;
+			}
 		}
 	}
 
@@ -28919,6 +29023,8 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 						|| item.type == ARTIFACT_ORB_GREEN
 						|| item.type == ARTIFACT_ORB_RED
 						|| item.type == ARTIFACT_ORB_PURPLE
+						|| item.type == ARTIFACT_ORB_WHITE
+						|| item.type == ARTIFACT_ORB_BLACK
 						|| items[item.type].hasAttribute("UNBURNABLE")
 						|| items[item.type].hasAttribute("UNVOIDABLE")
 						|| item.type >= KEY_STONE && item.type <= KEY_MACHINE )
@@ -28950,6 +29056,8 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 				|| item.type == ARTIFACT_ORB_GREEN
 				|| item.type == ARTIFACT_ORB_RED
 				|| item.type == ARTIFACT_ORB_PURPLE
+				|| item.type == ARTIFACT_ORB_WHITE
+				|| item.type == ARTIFACT_ORB_BLACK
 				|| items[item.type].hasAttribute("UNBURNABLE")
 				|| items[item.type].hasAttribute("UNVOIDABLE") )
 			{
@@ -29871,6 +29979,22 @@ bool Entity::backupWithRangedWeapon(Stat& myStats, int dist, int hasrangedweapon
 				}
 			}
 		}
+
+		if ( myStats.type == CRYSTALGOLEM )
+		{
+			if ( myStats.getAttribute("special_npc") == "sherman_pilot"
+				|| myStats.getAttribute("special_npc") == "golem_pilot" )
+			{
+				/*if ( myStats.getAttributeInt("pilot_melee") <= 0 )
+				{
+					if ( distanceLimit >= getMonsterEffectiveDistanceOfRangedWeapon(myStats.weapon) )
+					{
+						distanceLimit = getMonsterEffectiveDistanceOfRangedWeapon(myStats.weapon) - 20;
+					}
+				}*/
+				return false;
+			}
+		}
 	}
 
 	if ( dist >= distanceLimit || !hasrangedweapon )
@@ -29886,7 +30010,7 @@ bool Entity::backupWithRangedWeapon(Stat& myStats, int dist, int hasrangedweapon
 	{
 		return false;
 	}
-	if ( myStats.type == INSECTOID && monsterSpecialState > 0 )
+	if ( myStats.type == INSECTOID && (monsterSpecialState > 0 || myStats.getEffectActive(EFF_FLUTTER)) )
 	{
 		return false;
 	}
@@ -32468,9 +32592,11 @@ bool monsterNameIsGeneric(Stat& monsterStats)
 		|| strstr(monsterStats.name, "penitent")
 		|| strstr(monsterStats.name, "echo of")
 		|| strstr(monsterStats.name, Language::get(7007))
+		|| strstr(monsterStats.name, Language::get(7464)) // kobold pilot
 		|| !strcmp(monsterStats.name, Language::get(6807)) // revenant skeleton
 		|| MonsterData_t::nameMatchesSpecialNPCName(monsterStats, "revenant skeleton")
 		|| MonsterData_t::nameMatchesSpecialNPCName(monsterStats, "the entity")
+		|| MonsterData_t::nameMatchesSpecialNPCName(monsterStats, "golem_pilot")
 		|| !strcmp(monsterStats.name, Language::get(6302)) // gnome thief
 		|| !strcmp(monsterStats.name, Language::get(6303)) // gnome thief leader
 		|| !strcmp(monsterStats.name, Language::get(7002)) // adorcised instrument
@@ -33382,7 +33508,9 @@ void Entity::setHumanoidLimbOffset(Entity* limb, Monster race, int limbType)
 				{
 					if ( limb->sprite != 727 && limb->sprite != 458
 						&& limb->sprite != 761
-						&& limb->sprite != 1060 )
+						&& limb->sprite != 1060
+						&& limb->sprite != 2695 
+						&& limb->sprite != 2705 )
 					{
 						// wearing armor, offset by 1.
 						limb->z -= 1;
@@ -33478,7 +33606,8 @@ void Entity::setHumanoidLimbOffset(Entity* limb, Monster race, int limbType)
 					if ( limb->sprite == 456 || limb->sprite == 457
 						|| limb->sprite == 732 || limb->sprite == 733
 						|| limb->sprite == 766 || limb->sprite == 767
-						|| limb->sprite == 1058 || limb->sprite == 1059 )
+						|| limb->sprite == 1058 || limb->sprite == 1059
+						|| limb->sprite == 2694 || limb->sprite == 2704 )
 					{
 						// default legs offset rotation a bit
 						limb->focalx -= 0.6;
@@ -33505,7 +33634,8 @@ void Entity::setHumanoidLimbOffset(Entity* limb, Monster race, int limbType)
 					if ( limb->sprite == 456 || limb->sprite == 457
 						|| limb->sprite == 732 || limb->sprite == 733
 						|| limb->sprite == 766 || limb->sprite == 767
-						|| limb->sprite == 1058 || limb->sprite == 1059 )
+						|| limb->sprite == 1058 || limb->sprite == 1059
+						|| limb->sprite == 2693 || limb->sprite == 2703 )
 					{
 						// default legs offset rotation a bit
 						limb->focalx -= 0.6;
@@ -34683,6 +34813,8 @@ bool Entity::isBossMonster()
 			|| myStats->type == LICH_ICE
 			|| myStats->type == DEVIL
 			|| myStats->type == DRAGON
+			|| (myStats->type == KOBOLD && (myStats->getAttribute("special_npc") == "sherman") )
+			|| (myStats->type == CRYSTALGOLEM && (myStats->getAttribute("special_npc") == "sherman_pilot"))
 			|| (myStats->type == VAMPIRE && (myStats->getAttribute("special_npc") == "bram kindly"))
 			|| (myStats->type == INCUBUS && (myStats->getAttribute("special_npc") == "johann"))
 			|| (myStats->type == COCKATRICE && !strncmp(map.name, "Cockatrice Lair", 15))
@@ -36662,6 +36794,12 @@ void Entity::creatureHandleLiftZ()
 	}
 	else if ( myStats && type == SALAMANDER
 		&& myStats->getEffectActive(EFF_SALAMANDER_HEART) >= 1 && myStats->getEffectActive(EFF_SALAMANDER_HEART) <= 2 )
+	{
+		creatureHoverZ += 0.025;
+		shiftMult = 0.5;
+	}
+	else if ( myStats && type == INSECTOID && behavior == &actMonster 
+		&& (myStats->getAttribute("special_npc") == "xaz" || myStats->getEffectActive(EFF_FLUTTER)) )
 	{
 		creatureHoverZ += 0.025;
 		shiftMult = 0.5;

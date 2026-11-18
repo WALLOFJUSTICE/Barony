@@ -1450,6 +1450,10 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					{
 						continue;
 					}
+					if ( entity->monsterCanTradeWith(my->isEntityPlayer()) )
+					{
+						continue;
+					}
 					if ( (yourStats->type == EARTH_ELEMENTAL || yourStats->type == WATER_ELEMENTAL) && entityInsideEntity(my, entity) )
 					{
 						continue;

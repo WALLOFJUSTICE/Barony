@@ -195,7 +195,7 @@ char boulderTrapPropertyNames[3][42] =
 
 char pedestalPropertyNames[5][35] =
 {
-	"Orb Type (0-3)",
+	"Orb Type (0-6)",
 	"Pre-loaded with Orb (0-1)",
 	"Inverted power generation (0-1)",
 	"Pedestal start beneath ground(0-1)",
@@ -254,6 +254,15 @@ char sawtrapStartPropertyNames[2][19] =
 {
 	"Direction (0 - 3)",
 	"Type (0 - 7)"
+};
+
+char automatClawPropertyNames[][23] =
+{
+	"Place At Map X:",
+	"Place At Map Y:",
+	"Retrieve At Map X:",
+	"Retrieve At Map Y:",
+	"Aesthetic Light: (0-1)"
 };
 
 char floorBuilderPropertyNames[2][50] =
@@ -5833,7 +5842,7 @@ int main(int argc, char** argv)
 							{
 								if ( i == 0 )
 								{
-									if ( propertyInt > 3 || propertyInt < 0 )
+									if ( propertyInt > 6 || propertyInt < 0 )
 									{
 										propertyPageError(i, 0); // reset to default 0 blue.
 									}
@@ -5855,6 +5864,18 @@ int main(int argc, char** argv)
 										else if ( propertyInt == 3 )
 										{
 											strcpy(tmpStr, "green");
+										}
+										else if ( propertyInt == 4 )
+										{
+											strcpy(tmpStr, "white");
+										}
+										else if ( propertyInt == 5 )
+										{
+											strcpy(tmpStr, "black");
+										}
+										else if ( propertyInt == 6 )
+										{
+											strcpy(tmpStr, "any");
 										}
 										printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, tmpStr);
 									}
@@ -10420,6 +10441,111 @@ int main(int argc, char** argv)
 
 							// set the maximum length allowed for user input
 							inputlen = 3;
+							propertyPageCursorFlash(spacing);
+						}
+					}
+				}
+				else if ( newwindow == 48 )
+				{
+					if ( selectedEntity[0] != nullptr )
+					{
+						int numProperties = sizeof(automatClawPropertyNames) / sizeof(automatClawPropertyNames[0]); //find number of entries in property list
+						int lenProperties = sizeof(automatClawPropertyNames[0]) / sizeof(char); //find length of entry in property list
+
+						int spacing = 36; // 36 px between each item in the list.
+						int inputFieldHeader_y = suby1 + 28; // 28 px spacing from subwindow start.
+						int inputField_x = subx1 + 8; // 8px spacing from subwindow start.
+						int inputField_y = inputFieldHeader_y + 16;
+						int inputFieldWidth = 64; // width of the text field
+						int inputFieldFeedback_x = inputField_x + inputFieldWidth + 8;
+						char tmpPropertyName[sizeof(sawtrapStartPropertyNames[0]) / sizeof(char)] = "";
+						Uint32 color = makeColorRGB(0, 255, 0);
+						Uint32 colorRandom = makeColorRGB(0, 168, 255);
+						Uint32 colorError = makeColorRGB(255, 0, 0);
+
+						for ( int i = 0; i < numProperties; i++ )
+						{
+							int propertyInt = atoi(spriteProperties[i]);
+
+							strcpy(tmpPropertyName, automatClawPropertyNames[i]);
+							inputFieldHeader_y = suby1 + 28 + i * spacing;
+							inputField_y = inputFieldHeader_y + 16;
+							// box outlines then text
+							drawDepressed(inputField_x - 4, inputField_y - 4, inputField_x - 4 + inputFieldWidth, inputField_y + 16 - 4);
+							// print values on top of boxes
+							printText(font8x8_bmp, inputField_x, suby1 + 44 + i * spacing, spriteProperties[i]);
+							printText(font8x8_bmp, inputField_x, inputFieldHeader_y, tmpPropertyName);
+
+							if ( errorArr[i] != 1 )
+							{
+								if ( i <= 1 )
+								{
+									if ( propertyInt < 0 )
+									{
+										propertyPageError(i, 0); // reset to default 0.
+									}
+									/*else
+									{
+										printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, tmpStr);
+									}*/
+								}
+								else if ( i <= 3 )
+								{
+									if ( propertyInt < 0 )
+									{
+										propertyPageError(i, 0); // reset to default 0.
+									}
+									else
+									{
+										if ( propertyInt == 0 )
+										{
+											char* tmpStr = "Remain at placed coordinate";
+											printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, tmpStr);
+										}
+									}
+								}
+								else if ( i == 4 )
+								{
+									if ( propertyInt < 0 || propertyInt > 1 )
+									{
+										propertyPageError(i, 0); // reset to default 0.
+									}
+									else
+									{
+										if ( propertyInt == 1 )
+										{
+											char* tmpStr = "Light without item";
+											printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, tmpStr);
+										}
+									}
+								}
+								else
+								{
+									// enter other row entries here
+								}
+							}
+
+							if ( errorMessage )
+							{
+								if ( errorArr[i] == 1 )
+								{
+									printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, colorError, "Invalid ID!");
+								}
+							}
+						}
+
+						propertyPageTextAndInput(numProperties, inputFieldWidth);
+
+						if ( editproperty < numProperties )   // edit
+						{
+							if ( !SDL_IsTextInputActive() )
+							{
+								SDL_StartTextInput();
+								inputstr = spriteProperties[0];
+							}
+
+							// set the maximum length allowed for user input
+							inputlen = 4;
 							propertyPageCursorFlash(spacing);
 						}
 					}

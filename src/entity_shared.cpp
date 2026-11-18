@@ -787,6 +787,8 @@ int checkSpriteType(Sint32 sprite)
 		return 45;
 	case 324: // sawtrap end
 		return 46;
+	case 325: // automat claw
+		return 47;
 	default:
 		return 0;
 		break;
@@ -1346,6 +1348,35 @@ char itemNameStrings[NUM_ITEM_STRINGS][32] =
 	"scroll_stamina",
 	"scroll_mentality",
 	"scroll_agility",
+	"tool_compact_metal_scrap",
+	"tool_compact_magic_scrap",
+	"artifact_orb_white",
+	"artifact_orb_black",
+	"leather_breastpiece_evasion",
+	"iron_breastpiece_feather",
+	"steel_breastpiece_deflection",
+	"bone_breastpiece_spikes",
+	"bone_bracers_razors",
+	"blackiron_breastpiece_action",
+	"blackiron_shield_unique",
+	"blackiron_helm_unique",
+	"silver_breastpiece_purity",
+	"silver_shield_light",
+	"silver_helm_champion",
+	"quilted_cap_thinking",
+	"quilted_gloves_insulation",
+	"quilted_gambeson_pacify",
+	"quilted_boots_charging",
+	"chain_coif_purity",
+	"chain_gloves_grounding",
+	"chain_hauberk_conduction",
+	"iron_pauldrons_gladiator",
+	"cloak_dendrite_stealth",
+	"cloak_dendrite_spirits",
+	"branch_staff_infected",
+	"blackiron_dart_frenzy",
+	"blackiron_mace_dizzying",
+	"blackiron_axe_static",
 	""
 };
 
@@ -1401,6 +1432,10 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"chain_coif",
 		"hat_circlet_sorcery",
 		"hat_circlet_thaumaturgy",
+		"blackiron_helm_unique",
+		"silver_helm_champion",
+		"quilted_cap_thinking",
+		"chain_coif_purity",
 		""
 	},
 	{
@@ -1655,6 +1690,12 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"magicstaff_slam",
 		"magicstaff_windgate",
 		"magicstaff_shade_bolt",
+		"artifact_orb_white",
+		"artifact_orb_black",
+		"branch_staff_infected",
+		"blackiron_dart_frenzy",
+		"blackiron_mace_dizzying",
+		"blackiron_axe_static",
 		""
 	},
 	{
@@ -1704,6 +1745,8 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"tool_foci_light_sanctuary",
 		"quiver_bone",
 		"quiver_blackiron",
+		"blackiron_shield_unique",
+		"silver_shield_light",
 		""
 	},
 	{
@@ -1733,6 +1776,15 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"robe_wizard",
 		"shawl",
 		"chain_hauberk",
+		"leather_breastpiece_evasion",
+		"iron_breastpiece_feather",
+		"steel_breastpiece_deflection",
+		"bone_breastpiece_spikes",
+		"blackiron_breastpiece_action",
+		"silver_breastpiece_purity",
+		"quilted_gambeson_pacify",
+		"chain_hauberk_conduction",
+		"iron_pauldrons_gladiator",
 		""
 	},
 	{
@@ -1755,6 +1807,7 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"quilted_boots",
 		"loafers",
 		"chain_boots",
+		"quilted_boots_charging",
 		""
 	},
 	{
@@ -1800,6 +1853,8 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"cloak_backpack",
 		"cloak_guardian",
 		"cloak_dendrite",
+		"cloak_dendrite_stealth",
+		"cloak_dendrite_spirits",
 		""
 	},
 	{
@@ -1850,6 +1905,9 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"silver_gauntlets",
 		"quilted_gloves",
 		"chain_gloves",
+		"bone_bracers_razors",
+		"quilted_gloves_insulation",
+		"chain_gloves_grounding",
 		""
 	}
 	
@@ -2182,6 +2240,7 @@ std::vector<std::pair<const char*, const char*>> spriteEditorNameStrings =
 	{ "SAWTRAP START",                  "mech" },
 	{ "SAWTRAP MID",                    "mech" },
 	{ "SAWTRAP END",                    "mech" },
+	{ "AUTOMAT CLAW",                   "mech" },
 };
 
 char monsterEditorNameStrings[NUMMONSTERS][32] =
@@ -3667,6 +3726,28 @@ void setSpriteAttributes(Entity* entityNew, Entity* entityToCopy, Entity* entity
 				entityNew->sawtrapType = 0;
 			}
 	}
+	else if ( spriteType == 47 )
+	{
+		if ( entityToCopy != nullptr )
+		{
+			// copy old entity attributes to newly created.
+			entityNew->automatClawX = entityToCopy->automatClawX;
+			entityNew->automatClawY = entityToCopy->automatClawY;
+			entityNew->automatClawStartX = entityToCopy->automatClawStartX;
+			entityNew->automatClawStartY = entityToCopy->automatClawStartY;
+			entityNew->automatClawAestheticLight = entityToCopy->automatClawAestheticLight;
+		}
+		else
+		{
+			// set default new entity attributes.
+			entityNew->automatClawX = 0;
+			entityNew->automatClawY = 0;
+			entityNew->automatClawStartX = 0;
+			entityNew->automatClawStartY = 0;
+			entityNew->automatClawAestheticLight = 0;
+		}
+	}
+
 
 	if ( entityToCopy != nullptr )
 	{

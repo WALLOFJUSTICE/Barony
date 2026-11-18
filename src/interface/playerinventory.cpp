@@ -12309,6 +12309,8 @@ bool autoAddHotbarFilter(const Item& item)
 							case ARTIFACT_ORB_RED:
 							case ARTIFACT_ORB_GREEN:
 							case ARTIFACT_ORB_PURPLE:
+							case ARTIFACT_ORB_WHITE:
+							case ARTIFACT_ORB_BLACK:
 							case TOOL_LOCKPICK:
 							case TOOL_TORCH:
 							case TOOL_LANTERN:

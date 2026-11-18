@@ -426,6 +426,10 @@ void handleLevelMusic()
 		{
 			playMusic(fraternitymusic, true, true, true);
 		}
+		else if ( !strncmp(map.filename, "automat", 7) )
+		{
+			playMusic(automatmusic, true, true, true);
+		}
 		else if ( !strncmp(map.name, "Hell", 4) )     // hell
 		{
 			if ( !playing )
@@ -538,10 +542,6 @@ void handleLevelMusic()
 		else if ( !strncmp(map.filename, "throneroom", 10) )
 		{
 			playMusic(throneroommusic, true, true, true);
-		}
-		else if ( !strncmp(map.filename, "automat", 7) )
-		{
-			playMusic(automatmusic, true, true, true);
 		}
 		else if ( !strncmp(map.filename, "gatehouse", 9) )
 		{

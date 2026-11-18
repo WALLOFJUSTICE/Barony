@@ -4048,7 +4048,11 @@ void actMonster(Entity* my)
 					}
 				}
 				
-				bool wasQuiver = itemTypeIsQuiver(item->type);
+				bool wasQuiver = itemTypeIsQuiver(item->type) 
+					|| item->type == TOOL_METAL_SCRAP
+					|| item->type == TOOL_MAGIC_SCRAP
+					|| item->type == TOOL_COMPACT_METAL_SCRAP
+					|| item->type == TOOL_COMPACT_MAGIC_SCRAP;
 				entity = dropItemMonster(item, my, myStats); // returns nullptr on "undroppables"
 				if ( entity )
 				{
@@ -4855,7 +4859,9 @@ void actMonster(Entity* my)
 			else
 			{
 				// handle followers/trading
-				if ( myStats->type != SHOPKEEPER && !my->monsterCanTradeWith(-1) )
+				if ( myStats->type != SHOPKEEPER 
+					&& (!my->monsterCanTradeWith(-1) 
+						|| (myStats->type == KOBOLD && MonsterData_t::nameMatchesSpecialNPCName(*myStats, "sherman"))) )
 				{
 					if ( myStats->MISC_FLAGS[STAT_FLAG_NPC] == 0 )
 					{
@@ -11184,6 +11190,14 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 	{
 		lichRangeCheckOverride = true;
 	}
+	else if ( myStats->type == CRYSTALGOLEM )
+	{
+		if ( (myStats->getAttribute("special_npc") == "sherman_pilot" || myStats->getAttribute("special_npc") == "golem_pilot")
+			&& myStats->getAttributeInt("pilot_melee") <= 0 )
+		{
+			hasrangedweapon = true;
+		}
+	}
 	else if ( myStats->type == LICH_FIRE)
 	{
 		if ( monsterLichFireMeleeSeq == LICH_ATK_BASICSPELL_SINGLE )
@@ -11295,6 +11309,14 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 				hitTimeMod = true;
 			}
 		}
+		if ( myStats->type == INSECTOID )
+		{
+			if ( this->monsterAttack == MONSTER_POSE_MAGIC_WINDUP3 )
+			{
+				this->monsterHitTime = std::min(HITRATE / 2, this->monsterHitTime);
+				hitTimeMod = true;
+			}
+		}
 		if ( myStats->type == EARTH_ELEMENTAL )
 		{
 			if ( this->monsterAttack == MONSTER_POSE_RANGED_WINDUP2
@@ -11306,6 +11328,14 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			else if ( this->monsterAttack == MONSTER_POSE_MELEE_WINDUP1 )
 			{
 				this->monsterHitTime = std::min(HITRATE / 2, this->monsterHitTime);
+				hitTimeMod = true;
+			}
+		}
+		if ( myStats->type == CRYSTALGOLEM )
+		{
+			if ( this->monsterAttack == MONSTER_POSE_SPECIAL_WINDUP1 )
+			{
+				this->monsterHitTime = std::min(HITRATE, this->monsterHitTime);
 				hitTimeMod = true;
 			}
 		}
@@ -11403,6 +11433,14 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 		else if ( myStats->type == STAREMASTER )
 		{
 			bow = 1.5;
+		}
+		else if ( myStats->type == CRYSTALGOLEM )
+		{
+			if ( (myStats->getAttribute("special_npc") == "sherman_pilot" || myStats->getAttribute("special_npc") == "golem_pilot")
+				&& myStats->getAttributeInt("pilot_melee") <= 0 )
+			{
+				bow = 1.25;
+			}
 		}
 		else if ( myStats->type == MOTH_SMALL )
 		{
@@ -12380,6 +12418,24 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					}
 					break;
 				case CRYSTALGOLEM:
+				{
+					if ( myStats->getAttribute("special_npc") == "sherman_pilot"
+						|| myStats->getAttribute("special_npc") == "golem_pilot" )
+					{
+						if ( myStats->getAttributeInt("pilot_melee") <= 0 )
+						{
+							if ( dist <= 32.0 && local_rng.rand() % 5 == 0 )
+							{
+								myStats->setAttributeInt("pilot_melee", 10 * TICKS_PER_SECOND);
+							}
+						}
+
+						if ( myStats->getAttributeInt("pilot_melee") <= 0 )
+						{
+							break;
+						}
+					}
+
 					specialRoll = local_rng.rand() % 20;
 					enemiesNearby = numTargetsAroundEntity(this, TOUCHRANGE, PI, MONSTER_TARGET_ENEMY);
 					if ( enemiesNearby > 1 )
@@ -12390,8 +12446,8 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 							this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_GOLEM;
 							break;
 						}
-					}		
-					
+					}
+
 					specialRoll = local_rng.rand() % 20;
 					if ( myStats->HP > myStats->MAXHP * 0.8 )
 					{
@@ -12429,6 +12485,7 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						}
 					}
 					break;
+				}
 				case COCKATRICE:
 					specialRoll = local_rng.rand() % 20;
 					//specialRoll = 0;
@@ -12665,11 +12722,26 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_THROW;
 						break;
 					}
+					if ( monsterSpecialState == INSECTOID_ACID )
+					{
+						this->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_INSECTOID_ACID;
+						serverUpdateEntitySkill(this, 33); // for clients to handle animation
+						break;
+					}
 
 					// spray acid
 					if ( dist < STRIKERANGE * 2 )
 					{
 						specialRoll = local_rng.rand() % 20;
+						if ( myStats->getAttribute("special_npc") == "xaz" )
+						{
+							specialRoll = local_rng.rand() % 5;
+						}
+						else if ( myStats->getAttribute("special_npc") == "kerri" )
+						{
+							specialRoll = local_rng.rand() % 5;
+						}
+
 						enemiesNearby = std::min(numTargetsAroundEntity(this, STRIKERANGE * 2, PI, MONSTER_TARGET_ENEMY), 4);
 						//messagePlayer(0, "insectoid roll %d", specialRoll);
 						if ( myStats->HP <= myStats->MAXHP * 0.8 )
@@ -12814,6 +12886,10 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					if ( !node )
 					{
 						node = itemNodeInInventory(myStats, -1, MAGICSTAFF); // find weapon to re-equip
+					}
+					if ( !node )
+					{
+						node = itemNodeInInventory(myStats, -1, POTION); // find weapon to re-equip
 					}
 					if ( node != nullptr )
 					{
@@ -15681,8 +15757,14 @@ void Entity::monsterGenerateQuiverItem(Stat* myStats, bool lesserMonster)
 			}
 			break;
 		case INSECTOID:
-			switch ( rng.rand() % 5 )
+			if ( myStats->getAttribute("special_npc") == "kerri" )
 			{
+				myStats->shield = newItem(QUIVER_PIERCE, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+			}
+			else
+			{
+				switch ( rng.rand() % 5 )
+				{
 				case 0:
 				case 1:
 					myStats->shield = newItem(QUIVER_PIERCE, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
@@ -15710,6 +15792,7 @@ void Entity::monsterGenerateQuiverItem(Stat* myStats, bool lesserMonster)
 					break;
 				default:
 					break;
+				}
 			}
 			break;
 		case KOBOLD:
@@ -15926,6 +16009,18 @@ int Entity::getMonsterEffectiveDistanceOfRangedWeapon(Item* weapon)
 			{
 				distance = 64;
 				return distance;
+			}
+		}
+		else if ( myStats->type == CRYSTALGOLEM )
+		{
+			if ( myStats->getAttribute("special_npc") == "sherman_pilot"
+				|| myStats->getAttribute("special_npc") == "golem_pilot" )
+			{
+				if ( myStats->getAttributeInt("pilot_melee") <= 0 )
+				{
+					distance = 128;
+					return distance;
+				}
 			}
 		}
 	}
@@ -16712,19 +16807,24 @@ bool Entity::monsterCanTradeWith(int player)  const
 	if ( behavior == &actMonster )
 	{
 		Monster type = NOTHING;
-		if ( Stat* myStats = getStats() )
+		Stat* myStats = getStats();
+		if ( myStats )
 		{
 			type = myStats->type;
 		}
-		else
+		
+		if ( type == NOTHING )
 		{
 			type = getMonsterTypeFromSprite();
 		}
 
-		/*if ( type == AUTOMATON || type == KOBOLD )
+		if ( type == AUTOMATON || type == KOBOLD )
 		{
-			return true;
-		}*/
+			if ( type == KOBOLD && sprite == 2708 )
+			{
+				return true;
+			}
+		}
 	}
 	return false;
 }

@@ -3342,3 +3342,341 @@ void actSawTrapEnd(Entity* my)
 		}
 	}
 }
+
+#define CLAW_TIMER my->skill[5]
+#define CLAW_TARGET my->skill[6]
+#define CLAW_LAST_STATE my->skill[7]
+#define CLAW_INTERVAL 150
+void actAutomatClawItem(Entity* my)
+{
+	if ( !my ) { return; }
+
+	my->flags[INVISIBLE] = true;
+
+	Entity* parent = uidToEntity(my->parent);
+	if ( !parent )
+	{
+		return;
+	}
+
+	my->removeLightField();
+	
+	{
+		if ( parent->automatClawState == 1 || (parent->automatClawState == 2 && parent->skill[5] < CLAW_INTERVAL / 2) )
+		{
+			if ( my->sprite != parent->automatClawItemModel )
+			{
+				my->bNeedsRenderPositionInit = true;
+			}
+			my->sprite = parent->automatClawItemModel;
+			my->x = parent->x;
+			my->y = parent->y;
+			my->z = parent->z + 9.0;
+
+			if ( parent->automatClawItemModel != 0 )
+			{
+				my->flags[INVISIBLE] = false;
+			}
+
+			if ( !my->flags[INVISIBLE] || parent->automatClawAestheticLight != 0 )
+			{
+				if ( parent->automatClawItemModel == 602 )
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "orb_blue");
+				}
+				else if ( parent->automatClawItemModel == 603 )
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "orb_red");
+				}
+				else if ( parent->automatClawItemModel == 604 )
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "orb_purple");
+				}
+				else if ( parent->automatClawItemModel == 605 )
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "orb_green");
+				}
+				else if ( parent->automatClawItemModel == 2714 )
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "orb_white");
+				}
+				else if ( parent->automatClawItemModel == 2715 )
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "orb_black");
+				}
+				else
+				{
+					my->light = addLight(my->x / 16, my->y / 16, "automat_claw");
+				}
+			}
+		}
+	}
+}
+
+void actAutomatClawCircuit(Entity* my)
+{
+	if ( !my ) { return; }
+
+	if ( multiplayer == CLIENT ) { return; }
+
+	if ( Entity* parent = uidToEntity(my->parent) )
+	{
+		if ( parent->automatClawState == 0 )
+		{
+			if ( my->skill[28] == 2 )
+			{
+				parent->automatClawState = 1;
+				serverUpdateEntitySkill(parent, 3);
+			}
+		}
+	}
+}
+
+void actAutomatClaw(Entity* my)
+{
+	if ( !my ) { return; }
+
+	my->fskill[2] = -16.0;
+	my->x = my->fskill[0];
+	my->y = my->fskill[1];
+	my->z = my->fskill[2];
+
+
+	real_t riseHeight = 32.0;
+	real_t lowerHeight = 4.0;
+	if ( my->automatClawState != 0 )
+	{
+		if ( my->automatClawState == 1 )
+		{
+			if ( CLAW_LAST_STATE != my->automatClawState )
+			{
+				CLAW_TIMER = 0;
+			}
+		}
+
+		CLAW_TIMER = std::min(CLAW_INTERVAL, CLAW_TIMER + 1);
+
+		if ( my->automatClawState == 1 )
+		{
+			if ( CLAW_TIMER < CLAW_INTERVAL / 2 )
+			{
+				my->z += lowerHeight * sin(0.5 * PI * CLAW_TIMER / (CLAW_INTERVAL / 2.0));
+			}
+			else
+			{
+				my->z += lowerHeight - (riseHeight + lowerHeight) * sin(0.5 * PI * (CLAW_TIMER - (CLAW_INTERVAL / 2.0)) / (CLAW_INTERVAL / 2.0));
+			}
+
+			my->x += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			my->y += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			my->z += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			if ( CLAW_TIMER == CLAW_INTERVAL )
+			{
+				my->automatClawState = 2;
+				my->z = my->fskill[2];
+				CLAW_TIMER = 0;
+			}
+		}
+
+		if ( my->automatClawState == 2 )
+		{
+			if ( CLAW_TIMER < CLAW_INTERVAL / 2 )
+			{
+				my->z += -riseHeight + (riseHeight + lowerHeight) * sin(0.5 * PI * CLAW_TIMER / (CLAW_INTERVAL / 2.0));
+			}
+			else
+			{
+				my->z += lowerHeight - (riseHeight + lowerHeight) * sin(0.5 * PI * (CLAW_TIMER - (CLAW_INTERVAL / 2.0)) / (CLAW_INTERVAL / 2.0));
+			}
+
+			if ( CLAW_TIMER == 0 )
+			{
+				my->bNeedsRenderPositionInit = true;
+				if ( Entity* childEntity = uidToEntity(my->parent) )
+				{
+					childEntity->x = my->x;
+					childEntity->y = my->y;
+					childEntity->bNeedsRenderPositionInit = true;
+				}
+			}
+			my->x = my->automatClawX * 16.0 + 8.0;
+			my->y = my->automatClawY * 16.0 + 8.0;
+
+			my->x += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			my->y += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			my->z += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			if ( CLAW_TIMER == CLAW_INTERVAL )
+			{
+				my->automatClawState = 3;
+				my->z = my->fskill[2];
+				CLAW_TIMER = 0;
+			}
+		}
+
+		if ( my->automatClawState == 3 )
+		{
+			if ( CLAW_TIMER == 0 )
+			{
+				my->bNeedsRenderPositionInit = true;
+				if ( Entity* childEntity = uidToEntity(my->parent) )
+				{
+					childEntity->x = my->x;
+					childEntity->y = my->y;
+					childEntity->bNeedsRenderPositionInit = true;
+				}
+			}
+			my->z += -(riseHeight) + (riseHeight) * sin(0.5 * PI * (CLAW_TIMER / ((real_t)CLAW_INTERVAL)));
+
+			my->x += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			my->y += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			my->z += ((local_rng.rand() % 5 == 0) ? 1 : -1) * 0.1;
+			if ( CLAW_TIMER == CLAW_INTERVAL )
+			{
+				my->automatClawState = 0;
+				my->automatClawItemModel = 0;
+				my->z = my->fskill[2];
+				CLAW_TIMER = 0;
+			}
+		}
+
+		real_t volume = 1.0;
+		if ( my->automatClawAestheticLight )
+		{
+			volume = 0.5;
+		}
+		if ( CLAW_TIMER == 1 )
+		{
+			if ( my->automatClawState == 1 )
+			{
+				playSoundEntityLocal(my, 257, 128 * volume);
+				playSoundEntityLocal(my, 264, 128 * volume);
+				playSoundEntityLocal(my, 259, 32 * volume);
+			}
+		}
+		
+		if ( my->automatClawState == 2 || my->automatClawState == 3 )
+		{
+			if ( CLAW_TIMER == 1 )
+			{
+				playSoundEntityLocal(my, 257, 128 * volume);
+				playSoundEntityLocal(my, 264, 128 * volume);
+				playSoundEntityLocal(my, 259, 32 * volume);
+			}
+		}
+	}
+	else
+	{
+		CLAW_TIMER = 0;
+	}
+
+	CLAW_LAST_STATE = my->automatClawState;
+
+	if ( multiplayer == CLIENT )
+	{
+		return;
+	}
+
+	if ( my->automatClawState == 2 && (CLAW_TIMER == (CLAW_INTERVAL / 2)) )
+	{
+		if ( Entity* target = uidToEntity(CLAW_TARGET) )
+		{
+			if ( my->automatClawItemModel == 602 )
+			{
+				createParticleFociSorcery(target, SPELL_NONE, true);
+			}
+			else if ( my->automatClawItemModel == 605 )
+			{
+				createParticleFociDark(target, SPELL_SLOW, true);
+			}
+			else if ( my->automatClawItemModel == 603 )
+			{
+				createParticleFociDark(target, SPELL_CONFLICT, true);
+			}
+			else if ( my->automatClawItemModel == 604 )
+			{
+				createParticleFociSorcery(target, SPELL_FORCE_BOMBARDMENT, true);
+			}
+			else if ( my->automatClawItemModel == 2714 )
+			{
+				createParticleFociLight(target, SPELL_NONE, true);
+			}
+			else if ( my->automatClawItemModel == 2715 )
+			{
+				createParticleFociDark(target, SPELL_NONE, true);
+			}
+			playSoundEntity(target, 887, 128);
+			playSoundEntity(target, 274, 128);
+		}
+	}
+
+	if ( my->automatClawState == 1 && (CLAW_TIMER == (CLAW_INTERVAL / 2)) )
+	{
+		int tx = my->automatClawX;
+		int ty = my->automatClawY;
+		bool found = false;
+		std::vector<list_t*> entLists = TileEntityList.getEntitiesWithinRadius(tx, ty, 1);
+		for ( auto it = entLists.begin(); it != entLists.end(); ++it )
+		{
+			list_t* currentList = *it;
+			for ( node_t* node = currentList->first; node != nullptr; node = node->next )
+			{
+				if ( Entity* entity = (Entity*)node->element )
+				{
+					if ( entity->behavior == &actColliderDecoration )
+					{
+						if ( static_cast<int>(entity->x / 16) == tx
+							&& static_cast<int>(entity->y / 16) == ty )
+						{
+							if ( entity->behavior == &actColliderDecoration
+								&& entity->colliderDamageTypes == editorEntityData.getColliderIndexFromName("crystalgolem2_inactive") )
+							{
+								found = true;
+								CLAW_TARGET = entity->getUID();
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if ( found )
+		{
+			std::vector<list_t*> entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(my, 1);
+			for ( auto it = entLists.begin(); it != entLists.end(); ++it )
+			{
+				list_t* currentList = *it;
+				for ( node_t* node = currentList->first; node != nullptr; node = node->next )
+				{
+					if ( Entity* entity = (Entity*)node->element )
+					{
+						if ( entity->behavior == &actPedestalBase )
+						{
+							if ( static_cast<int>(entity->x / 16) == static_cast<int>(my->x / 16)
+								&& static_cast<int>(entity->y / 16) == static_cast<int>(my->y / 16) )
+							{
+								if ( entity->pedestalHasOrb != 0 )
+								{
+									int sprite = pedestalHasOrbToSprite(entity->pedestalHasOrb);
+									my->automatClawItemModel = sprite;
+									serverUpdateEntitySkill(my, 4);
+									entity->pedestalHasOrb = 0;
+									serverUpdateEntitySkill(entity, 0);
+
+									// power on/off the circuit if it hasn't updated
+									if ( entity->pedestalPowerStatus == 1 && !entity->pedestalInvertedPower )
+									{
+										entity->toggleSwitch(8);
+									}
+									else if ( entity->pedestalPowerStatus == 0 && entity->pedestalInvertedPower )
+									{
+										entity->toggleSwitch(8);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

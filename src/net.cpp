@@ -2004,6 +2004,8 @@ void clientActions(Entity* entity)
 		case 603:
 		case 604:
 		case 605:
+		case 2714:
+		case 2715:
 			entity->behavior = &actPedestalOrb;
 			break;
 		case 667:

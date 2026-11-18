@@ -88,12 +88,42 @@ void initKobold(Entity* my, Stat* myStats)
 				cultist = 1;
 			}
 
+			bool pilot = false;
+			if ( !strcmp(myStats->name, Language::get(7464)) )
+			{
+				// pilot
+				pilot = true;
+				cultist = 0;
+			}
+
+			if ( MonsterData_t::nameMatchesSpecialNPCName(*myStats, "sherman") || pilot )
+			{
+				pilot = true;
+				myStats->clearEffect(EFF_ASLEEP);
+				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
+
+				myStats->HP += 120;
+				myStats->MAXHP = myStats->HP;
+				myStats->OLDHP = myStats->HP;
+				myStats->STR += 4;
+				myStats->CON += 8;
+
+				if ( myStats->mask == nullptr )
+				{
+					myStats->mask = newItem(MASK_TECH_GOGGLES, EXCELLENT, 1, 1, local_rng.rand(), false, nullptr);
+				}
+			}
+
 			my->setHardcoreStats(*myStats);
 
 			//give weapon
 			if ( myStats->weapon == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] == 1 )
 			{
-				if ( cultist > 0 )
+				if ( pilot )
+				{
+					myStats->weapon = newItem(POTION_FIRESTORM, SERVICABLE, 0, 10, local_rng.rand(), false, nullptr);
+				}
+				else if ( cultist > 0 )
 				{
 					if ( cultist == 1 )
 					{
@@ -307,7 +337,10 @@ void initKobold(Entity* my, Stat* myStats)
 			// give helm
 			if ( myStats->helmet == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_HELM] == 1 )
 			{
-				if ( cultist > 0 )
+				if ( pilot )
+				{
+				}
+				else if ( cultist > 0 )
 				{
 					myStats->helmet = newItem(HAT_HOOD, static_cast<Status>(DECREPIT + rng.rand() % 3), -1 + rng.rand() % 3, 1, cultist - 1, false, nullptr);
 					myStats->helmet->isDroppable = ((rng.rand() % 8) == 0);
@@ -350,7 +383,10 @@ void initKobold(Entity* my, Stat* myStats)
 
 			if ( myStats->breastplate == nullptr && myStats->EDITOR_ITEMS[ITEM_SLOT_ARMOR] == 1 )
 			{
-				if ( !cultist && rng.rand() % 5 == 0 )
+				if ( pilot )
+				{
+				}
+				else if ( !cultist && rng.rand() % 5 == 0 )
 				{
 					myStats->breastplate = newItem(BONE_BREASTPIECE, static_cast<Status>(DECREPIT + rng.rand() % 2), -1 + rng.rand() % 3, 1, cultist - 1, false, nullptr);
 				}
@@ -1441,6 +1477,19 @@ void koboldMoveBodyparts(Entity* my, Stat* myStats, double dist)
 						else
 						{
 							entity->sprite = itemModel(myStats->mask);
+
+							if ( entity->sprite == items[MASK_TECH_GOGGLES].index )
+							{
+								if ( helmet )
+								{
+									bool maskVisible = (!entity->flags[INVISIBLE]) || (entity->flags[INVISIBLE] && entity->flags[INVISIBLE_DITHER]);
+									bool helmVisible = (!helmet->flags[INVISIBLE]) || (helmet->flags[INVISIBLE] && helmet->flags[INVISIBLE_DITHER]);
+									if ( maskVisible && !helmVisible )
+									{
+										entity->sprite = 2716;
+									}
+								}
+							}
 						}
 					}
 					if ( multiplayer == SERVER )

@@ -1298,7 +1298,9 @@ char* Item::description() const
 	{
 		if ( count < 2 )
 		{
-			if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+			if ( (type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN)
+				|| type == ARTIFACT_ORB_WHITE
+				|| type == ARTIFACT_ORB_BLACK )
 			{
 				snprintf(tempstr, 1024, Language::get(987 + status), beatitude);
 			}
@@ -1376,7 +1378,9 @@ char* Item::description() const
 		}
 		else
 		{
-			if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+			if ( (type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN)
+				|| type == ARTIFACT_ORB_WHITE
+				|| type == ARTIFACT_ORB_BLACK )
 			{
 				snprintf(tempstr, 1024, Language::get(1023 + status), count, beatitude);
 			}
@@ -1457,7 +1461,9 @@ char* Item::description() const
 	{
 		if ( count < 2 )
 		{
-			if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+			if ( (type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN)
+				|| type == ARTIFACT_ORB_WHITE
+				|| type == ARTIFACT_ORB_BLACK )
 			{
 				strncpy(tempstr, Language::get(1049 + status), 1024);
 			}
@@ -1538,7 +1544,9 @@ char* Item::description() const
 		}
 		else
 		{
-			if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+			if ( (type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN)
+				|| type == ARTIFACT_ORB_WHITE
+				|| type == ARTIFACT_ORB_BLACK )
 			{
 				snprintf(tempstr, 1024, Language::get(1065 + status), count);
 			}
@@ -2329,7 +2337,8 @@ bool dropItem(Item* const item, const int player, const bool notifyMessage, cons
 		}
 
 		oldcount = item->count;
-		if ( item->count >= 10 && (item->type == TOOL_METAL_SCRAP || item->type == TOOL_MAGIC_SCRAP) )
+		if ( item->count >= 10 && (item->type == TOOL_METAL_SCRAP || item->type == TOOL_MAGIC_SCRAP
+			|| item->type == TOOL_COMPACT_METAL_SCRAP || item->type == TOOL_COMPACT_MAGIC_SCRAP) )
 		{
 			int qty = dropAll ? item->count : 10;
 			item->count = qty;
@@ -2389,7 +2398,8 @@ bool dropItem(Item* const item, const int player, const bool notifyMessage, cons
 			players[player]->bookGUI.closeBookGUI();
 		}
 		int qtyToDrop = 1;
-		if ( item->count >= 10 && (item->type == TOOL_METAL_SCRAP || item->type == TOOL_MAGIC_SCRAP) )
+		if ( item->count >= 10 && (item->type == TOOL_METAL_SCRAP || item->type == TOOL_MAGIC_SCRAP
+			|| item->type == TOOL_COMPACT_METAL_SCRAP || item->type == TOOL_COMPACT_MAGIC_SCRAP) )
 		{
 			qtyToDrop = 10;
 		}
@@ -2542,7 +2552,7 @@ Entity* dropItemMonster(Item* const item, Entity* const monster, Stat* const mon
 		if ( item->appearance == MONSTER_ITEM_UNDROPPABLE_APPEARANCE )
 		{
 			if ( monster->behavior == &actMonster
-				&& (item->type < ARTIFACT_ORB_BLUE || item->type > ARTIFACT_ORB_GREEN) )
+				&& (item->type < ARTIFACT_ORB_BLUE || item->type > ARTIFACT_ORB_GREEN) && item->type != ARTIFACT_ORB_BLACK && item->type != ARTIFACT_ORB_WHITE )
 			{
 				// default no monster drops these if appearance is set
 				itemDroppable = false;
@@ -2623,7 +2633,10 @@ Entity* dropItemMonster(Item* const item, Entity* const monster, Stat* const mon
 	}
 
 	count = std::min(count, item->count);
-	if ( itemTypeIsQuiver(item->type) )
+	if ( itemTypeIsQuiver(item->type) 
+		|| ((monster && monster->behavior == &actMonster 
+			&& (item->type == TOOL_METAL_SCRAP || item->type == TOOL_MAGIC_SCRAP
+				|| item->type == TOOL_COMPACT_METAL_SCRAP || item->type == TOOL_COMPACT_MAGIC_SCRAP))) )
 	{
 		count = item->count;
 	}
@@ -4142,6 +4155,8 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case ARTIFACT_ORB_RED:
 		case ARTIFACT_ORB_PURPLE:
 		case ARTIFACT_ORB_GREEN:
+		case ARTIFACT_ORB_WHITE:
+		case ARTIFACT_ORB_BLACK:
 			equipItemResult = equipItem(item, &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
 			break;
 		case TOOL_PLAYER_LOOT_BAG:
@@ -6138,7 +6153,9 @@ void Item::apply(const int player, Entity* const entity)
 		net_packet->address.port = net_server.port;
 		net_packet->len = 30;
 		sendPacketSafe(net_sock, -1, net_packet, 0);
-		if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+		if ( (type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN)
+			|| type == ARTIFACT_ORB_WHITE
+			|| type == ARTIFACT_ORB_BLACK )
 		{
 			applyOrb(player, type, *entity);
 		}
@@ -6149,7 +6166,9 @@ void Item::apply(const int player, Entity* const entity)
 		return;
 	}
 
-	if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+	if ( (type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN)
+		|| type == ARTIFACT_ORB_WHITE
+		|| type == ARTIFACT_ORB_BLACK )
 	{
 		applyOrb(player, type, *entity);
 	}

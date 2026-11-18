@@ -5513,3 +5513,171 @@ void updateEntityOldHPBeforeMagicHit(Entity& my, Entity& projectile)
 		}
 	}
 }
+
+bool spellEffectConflicted(Entity* caster, Entity* ent)
+{
+	if ( caster && ent )
+	{
+		bool found = false;
+		bool effect = false;
+		bool follow = false;
+		if ( follow )
+		{
+			auto entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(ent, 1);
+			for ( auto it : entLists )
+			{
+				node_t* node;
+				for ( node = it->first; node != nullptr; node = node->next )
+				{
+					if ( Entity* entity2 = (Entity*)node->element )
+					{
+						if ( entity2->behavior == &actRadiusMagic
+							&& entity2->actRadiusMagicID == SPELL_CONFLICT
+							&& entity2->actRadiusMagicFollowUID == ent->getUID() )
+						{
+							entity2->skill[0] = -1; // dispel the previous effect
+						}
+					}
+				}
+			}
+		}
+
+		if ( caster->monsterAllyGetPlayerLeader() )
+		{
+			caster = caster->monsterAllyGetPlayerLeader();
+		}
+
+		if ( Entity* fx = createRadiusMagic(SPELL_CONFLICT, caster,
+			ent->x, ent->y, 32,
+			10 * TICKS_PER_SECOND, follow ? ent : nullptr) )
+		{
+			playSoundEntity(fx, 167, 128);
+			playSoundEntity(fx, 896, 128);
+			messagePlayerColor(caster->isEntityPlayer(), MESSAGE_HINT, makeColorRGB(0, 255, 0), Language::get(7358));
+		}
+
+		return true;
+	}
+
+	return false;
+
+	//bChangedTarget = false;
+	//if ( !ent ) { return false; }
+	//Stat* entitystats = ent->getStats();
+	//if ( !entitystats ) { return false; }
+
+	//Uint8 effectStrength = 0;
+	//if ( caster && caster->behavior == &actPlayer )
+	//{
+	//	effectStrength = 1;
+	//	effectStrength |= ((caster->skill[2] + 1) << 4);
+	//}
+	//else
+	//{
+	//	effectStrength = 1;
+	//	effectStrength |= ((MAXPLAYERS + 1) << 4);
+	//}
+
+	//int effectDuration = 12 * TICKS_PER_SECOND;
+
+	//Uint8 currentStrength = entitystats->getEffectActive(EFF_CONFLICTED);
+	//if ( currentStrength && ((currentStrength >> 4) & 0xF) == 0 ) // ring of conflict ignore
+	//{
+	//	return false;
+	//}
+
+	//auto isCasterFriend = [](Entity* caster, Entity* target)
+	//{
+	//	if ( !target ) { return false; }
+
+	//	if ( caster && caster->behavior == &actPlayer )
+	//	{
+	//		if ( target == caster || target->behavior == &actPlayer || target->monsterAllyGetPlayerLeader()
+	//			|| (target->getStats() && achievementObserver.checkUidIsFromPlayer(target->getStats()->leader_uid) >= 0) )
+	//		{
+	//			return true;
+	//		}
+	//	}
+	//	else
+	//	{
+	//		if ( caster && !caster->checkFriend(target) )
+	//		{
+	//			return true;
+	//		}
+	//	}
+	//	return false;
+	//};
+
+	//std::vector<Entity*> possible_ents;
+	//possible_ents.clear();
+
+	//for ( node_t* node = map.creatures->first; node; node = node->next )
+	//{
+	//	if ( Entity* entity = (Entity*)node->element )
+	//	{
+	//		if ( entity != ent )
+	//		{
+	//			if ( !isCasterFriend(caster, entity) && entity->monsterIsTargetable() )
+	//			{
+	//				Entity* ohitentity = hit.entity;
+	//				real_t tangent = atan2(entity->y - ent->y, entity->x - ent->x);
+	//				real_t dist = lineTraceTarget(ent, ent->x, ent->y, tangent, 128.0, 0, false, entity);
+	//				if ( hit.entity == entity )
+	//				{
+	//					possible_ents.push_back(entity);
+	//				}
+	//				hit.entity = ohitentity;
+	//			}
+	//		}
+	//	}
+	//}
+
+	//if ( ent->setEffect(EFF_CONFLICTED, effectStrength, effectDuration, false, true, true) )
+	//{
+	//	Uint32 prevTarget = 0;
+	//	if ( caster )
+	//	{
+	//		if ( Entity* target = uidToEntity(ent->monsterTarget) )
+	//		{
+	//			if ( isCasterFriend(caster, target) )
+	//			{
+	//				prevTarget = ent->monsterTarget;
+	//				if ( !ent->monsterReleaseAttackTarget() )
+	//				{
+	//					prevTarget = 0;
+	//				}
+	//			}
+	//		}
+	//	}
+
+	//	if ( ent->monsterTarget == 0 )
+	//	{
+	//		if ( possible_ents.size() )
+	//		{
+	//			Entity* pick = possible_ents[local_rng.rand() % possible_ents.size()];
+	//			ent->monsterAcquireAttackTarget(*pick, MONSTER_STATE_PATH, false);
+	//			if ( caster && caster->behavior == &actPlayer )
+	//			{
+	//				players[caster->skill[2]]->mechanics.targetsConflicted[ent->getUID()][pick->getUID()] = ::ticks;
+	//			}
+	//			createParticleFociDark(ent, SPELL_CONFLICT, true);
+	//			playSoundEntity(ent, 167, 128);
+	//			playSoundEntity(ent, 896, 128);
+	//			bChangedTarget = true;
+	//			return true;
+	//		}
+
+	//		if ( prevTarget )
+	//		{
+	//			ent->monsterTarget = prevTarget;
+	//		}
+	//	}
+
+	//	createParticleFociDark(ent, SPELL_CONFLICT, true);
+	//	playSoundEntity(ent, 167, 128);
+	//	playSoundEntity(ent, 896, 128);
+	//	return true;
+	//}
+
+	//return false;
+}

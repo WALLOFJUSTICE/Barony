@@ -4519,7 +4519,7 @@ int generateDungeon(char* levelset, Uint32 seed)
 					customExitEntity, entity2, GeneratePathTypes::GENERATE_PATH_CHECK_EXIT, true);
 				if ( path == NULL )
 				{
-					assert(false && "No exit pathing!");
+					//assert(false && "No exit pathing!");
 					//consoleCommand("/levelgentest 0");
 				}
 				else
@@ -11731,10 +11731,14 @@ void assignActions(map_t* map)
 				entity->behavior = &actPedestalBase;
 				entity->sprite = 601; //pedestal base
 				entity->flags[PASSABLE] = false;
-				entity->pedestalOrbType = entity->pedestalOrbType + 1;// set in editor as 0-3, need 1-4.
-				if ( entity->pedestalHasOrb == 1 ) // set in editor
+				entity->pedestalOrbType = entity->pedestalOrbType + 1;// set in editor as 0-6, need 1-7.
+				if ( entity->pedestalHasOrb == 1 && entity->pedestalOrbType != 7 ) // set in editor
 				{
 					entity->pedestalHasOrb = entity->pedestalOrbType;
+				}
+				else
+				{
+					entity->pedestalHasOrb = 0;
 				}
 				//entity->pedestalInvertedPower // set in editor
 				entity->pedestalInit = 0;
@@ -11746,7 +11750,7 @@ void assignActions(map_t* map)
 					entity->flags[PASSABLE] = true;
 				}
 
-				auto childEntity = newEntity(602 + entity->pedestalOrbType - 1, 0, map->entities, nullptr); //floating orb
+				auto childEntity = newEntity(pedestalHasOrbToSprite(entity->pedestalOrbType), 0, map->entities, nullptr); //floating orb
 				childEntity->parent = entity->getUID();
 				childEntity->behavior = &actPedestalOrb;
 				childEntity->x = entity->x;
@@ -13207,6 +13211,141 @@ void assignActions(map_t* map)
 				}
 				// rotate as set in editor
 				entity->seedEntityRNG(map_rng.getU32());
+				break;
+			case 325:
+				entity->sizex = 4;
+				entity->sizey = 4;
+				entity->x += 8;
+				entity->y += 8;
+				entity->z = -16;
+				entity->flags[PASSABLE] = true;
+				entity->flags[UPDATENEEDED] = false;
+				entity->flags[BLOCKSIGHT] = false;
+				entity->flags[UNCLICKABLE] = true;
+				entity->sprite = 2709;
+				entity->behavior = &actAutomatClaw;
+				entity->skill[28] = 0;
+				entity->seedEntityRNG(map_rng.getU32());
+
+				{
+					Entity* childEntity = newEntity(-1, 1, map->entities, nullptr); // button
+					childEntity->parent = entity->getUID();
+					childEntity->x = entity->x;
+					childEntity->y = entity->y;
+					childEntity->yaw = entity->yaw;
+					childEntity->sizex = 1;
+					childEntity->sizey = 1;
+					childEntity->behavior = &actAutomatClawCircuit;
+					childEntity->flags[PASSABLE] = true;
+					childEntity->flags[BLOCKSIGHT] = false;
+					childEntity->flags[UNCLICKABLE] = true;
+					childEntity->flags[INVISIBLE] = true;
+					childEntity->flags[UPDATENEEDED] = false;
+					childEntity->skill[28] = 1; // is a mechanism
+					node_t* tempNode = list_AddNodeLast(&entity->children);
+					tempNode->element = childEntity; // add the node to the children list.
+					tempNode->deconstructor = &emptyDeconstructor;
+					tempNode->size = sizeof(Entity*);
+				}
+
+				if ( entity->automatClawStartX != 0 )
+				{
+					entity->x = entity->automatClawStartX * 16.0 + 8.0;
+				}
+				if ( entity->automatClawStartY != 0 )
+				{
+					entity->y = entity->automatClawStartY * 16.0 + 8.0;
+				}
+
+				entity->fskill[0] = entity->x;
+				entity->fskill[1] = entity->y;
+				entity->fskill[2] = entity->z;
+
+				{
+					Entity* childEntity = newEntity(-1, 1, map->entities, nullptr); // button
+					childEntity->parent = entity->getUID();
+					entity->parent = childEntity->getUID();
+					childEntity->x = entity->x;
+					childEntity->y = entity->y;
+					childEntity->z = entity->z + 4;
+					childEntity->yaw = entity->yaw;
+					childEntity->sizex = 1;
+					childEntity->sizey = 1;
+					childEntity->behavior = &actAutomatClawItem;
+					childEntity->flags[PASSABLE] = true;
+					childEntity->flags[BLOCKSIGHT] = false;
+					childEntity->flags[UNCLICKABLE] = true;
+					childEntity->flags[INVISIBLE] = true;
+					childEntity->flags[UPDATENEEDED] = false;
+					node_t* tempNode = list_AddNodeLast(&entity->children);
+					tempNode->element = childEntity; // add the node to the children list.
+					tempNode->deconstructor = &emptyDeconstructor;
+					tempNode->size = sizeof(Entity*);
+				}
+
+				{
+					Entity* childEntity = nullptr;
+					int x = entity->x / 16;
+					int y = entity->y / 16;
+					if ( x >= 0 && y >= 0 && x < map->width && y < map->height )
+					{
+						if ( !map->tiles[OBSTACLELAYER + y * MAPLAYERS + x * MAPLAYERS * map->height] )
+						{
+							childEntity = newEntity(2710, 1, map->entities, nullptr);
+							childEntity->parent = entity->getUID();
+							childEntity->x = entity->x;
+							childEntity->y = entity->y;
+							//printlog("30 Generated entity. Sprite: %d Uid: %d X: %.2f Y: %.2f\n",childEntity->sprite,childEntity->getUID(),childEntity->x,childEntity->y);
+							childEntity->flags[PASSABLE] = true;
+							childEntity->flags[BLOCKSIGHT] = false;
+							childEntity->flags[UNCLICKABLE] = true;
+							childEntity->flags[UPDATENEEDED] = false;
+							if ( !map->tiles[(MAPLAYERS - 1) + y * MAPLAYERS + x * MAPLAYERS * map->height] )
+							{
+								childEntity->z = -22.99;
+							}
+							else
+							{
+								childEntity->z = -6.99;
+							}
+							TileEntityList.addEntity(*childEntity);
+							node_t* tempNode = list_AddNodeLast(&entity->children);
+							tempNode->element = childEntity; // add the node to the children list.
+							tempNode->deconstructor = &emptyDeconstructor;
+							tempNode->size = sizeof(Entity*);
+						}
+					}
+					x = entity->automatClawX;
+					y = entity->automatClawY;
+					if ( x >= 0 && y >= 0 && x < map->width && y < map->height )
+					{
+						if ( !map->tiles[OBSTACLELAYER + y * MAPLAYERS + x * MAPLAYERS * map->height] )
+						{
+							childEntity = newEntity(2710, 1, map->entities, nullptr);
+							childEntity->parent = entity->getUID();
+							childEntity->x = x * 16.0 + 8.0;
+							childEntity->y = y * 16.0 + 8.0;
+							//printlog("30 Generated entity. Sprite: %d Uid: %d X: %.2f Y: %.2f\n",childEntity->sprite,childEntity->getUID(),childEntity->x,childEntity->y);
+							childEntity->flags[PASSABLE] = true;
+							childEntity->flags[BLOCKSIGHT] = false;
+							childEntity->flags[UNCLICKABLE] = true;
+							childEntity->flags[UPDATENEEDED] = false;
+							if ( !map->tiles[(MAPLAYERS - 1) + y * MAPLAYERS + x * MAPLAYERS * map->height] )
+							{
+								childEntity->z = -22.99;
+							}
+							else
+							{
+								childEntity->z = -6.99;
+							}
+							TileEntityList.addEntity(*childEntity);
+							node_t* tempNode = list_AddNodeLast(&entity->children);
+							tempNode->element = childEntity; // add the node to the children list.
+							tempNode->deconstructor = &emptyDeconstructor;
+							tempNode->size = sizeof(Entity*);
+						}
+					}
+				}
 				break;
             default:
                 break;

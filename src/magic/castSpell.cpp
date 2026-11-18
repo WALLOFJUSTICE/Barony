@@ -7863,72 +7863,72 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 		else if ( !strcmp(element->element_internal_name, spellElement_flutter.element_internal_name)
 			|| spell->ID == SPELL_BUFFET )
 		{
-			for ( int i = 0; i < MAXPLAYERS; ++i )
+			if ( caster )
 			{
-				if ( players[i] && caster && (caster == players[i]->entity) )
+				//Duration for flutter.
+				int duration = element->duration;
+				if ( spell->ID == SPELL_BUFFET && caster->behavior == &actMonster )
 				{
-					//Duration for flutter.
-					int duration = element->duration;
+					duration *= 4;
+				}
 
-					if ( caster->getStats() && !caster->getStats()->getEffectActive(EFF_FLUTTER) )
+				if ( caster->behavior == &actPlayer && caster->getStats() && !caster->getStats()->getEffectActive(EFF_FLUTTER) )
+				{
+					achievementObserver.playerAchievements[caster->skill[2]].flutterShyCoordinates = std::make_pair(caster->x, caster->y);
+				}
+
+				if ( caster->setEffect(EFF_FLUTTER, Uint8(spell->ID == SPELL_BUFFET ? 2 : 1), duration, true, true, true) )
+				{
+					if ( spell->ID == SPELL_BUFFET )
 					{
-						achievementObserver.playerAchievements[i].flutterShyCoordinates = std::make_pair(caster->x, caster->y);
+						playSoundEntity(caster, 758, 92);
+						messagePlayerColor(caster->isEntityPlayer(), MESSAGE_STATUS, uint32ColorGreen, Language::get(7236));
 					}
-
-					if ( caster->setEffect(EFF_FLUTTER, Uint8(spell->ID == SPELL_BUFFET ? 2 : 1), duration, true, true, true) )
+					else
 					{
-						if ( spell->ID == SPELL_BUFFET )
-						{
-							playSoundEntity(caster, 758, 92);
-							messagePlayerColor(i, MESSAGE_STATUS, uint32ColorGreen, Language::get(7236));
-						}
-						else
-						{
-							messagePlayerColor(i, MESSAGE_STATUS, uint32ColorGreen, Language::get(3767));
-							playSoundEntity(caster, 178, 128);
-						}
-						spawnMagicEffectParticles(caster->x, caster->y, caster->z, 1856);
+						messagePlayerColor(caster->isEntityPlayer(), MESSAGE_STATUS, uint32ColorGreen, Language::get(3767));
+						playSoundEntity(caster, 178, 128);
+					}
+					spawnMagicEffectParticles(caster->x, caster->y, caster->z, 1856);
 
-						if ( spell->ID == SPELL_BUFFET )
+					if ( spell->ID == SPELL_BUFFET )
+					{
+						auto entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(caster, 2);
+						for ( auto it : entLists )
 						{
-							auto entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(caster, 2);
-							for ( auto it : entLists )
+							node_t* node;
+							for ( node = it->first; node != nullptr; node = node->next )
 							{
-								node_t* node;
-								for ( node = it->first; node != nullptr; node = node->next )
+								if ( Entity* entity2 = (Entity*)node->element )
 								{
-									if ( Entity* entity2 = (Entity*)node->element )
+									if ( entity2->behavior == &actParticleTimer
+										&& entity2->parent == caster->getUID()
+										&& entity2->particleTimerCountdownAction == PARTICLE_TIMER_ACTION_BUFFET_AOE )
 									{
-										if ( entity2->behavior == &actParticleTimer
-											&& entity2->parent == caster->getUID()
-											&& entity2->particleTimerCountdownAction == PARTICLE_TIMER_ACTION_BUFFET_AOE )
-										{
-											entity2->skill[0] = 0; // kill off existing
-										}
+										entity2->skill[0] = 0; // kill off existing
 									}
 								}
 							}
-							Entity* spellTimer = createParticleTimer(caster, duration, -1);
-							spellTimer->particleTimerCountdownAction = PARTICLE_TIMER_ACTION_BUFFET_AOE;
-							spellTimer->particleTimerEndAction = -1;
-							spellTimer->flags[UPDATENEEDED] = true;
-							spellTimer->flags[NOUPDATE] = false;
-							if ( spellBookBonusPercent > 0 )
-							{
-								spellTimer->actmagicSpellbookBonus = spellBookBonusPercent;
-							}
-							spellTimer->particleTimerDuration = std::min(spellTimer->particleTimerDuration, 0xFFF);
-							Sint32 val = (1 << 31);
-							val |= (Uint8)(19);
-							val |= (((Uint16)(spellTimer->particleTimerDuration) & 0xFFF) << 8);
-							val |= (Uint8)(spellTimer->particleTimerCountdownAction & 0xFF) << 20;
-							spellTimer->skill[2] = val;
-
-							TileEntityList.addEntity(*spellTimer);
 						}
-						//magicOnSpellCastEvent(caster, caster, nullptr, spell->ID, spell_t::SPELL_LEVEL_EVENT_EFFECT | spellEventFlags, 1, allowedSkillup);
+						Entity* spellTimer = createParticleTimer(caster, duration, -1);
+						spellTimer->particleTimerCountdownAction = PARTICLE_TIMER_ACTION_BUFFET_AOE;
+						spellTimer->particleTimerEndAction = -1;
+						spellTimer->flags[UPDATENEEDED] = true;
+						spellTimer->flags[NOUPDATE] = false;
+						if ( spellBookBonusPercent > 0 )
+						{
+							spellTimer->actmagicSpellbookBonus = spellBookBonusPercent;
+						}
+						spellTimer->particleTimerDuration = std::min(spellTimer->particleTimerDuration, 0xFFF);
+						Sint32 val = (1 << 31);
+						val |= (Uint8)(19);
+						val |= (((Uint16)(spellTimer->particleTimerDuration) & 0xFFF) << 8);
+						val |= (Uint8)(spellTimer->particleTimerCountdownAction & 0xFF) << 20;
+						spellTimer->skill[2] = val;
+
+						TileEntityList.addEntity(*spellTimer);
 					}
-					break;
+					//magicOnSpellCastEvent(caster, caster, nullptr, spell->ID, spell_t::SPELL_LEVEL_EVENT_EFFECT | spellEventFlags, 1, allowedSkillup);
 				}
 			}
 		}
@@ -12125,6 +12125,23 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				}
 			}
 		}
+		else if ( spell->ID == SPELL_ENFEEBLE && castSpellProps && caster && caster->behavior == &actMonster )
+		{
+			if ( Entity* target = uidToEntity(castSpellProps->targetUID) )
+			{
+				int duration = getSpellEffectDurationFromID(SPELL_ENFEEBLE, caster, nullptr, caster, usingSpellbook ? spellBookBonusPercent / 100.0 : 0.0);
+				if ( target->setEffect(EFF_ENFEEBLE, (Uint8)5, duration, false, true, true) )
+				{
+					Uint32 color = makeColorRGB(255, 0, 0);
+					messagePlayerColor(target->isEntityPlayer(), MESSAGE_COMBAT, color, Language::get(7125));
+					playSoundEntity(target, 824, 64);
+					playSoundEntity(target, 889, 128);
+					createParticleFociDark(target, spell->ID, true);
+				}
+
+				propulsion = 0;
+			}
+		}
 
 		// intentional separate from else/if chain.
 		// disables propulsion if found a marked target.
@@ -13833,6 +13850,10 @@ void createParticleFociDark(Entity* entity, int spellID, bool updateClients, boo
 	else if ( spellID == SPELL_SUMMON || spellID == SPELL_SUMMON_SKULL )
 	{
 		sprite = 2672;
+	}
+	else if ( spellID == SPELL_SLOW )
+	{
+		sprite = 2711;
 	}
 
 	if ( updateClients )

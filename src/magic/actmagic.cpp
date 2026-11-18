@@ -9258,7 +9258,8 @@ void actMagicParticle(Entity* my)
 		my->yaw += 0.1;
 	}
 	else if ( my->sprite == 1866 || my->sprite == 2374 || my->sprite == 2543 || my->sprite == 2576
-		|| my->sprite == 2591 || my->sprite == 2596 || my->sprite == 2597 || my->sprite == 2672 || my->sprite == 2678 )
+		|| my->sprite == 2591 || my->sprite == 2596 || my->sprite == 2597 || my->sprite == 2672 || my->sprite == 2678
+		|| my->sprite == 2711 )
 	{
 		my->scalex -= 0.01;
 		my->scaley -= 0.01;
@@ -16503,9 +16504,19 @@ void actParticleTimer(Entity* my)
 										{
 											dir += PI * 2;
 										}
-										if ( !(dir >= -PI / 4 && dir <= PI / 4) )
+										if ( caster->behavior == &actMonster )
 										{
-											continue;
+											if ( !(dir >= -PI / 2 && dir <= PI / 2) )
+											{
+												continue;
+											}
+										}
+										else
+										{
+											if ( !(dir >= -PI / 4 && dir <= PI / 4) )
+											{
+												continue;
+											}
 										}
 									}
 
@@ -16607,7 +16618,7 @@ void actParticleTimer(Entity* my)
 						{
 							// num recursions
 							fx->particleTimerVariable4 = std::max(1, 
-								getSpellDamageSecondaryFromID(SPELL_FORCE_BOMBARDMENT, caster, nullptr, my, my->actmagicSpellbookBonus));
+								getSpellDamageSecondaryFromID(SPELL_FORCE_BOMBARDMENT, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0));
 						}
 						else if ( my->particleTimerVariable3 == SPELL_FORCE_VOLLEY )
 						{
@@ -16835,7 +16846,7 @@ void actParticleTimer(Entity* my)
 														int damage = 0;
 														if ( spellID == SPELL_NOVA_FLAME )
 														{
-															damage = getSpellDamageFromID(spellID, caster, nullptr, my, my->actmagicSpellbookBonus);
+															damage = getSpellDamageFromID(spellID, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0);
 														}
 
 														applyGenericMagicDamage(caster, entity, caster ? *caster : *my, spellID, damage, true);
@@ -17284,7 +17295,7 @@ void actParticleTimer(Entity* my)
 														element = (spellElement_t*)elementNode->element;
 														if ( element )
 														{
-															element->setDamage(getSpellDamageFromID(SPELL_CYCLONE, parent, nullptr, parent, my->actmagicSpellbookBonus));
+															element->setDamage(getSpellDamageFromID(SPELL_CYCLONE, parent, nullptr, parent, my->actmagicSpellbookBonus / 100.0));
 															element->setDamageMult(0.02);
 														}
 													}
@@ -18818,7 +18829,14 @@ void actParticleTimer(Entity* my)
 									continue;
 								}
 
-								if ( parent && parent->getStats() )
+								if ( parent && parent->behavior == &actMonster )
+								{
+									if ( parent->checkFriend(entity) && !(parent->monsterTarget == entity->getUID()) )
+									{
+										continue;
+									}
+								}
+								else if ( parent && parent->getStats() )
 								{
 									//if ( !(svFlags & SV_FLAG_FRIENDLYFIRE) )
 									{
@@ -18934,7 +18952,7 @@ void actParticleTimer(Entity* my)
 														element = (spellElement_t*)elementNode->element;
 														if ( element )
 														{
-															element->setDamage(getSpellDamageFromID(SPELL_BUFFET, parent, nullptr, parent, my->actmagicSpellbookBonus));
+															element->setDamage(getSpellDamageFromID(SPELL_BUFFET, parent, nullptr, parent, my->actmagicSpellbookBonus / 100.0));
 															element->setDamageMult(0.02);
 														}
 													}
@@ -19123,7 +19141,7 @@ void actParticleTimer(Entity* my)
 								target->doorHandleDamageMagic(target->doorHealth, *my, caster);
 								magicOnSpellCastEvent(caster, caster, target, SPELL_BOOBY_TRAP, spell_t::SPELL_LEVEL_EVENT_DEFAULT, 1);
 							}
-							else if ( target->behavior == &::actChest || target->getMonsterTypeFromSprite() == MIMIC )
+							else if ( target->behavior == &::actChest || (target->getMonsterTypeFromSprite() == MIMIC || target->getMonsterTypeFromSprite() == MINIMIMIC) )
 							{
 								if ( target->behavior == &actMonster && target->getStats() 
 									&& target->getStats()->getEffectActive(EFF_MAGIC_GREASE) )
@@ -19135,6 +19153,32 @@ void actParticleTimer(Entity* my)
 									target->chestHandleDamageMagic(my->particleTimerVariable1, *my, caster);
 								}
 								magicOnSpellCastEvent(caster, caster, target, SPELL_BOOBY_TRAP, spell_t::SPELL_LEVEL_EVENT_DEFAULT, 1);
+							}
+							else if ( target->behavior == &actMonster )
+							{
+								if ( target->monsterIsTargetable() )
+								{
+									int damage = my->particleTimerVariable1;
+									if ( Stat* stats = target->getStats() )
+									{
+										if ( stats->getEffectActive(EFF_MAGIC_GREASE) )
+										{
+											damage *= 2;
+										}
+										applyGenericMagicDamage(caster, target, *my, SPELL_BOOBY_TRAP, damage, true);
+										if ( target->SetEntityOnFire(caster) )
+										{
+											if ( caster )
+											{
+												target->char_fire = std::min(target->char_fire, getSpellEffectDurationFromID(SPELL_BOOBY_TRAP, caster, nullptr, my));
+											}
+										}
+										if ( caster )
+										{
+											stats->burningInflictedBy = caster->getUID();
+										}
+									}
+								}
 							}
 							else if ( target->isDamageableCollider() )
 							{
@@ -20925,7 +20969,7 @@ void actParticleTimer(Entity* my)
 									|| entity->behavior == &::actFurniture || entity->behavior == &::actChest
 									|| entity->isDamageableCollider() )
 								{
-									int damage = getSpellDamageFromID(SPELL_PHASE_OTHER, caster, nullptr, my, my->actmagicSpellbookBonus);
+									int damage = getSpellDamageFromID(SPELL_PHASE_OTHER, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0);
 									if ( (int)(entity->x / 16) == (int)(my->x / 16)
 										&& (int)(entity->y / 16) == (int)(my->y / 16) )
 									{
@@ -20995,7 +21039,7 @@ void actParticleTimer(Entity* my)
 											continue;
 										}
 
-										int damage = getSpellDamageFromID(SPELL_PHASE_OTHER, caster, nullptr, my, my->actmagicSpellbookBonus);
+										int damage = getSpellDamageFromID(SPELL_PHASE_OTHER, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0);
 										if ( applyGenericMagicDamage(caster, entity, caster ? *caster : *my, SPELL_PHASE_OTHER, damage, true) )
 										{
 											if ( entity->setEffect(EFF_KNOCKBACK, true, 30, false) )
@@ -31431,6 +31475,11 @@ void actRadiusMagic(Entity* my)
 						effectStrength = 1;
 						effectStrength |= ((caster->skill[2] + 1) << 4);
 					}
+					else
+					{
+						effectStrength = 1;
+						effectStrength |= ((MAXPLAYERS + 1) << 4);
+					}
 
 					if ( effectStrength )
 					{
@@ -31903,7 +31952,10 @@ void actRadiusMagic(Entity* my)
 						{
 							Entity* pick = possible_ents[local_rng.rand() % possible_ents.size()];
 							ent->monsterAcquireAttackTarget(*pick, MONSTER_STATE_PATH, false);
-							players[caster->skill[2]]->mechanics.targetsConflicted[ent->getUID()][pick->getUID()] = ::ticks;
+							if ( caster && caster->behavior == &actPlayer )
+							{
+								players[caster->skill[2]]->mechanics.targetsConflicted[ent->getUID()][pick->getUID()] = ::ticks;
+							}
 							createParticleFociDark(ent, my->actRadiusMagicID, true);
 							continue;
 						}
@@ -31933,7 +31985,10 @@ void actRadiusMagic(Entity* my)
 						{
 							Entity* pick = possible_ents[local_rng.rand() % possible_ents.size()];
 							ent->monsterAcquireAttackTarget(*pick, MONSTER_STATE_PATH, false);
-							players[caster->skill[2]]->mechanics.targetsConflicted[ent->getUID()][pick->getUID()] = ::ticks;
+							if ( caster && caster->behavior == &actPlayer )
+							{
+								players[caster->skill[2]]->mechanics.targetsConflicted[ent->getUID()][pick->getUID()] = ::ticks;
+							}
 							createParticleFociDark(ent, my->actRadiusMagicID, true);
 							continue;
 						}
@@ -32334,11 +32389,18 @@ void doSpellExplosionArea(int spellID, Entity* my, Entity* caster, real_t x, rea
 
 			if ( caster && caster->getStats() )
 			{
-				if ( caster->behavior == &actMonster && !caster->monsterAllyGetPlayerLeader() )
+				if ( caster->behavior == &actMonster )
 				{
-					if ( caster->checkFriend(entity) )
+					if ( caster == entity )
 					{
 						continue;
+					}
+					if ( !caster->monsterAllyGetPlayerLeader() )
+					{
+						if ( caster->checkFriend(entity)  )
+						{
+							continue;
+						}
 					}
 				}
 				if ( caster->behavior == &actPlayer )

@@ -3214,6 +3214,18 @@ int loadMap(const char* filename2, map_t* destmap, list_t* entlist, list_t* crea
 					fp->read(&dummy, sizeof(Sint32), 1);
 					break;
 				}
+				case 47:
+				{
+					fp->read(&entity->automatClawX, sizeof(Sint32), 1);
+					fp->read(&entity->automatClawY, sizeof(Sint32), 1);
+					fp->read(&entity->automatClawStartX, sizeof(Sint32), 1);
+					fp->read(&entity->automatClawStartY, sizeof(Sint32), 1);
+					fp->read(&entity->automatClawAestheticLight, sizeof(Sint32), 1);
+					Sint32 dummy = 0; // some extra future data
+					fp->read(&dummy, sizeof(Sint32), 1);
+					fp->read(&dummy, sizeof(Sint32), 1);
+					break;
+				}
 				default:
 					break;
 			}
@@ -3848,6 +3860,18 @@ int saveMap(const char* filename2)
 					fp->write(&dummy, sizeof(Sint32), 1);
 					break;
 				}
+				case 47:
+				{
+					fp->write(&entity->automatClawX, sizeof(Sint32), 1);
+					fp->write(&entity->automatClawY, sizeof(Sint32), 1);
+					fp->write(&entity->automatClawStartX, sizeof(Sint32), 1);
+					fp->write(&entity->automatClawStartY, sizeof(Sint32), 1);
+					fp->write(&entity->automatClawAestheticLight, sizeof(Sint32), 1);
+					Sint32 dummy = 0; // some extra future data
+					fp->write(&dummy, sizeof(Sint32), 1);
+					fp->write(&dummy, sizeof(Sint32), 1);
+				}
+					break;
 				default:
 					break;
 			}

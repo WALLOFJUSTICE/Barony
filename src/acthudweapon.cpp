@@ -1786,7 +1786,9 @@ void actHudWeapon(Entity* my)
 								}
 							}
 						}
-						else if ( item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN )
+						else if ( (item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN)
+							|| item->type == ARTIFACT_ORB_WHITE
+							|| item->type == ARTIFACT_ORB_BLACK )
 						{
 							HUDWEAPON_MOVEX = 5;
 							HUDWEAPON_CHOP = 3;
@@ -2370,7 +2372,9 @@ void actHudWeapon(Entity* my)
 					&& itemCategory(item) != POTION 
 					&& itemCategory(item) != GEM
 					&& item->type != FOOD_CREAMPIE
-					&& !(item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN)
+					&& !((item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN)
+						|| item->type == ARTIFACT_ORB_WHITE
+						|| item->type == ARTIFACT_ORB_BLACK)
 					&& !(itemIsThrowableTinkerTool(item))
 					&& item->type != TOOL_DUCK
 					&& item->type != RAPIER
@@ -4064,7 +4068,9 @@ void actHudWeapon(Entity* my)
 		if (item)
 		{
 			if (item->type == TOOL_SKELETONKEY || item->type == TOOL_LOCKPICK
-				|| (item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN))
+				|| ((item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN)
+					|| item->type == ARTIFACT_ORB_WHITE
+					|| item->type == ARTIFACT_ORB_BLACK))
 			{
 				defaultpitch = -PI / 8.f;
 			}

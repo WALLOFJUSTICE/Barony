@@ -383,6 +383,8 @@ void actItem(Entity* my)
         my->sprite == items[ARTIFACT_ORB_GREEN].index ||
         my->sprite == items[ARTIFACT_ORB_BLUE].index ||
         my->sprite == items[ARTIFACT_ORB_PURPLE].index ||
+		my->sprite == items[ARTIFACT_ORB_WHITE].index ||
+		my->sprite == items[ARTIFACT_ORB_BLACK].index ||
         ((my->sprite >= (items[TOOL_PLAYER_LOOT_BAG].index) 
 			&& (my->sprite < (items[TOOL_PLAYER_LOOT_BAG].index + items[TOOL_PLAYER_LOOT_BAG].variations)))
 			);
@@ -886,6 +888,18 @@ void actItem(Entity* my)
 			my->light = addLight(my->x / 16, my->y / 16, "orb_green");
 		}
 		break;
+	case 2712: // white
+		if ( !my->light )
+		{
+			my->light = addLight(my->x / 16, my->y / 16, "orb_white");
+		}
+		break;
+	case 2713: // black
+		if ( !my->light )
+		{
+			my->light = addLight(my->x / 16, my->y / 16, "orb_black");
+		}
+		break;
 	case 1206: // loot bags (yellow)
 		if ( !my->light )
 		{
@@ -1078,6 +1092,12 @@ void actItem(Entity* my)
 			case 613: // green
 				my->spawnAmbientParticles(80, my->sprite - 4, 10 + local_rng.rand() % 40, 1.0, false);
 				break;
+			case 2712: // white
+				my->spawnAmbientParticles(80, 932, 10 + local_rng.rand() % 40, 1.0, false);
+				break;
+			case 2713: // black
+				my->spawnAmbientParticles(80, 2190, 10 + local_rng.rand() % 40, 1.0, false);
+				break;
 			default:
 				break;
 		}
@@ -1237,7 +1257,9 @@ void actItem(Entity* my)
 		if ( my->x >= 0 && my->y >= 0 && my->x < map.width << 4 && my->y < map.height << 4 )
 		{
 			const int tile = map.tiles[(int)(my->y / 16) * MAPLAYERS + (int)(my->x / 16) * MAPLAYERS * map.height];
-			if ( tile || (my->sprite >= 610 && my->sprite <= 613) || (my->sprite >= 1206 && my->sprite <= 1210) )
+			if ( tile || (my->sprite >= 610 && my->sprite <= 613) 
+				|| (my->sprite >= 1206 && my->sprite <= 1210)
+				|| my->sprite == 2712 || my->sprite == 2713 )
 			{
 				onground = true;
 				if (!isArtifact && tile >= 64 && tile < 72) { // landing on lava

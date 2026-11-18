@@ -1504,6 +1504,9 @@ void setDefaultMonsterStats(Stat* stats, int sprite)
 			stats->EDITOR_ITEMS[ITEM_SLOT_AMULET] = 1;
 			stats->EDITOR_ITEMS[ITEM_SLOT_RING] = 1;
 
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_1] = 1;
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_1 + ITEM_CHANCE] = 12; //Random Items
+
 			stats->setProficiency(PRO_AXE, 80);
 			stats->setProficiency(PRO_POLEARM, 80);
 			stats->setProficiency(PRO_MACE, 80);

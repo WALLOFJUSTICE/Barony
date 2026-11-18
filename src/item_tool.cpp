@@ -976,7 +976,11 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 		messagePlayer(player, MESSAGE_INTERACTION, Language::get(2368));
 		bool playSound = true;
 
-		if ( type == ARTIFACT_ORB_BLUE && entity.pedestalOrbType == 1 )
+		if ( entity.pedestalOrbType == 7 ) // any
+		{
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
+		}
+		else if ( type == ARTIFACT_ORB_BLUE && entity.pedestalOrbType == 1 )
 		{
 			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
 		}
@@ -992,6 +996,14 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 		{
 			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
 		}
+		else if ( type == ARTIFACT_ORB_WHITE && entity.pedestalOrbType == 5 )
+		{
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
+		}
+		else if ( type == ARTIFACT_ORB_BLACK && entity.pedestalOrbType == 6 )
+		{
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
+		}
 		else
 		{
 			// incorrect orb.
@@ -1004,15 +1016,40 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 			if ( playSound )
 			{
 				playSoundEntity(&entity, 166, 128); // invisible.ogg
-				createParticleDropRising(&entity, entity.pedestalOrbType + 605, 1.0);
-				serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, entity.pedestalOrbType + 605);
+				if ( type == ARTIFACT_ORB_WHITE )
+				{
+					createParticleDropRising(&entity, 932, 1.0);
+					serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 932);
+				}
+				else if ( type == ARTIFACT_ORB_BLACK )
+				{
+					createParticleDropRising(&entity, 2190, 1.0);
+					serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 2190);
+				}
+				else
+				{
+					createParticleDropRising(&entity, 606 + (type - ARTIFACT_ORB_BLUE), 1.0);
+					serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 606 + (type - ARTIFACT_ORB_BLUE));
+				}
 
 				if ( entity.pedestalLockOrb == 1 )
 				{
 					Compendium_t::Events_t::eventUpdateWorld(player, Compendium_t::CPDM_RITUALS_COMPLETED, "magicians guild", 1);
 				}
 			}
-			entity.pedestalHasOrb = type - ARTIFACT_ORB_BLUE + 1;
+
+			if ( type >= ARTIFACT_ORB_BLUE && type <= ARTIFACT_ORB_GREEN )
+			{
+				entity.pedestalHasOrb = type - ARTIFACT_ORB_BLUE + 1;
+			}
+			else if ( type == ARTIFACT_ORB_WHITE )
+			{
+				entity.pedestalHasOrb = 5;
+			}
+			else if ( type == ARTIFACT_ORB_BLACK )
+			{
+				entity.pedestalHasOrb = 6;
+			}
 			serverUpdateEntitySkill(&entity, 0); // update orb status.
 			Item* item = stats[player]->weapon;
 			consumeItem(item, player);
@@ -1021,7 +1058,10 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 	}
 	else if ( entity.behavior == &actMonster || entity.behavior == &actPlayer )
 	{
-		if ( entity.getMonsterTypeFromSprite() == SHOPKEEPER && shopIsMysteriousShopkeeper(&entity) && this->type != ARTIFACT_ORB_PURPLE )
+		if ( entity.getMonsterTypeFromSprite() == SHOPKEEPER && shopIsMysteriousShopkeeper(&entity) 
+			&& this->type != ARTIFACT_ORB_PURPLE
+			&& this->type != ARTIFACT_ORB_WHITE
+			&& this->type != ARTIFACT_ORB_BLACK )
 		{
 			if ( multiplayer == CLIENT )
 			{

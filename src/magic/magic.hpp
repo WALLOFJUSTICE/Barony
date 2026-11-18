@@ -1377,6 +1377,7 @@ void createParticleFociSorcery(Entity* entity, int spellID, bool updateClients, 
 bool jewelItemRecruit(Entity* parent, Entity* entity, int itemStatus, const char** msg);
 bool entityWantsJewel(int tier, Entity& entity, Stat& stats, bool checkTypeOnly);
 bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellID, int player = -1);
+bool spellEffectConflicted(Entity* caster, Entity* ent);
 
 struct AOEIndicators_t
 {
