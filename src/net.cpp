@@ -7754,7 +7754,6 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		bool increaseDurability = net_packet->data[8] == 1 ? true : false;
 		processMovementChargingInventory(players[clientnum]->entity, amount, increaseDurability);
 	} },
-}
 };
 
 void clientHandlePacket()

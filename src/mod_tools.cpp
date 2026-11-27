@@ -5308,6 +5308,21 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 				int movespeed = -100 + 15 * (compendiumTooltipIntro ? 0 : stats[player]->getModifiedProficiency(PRO_SHIELD) / 100.0);
 				snprintf(buf, sizeof(buf), str.c_str(), res, movespeed);
 			}
+			else if ( conditionalAttribute == "EFF_TUNIC" )
+			{
+				int bonus = 65;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					int bless = std::min(3, abs(item.beatitude));
+					if ( bless == 1 ) { bonus = 53; }
+					if ( bless == 2 ) { bonus = 42; }
+					if ( bless == 3 ) { bonus = 33; }
+					if ( bless == 4 ) { bonus = 25; }
+					if ( bless == 5 ) { bonus = 17; }
+				}
+				int spd = (std::floor(100 * (100.0 / (100 + bonus))) - 50);
+				snprintf(buf, sizeof(buf), str.c_str(), spd);
+			}
 			else
 			{
 				snprintf(buf, sizeof(buf), str.c_str(), getItemEquipmentEffectsForIconText(conditionalAttribute).c_str());

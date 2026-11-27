@@ -7936,6 +7936,27 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 			}
 		}
 
+		if ( stats[PLAYER_NUM]->breastplate && stats[PLAYER_NUM]->breastplate->type == TUNIC )
+		{
+			if ( stats[PLAYER_NUM]->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[PLAYER_NUM]) )
+			{
+				real_t bonus = 0.65;
+				int bless = std::min(abs(stats[PLAYER_NUM]->breastplate->beatitude), 3);
+				if ( bless == 1 ) { bonus = 0.53; }
+				if ( bless == 2 ) { bonus = 0.42; }
+				if ( bless == 3 ) { bonus = 0.33; }
+				if ( bless == 4 ) { bonus = 0.25; }
+				if ( bless == 5 ) { bonus = 0.17; }
+
+				defendPenalty *= bonus;
+			}
+			else
+			{
+				// cursed
+				defendPenalty += 5 * abs(stats[PLAYER_NUM]->breastplate->beatitude);
+			}
+		}
+
 		real_t defendSpeed = (1.0 + defendPenalty);
 		PLAYER_VELX += y_force * cos(my->yaw) * .045 * speedFactor / (defendSpeed);
 		PLAYER_VELY += y_force * sin(my->yaw) * .045 * speedFactor / (defendSpeed);
