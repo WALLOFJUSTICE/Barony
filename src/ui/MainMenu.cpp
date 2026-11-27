@@ -9522,6 +9522,9 @@ bind_failed:
 					case KilledBy::SAW_FIREWALL:
 						cause_of_death = Language::get(7451);
 						break;
+					case KilledBy::STATIC_ELECTRICITY:
+						cause_of_death = Language::get(7468);
+						break;
 					default: 
 					{
 						cause_of_death = Language::get(5794 + (int)score->stats->killer);
@@ -27988,6 +27991,9 @@ failed:
 			break;
 		case KilledBy::SAW_FIREWALL:
 			cause_of_death = Language::get(7451);
+			break;
+		case KilledBy::STATIC_ELECTRICITY:
+			cause_of_death = Language::get(7468);
 			break;
         default: {
             cause_of_death = Language::get(5794 + (int)stats[player]->killer);

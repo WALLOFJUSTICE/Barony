@@ -5139,7 +5139,8 @@ bool GenericGUIMenu::isItemEnchantWeaponable(const Item* item)
 	}
 	else if ( item->type == BRASS_KNUCKLES
 		|| item->type == IRON_KNUCKLES
-		|| item->type == SPIKED_GAUNTLETS )
+		|| item->type == SPIKED_GAUNTLETS
+		|| item->type == BONE_BRACERS_RAZORS )
 	{
 		return true;
 	}
@@ -12021,6 +12022,8 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case BONE_BOOTS:
 		case BONE_SHIELD:
 		case BONE_HELM:
+		case LEATHER_BREASTPIECE_EVASION:
+		case HAT_FELT_DUNCE:
 			*metal = 1;
 			*magic = 2;
 			break;
@@ -12038,6 +12041,8 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case GEM_OPAL:
 		case TOOL_BLINDFOLD_FOCUS:
 		case CLOAK_DENDRITE:
+		case CLOAK_DENDRITE_STEALTH:
+		case CLOAK_DENDRITE_SPIRITS:
 		case AMULET_BURNINGRESIST:
 			*metal = 1;
 			*magic = 3;
@@ -12110,6 +12115,9 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case BRANCH_BOW:
 		case BRANCH_BOW_INFECTED:
 		case BRANCH_STAFF:
+		case BRANCH_STAFF_STATIC:
+		case BRANCH_STAFF_PUSH:
+		case BRANCH_STAFF_INFECTED:
 			*metal = 0;
 			*magic = 3;
 			break;
@@ -12336,6 +12344,8 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 
 		case IRON_BOOTS_WATERWALKING:
 		case MASK_SPOOKY:
+		case BONE_BREASTPIECE_SPIKES:
+		case BONE_BRACERS_RAZORS:
 			*metal = 2;
 			*magic = 3;
 			break;
@@ -12420,11 +12430,21 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 
 		case GAUNTLETS_STRENGTH:
 		case HELM_MINING:
+		case IRON_BREASTPIECE_FEATHER:
+		case QUILTED_CAP_THINKING:
+		case QUILTED_GLOVES_INSULATION:
+		case QUILTED_GAMBESON_PACIFY:
+		case QUILTED_BOOTS_CHARGING:
+		case CHAIN_COIF_PURITY:
+		case CHAIN_GLOVES_GROUNDING:
+		case BLACKIRON_DART_FRENZY:
 			*metal = 3;
 			*magic = 2;
 			break;
 
 		case STEEL_SHIELD_RESISTANCE:
+		case CHAIN_HAUBERK_CONDUCTION:
+		case IRON_PAULDRONS_GLADIATOR:
 			*metal = 3;
 			*magic = 4;
 			break;
@@ -12462,6 +12482,15 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 			break;
 
 		case STEEL_BOOTS_FEATHER:
+		case STEEL_BREASTPIECE_DEFLECTION:
+		case BLACKIRON_BREASTPIECE_ACTION:
+		case BLACKIRON_SHIELD_UNIQUE:
+		case BLACKIRON_HELM_UNIQUE:
+		case SILVER_BREASTPIECE_PURITY:
+		case SILVER_SHIELD_LIGHT:
+		case SILVER_HELM_CHAMPION:
+		case BLACKIRON_MACE_DIZZYING:
+		case BLACKIRON_AXE_STATIC:
 			*metal = 4;
 			*magic = 3;
 			break;

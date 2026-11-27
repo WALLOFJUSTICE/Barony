@@ -429,7 +429,8 @@ void actThrown(Entity* my)
 				// axe and dagger spin vertically
 				my->pitch += 0.2;
 			}
-			else if ( type == BLACKIRON_DART || type == SILVER_PLUMBATA )
+			else if ( type == BLACKIRON_DART || type == BLACKIRON_DART_FRENZY
+				|| type == SILVER_PLUMBATA )
 			{
 				my->roll += 0.2;
 			}
@@ -1215,6 +1216,145 @@ void actThrown(Entity* my)
 			else if ( (hit.entity->behavior == &actMonster && !hit.entity->isInertMimic())
 				|| hit.entity->behavior == &actPlayer )
 			{
+				if ( hitstats 
+					&& ((hitstats->shield && hitstats->shield->type == BLACKIRON_SHIELD_UNIQUE && hitstats->defending)
+						|| (hitstats->breastplate && hitstats->breastplate->type == STEEL_BREASTPIECE_DEFLECTION)) )
+				{
+					if ( itemCategory(item) == POTION || itemCategory(item) == THROWN )
+					{
+						auto degradeArmorFunc = [](Stat* hitstats)
+						{
+							if ( !hitstats ) { return; }
+							Item* armor = nullptr;
+							int armornum = 0;
+							{
+								// shield still has chance to degrade after raising skill.
+								int shieldDegradeChance = 20;
+								if ( svFlags & SV_FLAG_HARDCORE )
+								{
+									shieldDegradeChance = 40;
+								}
+								if ( hitstats->type == GOBLIN )
+								{
+									shieldDegradeChance += 10;
+								}
+
+								if ( hit.entity->behavior == &actPlayer )
+								{
+									if ( itemCategory(hitstats->shield) == ARMOR )
+									{
+										shieldDegradeChance += 2 * (hitstats->getModifiedProficiency(PRO_SHIELD) / 10); // 2x shield bonus offhand
+										if ( !players[hit.entity->skill[2]]->mechanics.itemDegradeRoll(hitstats->shield) )
+										{
+											shieldDegradeChance = 100; // don't break.
+										}
+									}
+									else
+									{
+										shieldDegradeChance += (hitstats->getModifiedProficiency(PRO_SHIELD) / 10);
+									}
+									if ( skillCapstoneUnlocked(hit.entity->skill[2], PRO_SHIELD) )
+									{
+										shieldDegradeChance = 100; // don't break.
+									}
+								}
+								if ( shieldDegradeChance < 100 && armor == NULL &&
+									(hitstats->defending && local_rng.rand() % shieldDegradeChance == 0)
+									)
+								{
+									armor = hitstats->shield;
+									armornum = 4;
+								}
+							}
+
+							if ( armor != NULL && armor->status > BROKEN )
+							{
+								if ( hit.entity->degradeArmor(*hitstats, *armor, armornum) )
+								{
+								}
+							}
+						};
+
+						if ( (hitstats->shield && hitstats->shield->type == BLACKIRON_SHIELD_UNIQUE && hitstats->defending) )
+						{
+							int reflection = 1;
+							real_t dir = atan2(my->vel_y, my->vel_x);
+							{
+								real_t targetYaw = dir;
+								while ( targetYaw >= 2 * PI )
+								{
+									targetYaw -= PI * 2;
+								}
+								while ( targetYaw < 0 )
+								{
+									targetYaw += PI * 2;
+								}
+								real_t result = (PI - abs(abs(hit.entity->yaw - targetYaw) - PI)) * 2;
+								if ( result < (6 * PI / 5) )
+								{
+									reflection = 0;
+								}
+							}
+
+							int chance = std::max(0, (hit.entity->getStats()->getModifiedProficiency(PRO_SHIELD)) * 9 / 10);
+							if ( reflection && local_rng.rand() % 100 < chance )
+							{
+								real_t spd = sqrt(my->vel_x * my->vel_x + my->vel_y * my->vel_y);
+								playSoundEntity(hit.entity, 893, 128);
+								playSoundEntity(hit.entity, 166, 64);
+								createParticleFociDark(hit.entity, SPELL_NONE, true);
+								dir = hit.entity->yaw;
+								dir += (PI / 64) * (-4 + local_rng.rand() % 9);
+
+								my->x = hit.entity->x;
+								my->y = hit.entity->y;
+								my->vel_x = spd * cos(dir);
+								my->vel_y = spd * sin(dir);
+								my->parent = hit.entity->getUID();
+								my->collisionIgnoreTargets.insert(hit.entity->getUID());
+
+								messagePlayerColor(hit.entity->isEntityPlayer(), MESSAGE_COMBAT, makeColorRGB(0, 255, 0), Language::get(7470));
+								degradeArmorFunc(hitstats);
+								return;
+							}
+						}
+
+						if ( hitstats->breastplate && hitstats->breastplate->type == STEEL_BREASTPIECE_DEFLECTION )
+						{
+							int chance = 35;
+							if ( hitstats->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(hitstats) )
+							{
+								chance = 35 + std::min(3, abs(hitstats->breastplate->beatitude)) * 15;
+							}
+
+							if ( local_rng.rand() % 100 < chance )
+							{
+								my->collisionIgnoreTargets.insert(hit.entity->getUID());
+
+								real_t spd = sqrt(my->vel_x * my->vel_x + my->vel_y * my->vel_y);
+								playSoundEntity(hit.entity, 66, 16);
+								spawnBang(hit.entity->x, hit.entity->y, my->z);
+
+								real_t dir = my->yaw;
+								dir += (PI / 16) * (-4 + local_rng.rand() % 9);
+
+								my->x = hit.entity->x;
+								my->y = hit.entity->y;
+								my->vel_x = spd * cos(dir);
+								my->vel_y = spd * sin(dir);
+								if ( my->behavior == &actArrow )
+								{
+									my->yaw = dir;
+								}
+
+								messagePlayerColor(hit.entity->isEntityPlayer(), MESSAGE_COMBAT, makeColorRGB(0, 255, 0), Language::get(7474));
+								degradeArmorFunc(hitstats);
+								return;
+							}
+						}
+					}
+				}
+
 				int oldHP = 0;
 				oldHP = hit.entity->getHP();
 				int damage = (BASE_THROWN_DAMAGE + item->weaponGetAttack(parentStats));
@@ -1260,7 +1400,8 @@ void actThrown(Entity* my)
 
 							thrownTypeWeapon = true;
 
-							if ( item->type == BLACKIRON_DART && (hit.entity->isConstructMonster() || hit.entity->isElementalMonster()) )
+							if ( (item->type == BLACKIRON_DART || item->type == BLACKIRON_DART_FRENZY)
+								&& (hit.entity->isConstructMonster() || hit.entity->isElementalMonster()) )
 							{
 								constructDamage = true;
 								if ( parent && parent->getStats() )
@@ -1351,6 +1492,7 @@ void actThrown(Entity* my)
 					case BONE_THROWING:
 					case SILVER_PLUMBATA:
 					case BLACKIRON_DART:
+					case BLACKIRON_DART_FRENZY:
 					case BOOMERANG:
 					{
 						if ( damage <= 0 && hit.entity->behavior == &actPlayer )
@@ -1426,6 +1568,45 @@ void actThrown(Entity* my)
 								if ( parent->behavior == &actPlayer )
 								{
 									players[parent->skill[2]]->mechanics.updateSustainedSpellEvent(spellID, 50.0, 1.0, hit.entity);
+								}
+							}
+						}
+					}
+
+					if ( parentStats && parentStats->breastplate && parentStats->breastplate->type == CHAIN_HAUBERK_CONDUCTION )
+					{
+						bool self = false;
+						int limit = 3;
+						int chance = 4;
+						if ( parentStats->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(parentStats) )
+						{
+							chance = std::max(1, 4 - abs(parentStats->breastplate->beatitude));
+						}
+						else
+						{
+							self = true;
+						}
+						limit = 3 + std::min(abs(parentStats->breastplate->beatitude), 2);
+
+						if ( local_rng.rand() % chance == 0 )
+						{
+							int duration = 4 * TICKS_PER_SECOND;
+							bool updateClient = !hitstats->getEffectActive(EFF_STATIC);
+							Uint8 effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
+								1, limit, SPELL_NONE);
+							if ( hit.entity->setEffect(EFF_STATIC, effectStrength, duration, updateClient, true, false, false) )
+							{
+								Entity* arc = spellOnStaticApply(parent, hit.entity, SPELL_NONE);
+							}
+
+							if ( self )
+							{
+								bool updateClient = !parentStats->getEffectActive(EFF_STATIC);
+								Uint8 effectStrength = getStaticEffectIncrement(parentStats->getEffectActive(EFF_STATIC),
+									1, 10, SPELL_NONE);
+								if ( parent->setEffect(EFF_STATIC, effectStrength, duration, updateClient, true, false, false) )
+								{
+									Entity* arc = spellOnStaticApply(nullptr, parent, SPELL_NONE);
 								}
 							}
 						}

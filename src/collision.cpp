@@ -784,11 +784,14 @@ bool Entity::collisionProjectileMiss(Entity* parent, Entity* projectile)
 				return true;
 			}
 
-			if ( myStats->type == BAT_SMALL || myStats->getEffectActive(EFF_AGILITY) || myStats->getEffectActive(EFF_ENSEMBLE_LUTE) 
-				|| mistFormDodge(true, parent)
+			if ( myStats->type == BAT_SMALL 
+				|| myStats->getEffectActive(EFF_AGILITY) 
+				|| myStats->getEffectActive(EFF_ENSEMBLE_LUTE) 
 				|| !monsterIsTargetable(true)
-				|| (myStats->type == DRYAD && myStats->sex == FEMALE && behavior == &actPlayer)
+				|| mistFormDodge(true, parent)
 				|| thaumSpellArmorProc(this, *myStats, true, nullptr, EFF_REACTIVITY)
+				|| (myStats->type == DRYAD && myStats->sex == FEMALE && behavior == &actPlayer)
+				|| (myStats->breastplate && myStats->breastplate->type == LEATHER_BREASTPIECE_EVASION)
 				|| (parent && parent->getStats() && (parent->getStats()->getEffectActive(EFF_BLIND) || parent->getStats()->getEffectActive(EFF_DUSTED))) )
 			{
 				bool miss = false;
@@ -857,6 +860,15 @@ bool Entity::collisionProjectileMiss(Entity* parent, Entity* projectile)
 					if ( myStats->getEffectActive(EFF_AGILITY) )
 					{
 						baseChance = std::max(baseChance, 30);
+					}
+					if ( myStats->breastplate && myStats->breastplate->type == LEATHER_BREASTPIECE_EVASION )
+					{
+						int chance = 15;
+						if ( myStats->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(myStats) )
+						{
+							chance = 15 + std::min(abs(myStats->breastplate->beatitude), 3) * 5;
+						}
+						baseChance = std::max(baseChance, chance);
 					}
 					if ( myStats->getEnsembleEffectBonus(Stat::ENSEMBLE_LUTE_TIER) > 0.001 )
 					{
@@ -1383,6 +1395,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 				|| yourStats->getEffectActive(EFF_ENSEMBLE_LUTE)
 				|| entity->mistFormDodge(true, parent)
 				|| thaumSpellArmorProc(entity, *yourStats, true, nullptr, EFF_REACTIVITY)
+				|| (yourStats->breastplate && yourStats->breastplate->type == LEATHER_BREASTPIECE_EVASION)
 				|| (yourStats->type == DRYAD && yourStats->sex == FEMALE && entity->behavior == &actPlayer)
 				|| (yourStats->getEffectActive(EFF_MAGICIANS_ARMOR) && (my->behavior == &actThrown || my->behavior == &actArrow)))) )
 			{
@@ -1408,6 +1421,16 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					if ( my->behavior == &actPlayer && myStats->type != HUMAN )
 					{
 						if ( my->checkFriend(entity) )
+						{
+							continue;
+						}
+						if ( my->effectShapeshift == 0 &&
+							((myStats->mask && (myStats->mask->type == MASK_MASQUERADE || myStats->mask->type == MASK_MOUTH_ROSE)
+								&& (yourStats->type == INCUBUS || yourStats->type == SUCCUBUS))
+							|| (myStats->mask && (myStats->mask->type == MASK_SPOOKY)
+								&& (yourStats->type == GHOUL || yourStats->type == SHADOW))
+							|| (myStats->helmet && (myStats->helmet->type == HAT_FELT || myStats->helmet->type == HAT_FELT_DUNCE)
+								&& (yourStats->type == GNOME))) )
 						{
 							continue;
 						}
@@ -1455,6 +1478,16 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 						continue;
 					}
 					if ( (yourStats->type == EARTH_ELEMENTAL || yourStats->type == WATER_ELEMENTAL) && entityInsideEntity(my, entity) )
+					{
+						continue;
+					}
+					if ( my->effectShapeshift == 0 && 
+						((myStats->mask && (myStats->mask->type == MASK_MASQUERADE || myStats->mask->type == MASK_MOUTH_ROSE)
+							&& (yourStats->type == INCUBUS || yourStats->type == SUCCUBUS))
+						|| (myStats->mask && (myStats->mask->type == MASK_SPOOKY)
+							&& (yourStats->type == GHOUL || yourStats->type == SHADOW))
+						|| (myStats->helmet && (myStats->helmet->type == HAT_FELT || myStats->helmet->type == HAT_FELT_DUNCE)
+							&& (yourStats->type == GNOME))) )
 					{
 						continue;
 					}
@@ -2836,7 +2869,7 @@ real_t lineTraceTarget(Entity* my, real_t x1, real_t y1, real_t angle, real_t ra
 		if ( entity )
 		{
 			// debug particles.
-			if ( my && my->behavior == &actMonster && (entities == 0 || (entities & LINETRACE_ATK_CHECK_FRIENDLYFIRE)) )
+			if ( my && (my->behavior == &actMonster) && (entities == 0 || (entities & LINETRACE_ATK_CHECK_FRIENDLYFIRE)) )
 			{
 				static ConsoleVariable<bool> cvar_linetracetargetdebug("/linetracetargetdebug", false);
 				if ( *cvar_linetracetargetdebug )

@@ -146,31 +146,64 @@ void Entity::actPedestalBase()
 			// wait for external source to trigger the initialisation.
 			if ( multiplayer != CLIENT )
 			{
-				node_t* node;
-				for ( node = map.entities->first; node != NULL; node = node->next )
+				if ( !strncmp(map.name, "Boss", 4) )
 				{
-					Entity* entity = (Entity*)node->element;
-					if ( entity->behavior == &actMonster )
+					for ( node_t* node = map.creatures->first; node != NULL; node = node->next )
 					{
-						Stat* stats = entity->getStats();
-						if ( stats )
+						Entity* entity = (Entity*)node->element;
+						if ( entity->behavior == &actMonster )
 						{
-							if ( stats->type == LICH )
+							Stat* stats = entity->getStats();
+							if ( stats )
 							{
-								return;
+								if ( stats->type == LICH )
+								{
+									return;
+								}
 							}
 						}
 					}
+					pedestalInit = 1;
+					serverUpdateEntitySkill(this, 5);
 				}
-				pedestalInit = 1;
-				serverUpdateEntitySkill(this, 5);
+				else
+				{
+					bool found = false;
+					auto entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(this, 1);
+					for ( std::vector<list_t*>::iterator it = entLists.begin(); it != entLists.end(); ++it )
+					{
+						list_t* currentList = *it;
+						for ( node_t* node = currentList->first; node != nullptr; node = node->next )
+						{
+							if ( Entity* entity = (Entity*)node->element )
+							{
+								if ( entity->skill[28] == CIRCUIT_ON )
+								{
+									int tx = static_cast<int>(entity->x / 16) - static_cast<int>(this->x / 16);
+									int ty = static_cast<int>(entity->y / 16) - static_cast<int>(this->y / 16);
+									if ( (tx == 0 || ty == 0) && abs(tx) <= 1 && abs(ty) <= 1 )
+									{
+										found = true;
+										break;
+									}
+								}
+							}
+						}
+					}
+
+					if ( found )
+					{
+						pedestalInit = 1;
+						serverUpdateEntitySkill(this, 5);
+					}
+				}
 			}
 			return;
 		}
 
 		if ( z > 4.5 )
 		{
-			if ( z == 4.5 + 11 )
+			if ( z == 4.5 + 13 )
 			{
 				playSoundEntityLocal(players[clientnum]->entity, 250, 128);
 			}

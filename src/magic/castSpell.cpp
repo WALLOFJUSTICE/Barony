@@ -995,19 +995,34 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			{
 				extramagic = 0;
 			}
-
-			Sint32 oldMP = stat->MP;
-			caster->drainMP(extramagic);
-
-			if ( caster->behavior == &actPlayer )
+			if ( stat->helmet && stat->helmet->type == QUILTED_CAP_THINKING )
 			{
-				if ( sustainedSpell )
+				int mpLoss = 50 + std::min(2, abs(stat->helmet->beatitude)) * 25;
+				if ( stat->helmet->beatitude >= 0 || shouldInvertEquipmentBeatitude(stat) )
 				{
-					players[caster->skill[2]]->mechanics.sustainedSpellIncrementMP(oldMP - stat->MP, spell->skillID);
+					extramagic *= (100 - mpLoss) / 100.0;
 				}
 				else
 				{
-					players[caster->skill[2]]->mechanics.baseSpellIncrementMP(oldMP - stat->MP, spell->skillID);
+					extramagic *= (100 + mpLoss) / 100.0;
+				}
+			}
+
+			if ( extramagic > 0 )
+			{
+				Sint32 oldMP = stat->MP;
+				caster->drainMP(extramagic);
+
+				if ( caster->behavior == &actPlayer )
+				{
+					if ( sustainedSpell )
+					{
+						players[caster->skill[2]]->mechanics.sustainedSpellIncrementMP(oldMP - stat->MP, spell->skillID);
+					}
+					else
+					{
+						players[caster->skill[2]]->mechanics.baseSpellIncrementMP(oldMP - stat->MP, spell->skillID);
+					}
 				}
 			}
 		}
@@ -1087,6 +1102,43 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 							{
 								Compendium_t::Events_t::eventUpdate(player, Compendium_t::CPDM_SPELL_FAILURES, spellbookType, 1);
 								Compendium_t::Events_t::eventUpdateCodex(player, Compendium_t::CPDM_CLASS_SPELLBOOK_FIZZLES_RUN, "spellbook casting", 1);
+							}
+						}
+					}
+
+					if ( stat->helmet && stat->helmet->type == QUILTED_CAP_THINKING )
+					{
+						int mpLoss = 50 + std::min(2, abs(stat->helmet->beatitude)) * 25;
+						if ( stat->helmet->beatitude >= 0 || shouldInvertEquipmentBeatitude(stat) )
+						{
+							
+						}
+						else
+						{
+							mpLoss = -mpLoss;
+						}
+						int spellFullCost = getCostOfSpell(spell, caster);
+						int costPercent = 0;
+						if ( multiplayer == SINGLE )
+						{
+							costPercent = std::min(100, std::max(0, (int)(100.0 * cast_animation[player].mana_cost / (real_t)spellFullCost)));
+						}
+						else
+						{
+							costPercent = 100 - std::min(100, std::max(0, (int)(100.0 * magiccost / (real_t)spellFullCost)));
+						}
+
+						if ( costPercent > 0 )
+						{
+							int amount = spellFullCost * (abs(mpLoss) * costPercent) / (100.0 * 100.0);
+							if ( mpLoss > 0 )
+							{
+								int mpAmount = caster->modMP(amount);
+								caster->playerInsectoidIncrementHungerToMP(mpAmount);
+							}
+							else
+							{
+								caster->drainMP(amount, true);
 							}
 						}
 					}
@@ -4914,6 +4966,10 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 					}
 					spellTimer->actmagicFromSpellbook = usingSpellbook ? 1 : 0;
 					floorMagicCreateLightningSequence(spellTimer, 0);
+					if ( caster->behavior == &actMonster )
+					{
+						playSoundPos(spellTimer->x, spellTimer->y, 806, 128, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_DEFAULT);
+					}
 				}
 				spawnMagicEffectParticles(caster->x, caster->y, caster->z, 170);
 				playSoundEntity(caster, 806, 128);
@@ -4991,6 +5047,11 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 							enemies.push_back(std::make_pair(std::make_pair(entitystats->HP, -dist), entity));
 						}
+					}
+
+					if ( caster->behavior == &actPlayer && using_magicstaff )
+					{
+						enemies.push_back(std::make_pair(std::make_pair(0, 0.0), caster));
 					}
 					std::sort(enemies.begin(), enemies.end(), compFunc);
 
@@ -9568,7 +9629,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			}
 		}
 		else if ( !strcmp(element->element_internal_name, spellElementMap[SPELL_ELEMENT_PROPULSION_FOCI_SPRAY].element_internal_name)
-			&& (spell->ID == SPELL_FOCI_ARCS || spell->ID == SPELL_FOCI_FIRE || spell->ID == SPELL_FOCI_SNOW
+			&& (spell->ID == SPELL_FOCI_ARCS || spell->ID == SPELL_FOCI_STATIC_ARCS 
+			|| spell->ID == SPELL_FOCI_FIRE || spell->ID == SPELL_FOCI_SNOW
 			|| spell->ID == SPELL_FOCI_NEEDLES || spell->ID == SPELL_FOCI_SANDBLAST 
 			|| spell->ID == SPELL_FOCI_WINDBLAST
 			|| spell->ID == SPELL_BREATHE_FIRE) )
@@ -9592,6 +9654,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				particle = 2154;
 				break;
 			case SPELL_FOCI_ARCS:
+			case SPELL_FOCI_STATIC_ARCS:
 				particle = 2153;
 				break;
 			case SPELL_FOCI_SANDBLAST:

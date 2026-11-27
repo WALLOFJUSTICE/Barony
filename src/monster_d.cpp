@@ -134,42 +134,23 @@ void initMonsterD(Entity* my, Stat* myStats)
 				}
 			}
 
-			//bool isShaman = false;
-			//if ( rng.rand() % 2 && !spawnedBoss && !minion )
-			//{
-			//	isShaman = true;
-			//	if ( myStats->leader_uid == 0 && !my->flags[USERFLAG2] && rng.rand() % 2 == 0 )
-			//	{
-			//		Entity* entity = summonMonster(GOATMAN, my->x, my->y);
-			//		if ( entity )
-			//		{
-			//			entity->parent = my->getUID();
-			//			if ( Stat* followerStats = entity->getStats() )
-			//			{
-			//				followerStats->leader_uid = entity->parent;
-			//			}
-			//			entity->seedEntityRNG(rng.getU32());
-			//		}
-			//		if ( rng.rand() % 5 == 0 )
-			//		{
-			//			// summon second ally randomly.
-			//			entity = summonMonster(GOATMAN, my->x, my->y);
-			//			if ( entity )
-			//			{
-			//				entity->parent = my->getUID();
-			//				if ( Stat* followerStats = entity->getStats() )
-			//				{
-			//					followerStats->leader_uid = entity->parent;
-			//				}
-			//				entity->seedEntityRNG(rng.getU32());
-			//			}
-			//		}
-			//	}
-			//}
-			//else
-			//{
-			//	myStats->DEX += 1; // more speed for brawlers.
-			//}
+			if ( myStats->getAttribute("monster_d_type") == "watcher" )
+			{
+				switch ( rng.rand() % 3 )
+				{
+				case 0:
+					myStats->setAttribute("monster_d_element", "wind");
+					break;
+				case 1:
+					myStats->setAttribute("monster_d_element", "lightning");
+					break;
+				case 2:
+					myStats->setAttribute("monster_d_element", "earth");
+					break;
+				default:
+					break;
+				}
+			}
 			
 			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
 			switch ( defaultItems )
@@ -328,7 +309,16 @@ void initMonsterD(Entity* my, Stat* myStats)
 				}
 				else if ( myStats->getAttribute("monster_d_type") == "watcher" )
 				{
-					myStats->weapon = newItem(BRANCH_STAFF, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+					ItemType type = BRANCH_STAFF;
+					if ( myStats->getAttribute("monster_d_element") == "wind" )
+					{
+						type = BRANCH_STAFF_PUSH;
+					}
+					else if ( myStats->getAttribute("monster_d_element") == "lightning" )
+					{
+						type = BRANCH_STAFF_STATIC;
+					}
+					myStats->weapon = newItem(type, static_cast<Status>(rng.rand() % 2 + SERVICABLE), -1 + rng.rand() % 3, 1, generateMagicstaffAppearance(my, myStats, 25, 75, rng), false, nullptr);
 					myStats->weapon->isDroppable = rng.rand() % 4 == 0;
 				}
 			}
@@ -1023,7 +1013,8 @@ void monsterDMoveBodyparts(Entity* my, Stat* myStats, double dist)
 							weaponarm->roll = 0;
 							weaponarm->skill[1] = 0;
 							playSoundEntityLocal(my, 170, 32);
-							createParticleDot(my);
+							//createParticleDot(my);
+							createParticleFociLight(my, SPELL_NONE, false);
 							if ( multiplayer != CLIENT )
 							{
 								myStats->setEffectActive(EFF_PARALYZED, 1);
@@ -1100,6 +1091,22 @@ void monsterDMoveBodyparts(Entity* my, Stat* myStats, double dist)
 										//spellID = SPELL_KINETIC_PUSH;
 										//setProps = props.setToMonsterCast(my, spellID);
 										spellID = SPELL_FOCI_WINDBLAST;
+										if ( myStats->getAttribute("monster_d_element") == "earth" )
+										{
+											spellID = SPELL_FOCI_SANDBLAST;
+										}
+										else if ( myStats->getAttribute("monster_d_element") == "wind" )
+										{
+											spellID = SPELL_FOCI_WINDBLAST;
+										}
+										else if ( myStats->getAttribute("monster_d_element") == "lightning" )
+										{
+											spellID = SPELL_FOCI_ARCS;
+											if ( strncmp(myStats->name, "lesser dryad", strlen("lesser dryad")) )
+											{
+												spellID = SPELL_ARC_LIGHTNING;
+											}
+										}
 										setProps = props.setToMonsterCast(my, spellID);
 									}
 									if ( !setProps )
@@ -1118,11 +1125,43 @@ void monsterDMoveBodyparts(Entity* my, Stat* myStats, double dist)
 										default:
 											break;
 										}
+										if ( myStats->getAttribute("monster_d_element") == "earth" )
+										{
+											spellID = SPELL_DISRUPT_EARTH;
+											if ( strncmp(myStats->name, "lesser dryad", strlen("lesser dryad")) )
+											{
+												spellID = SPELL_EARTH_SPINES;
+											}
+										}
+										else if ( myStats->getAttribute("monster_d_element") == "wind" )
+										{
+											spellID = SPELL_SLAM;
+											if ( strncmp(myStats->name, "lesser dryad", strlen("lesser dryad")) )
+											{
+												spellID = SPELL_CYCLONE;
+											}
+										}
+										else if ( myStats->getAttribute("monster_d_element") == "lightning" )
+										{
+											spellID = SPELL_LIGHTNING_BOLT;
+										}
 										setProps = props.setToMonsterCast(my, spellID);
 									}
 
 									if ( setProps )
 									{
+										props.powerBonusPercent = 0;
+										if ( spellID == SPELL_FOCI_SANDBLAST
+											|| spellID == SPELL_FOCI_ARCS
+											|| spellID == SPELL_DISRUPT_EARTH )
+										{
+											props.powerBonusPercent = 100;
+										}
+										if ( strncmp(myStats->name, "lesser dryad", strlen("lesser dryad")) && spellID != SPELL_CYCLONE )
+										{
+											props.powerBonusPercent += 100;
+										}
+
 										castSpell(my->getUID(), getSpellFromID(spellID), true, false, false, &props);
 										/*if ( spellID == SPELL_ROOTS )
 										{
@@ -2184,10 +2223,52 @@ void Entity::monsterDChooseWeapon(const Entity* target, double dist)
 		&& myStats && myStats->getAttribute("monster_d_type") == "watcher" )
 	{
 		monsterSpecialState = MONSTER_D_SPECIAL_CAST1;
+
+		if ( myStats && myStats->weapon 
+			&& (myStats->weapon->type == BRANCH_STAFF 
+				|| myStats->weapon->type == BRANCH_STAFF_STATIC
+				|| myStats->weapon->type == BRANCH_STAFF_PUSH
+				|| myStats->weapon->type == BRANCH_STAFF_INFECTED
+				/* non lesser dryads can cast anyways */
+				|| (myStats->getAttribute("monster_d_type") == "watcher") && strncmp(myStats->name, "lesser dryad", strlen("lesser dryad"))) )
+		{
+			if ( dist < 48.0 )
+			{
+				int roll = 4;
+
+				if ( myStats->getAttribute("monster_d_element") == "wind" )
+				{
+					if ( target && target->getStats() && !target->getStats()->getEffectActive(EFF_LIFT) )
+					{
+						roll = 1;
+					}
+				}
+				else if ( !strncmp(myStats->name, "lesser dryad", strlen("lesser dryad")) )
+				{
+					if ( myStats->getAttribute("monster_d_element") == "lightning" )
+					{
+						if ( target && target->getStats() && !target->getStats()->getEffectActive(EFF_STATIC) )
+						{
+							roll = 1;
+						}
+					}
+				}
+			}
+			if ( local_rng.rand() % roll == 0 )
+			{
+				monsterSpecialState = MONSTER_D_SPECIAL_CAST2; // push
+			}
+		}
 	}
 	else
 	{
-		if ( myStats && myStats->weapon && myStats->weapon->type == BRANCH_STAFF )
+		if ( myStats && myStats->weapon 
+			&& (myStats->weapon->type == BRANCH_STAFF 
+				|| myStats->weapon->type == BRANCH_STAFF_STATIC
+				|| myStats->weapon->type == BRANCH_STAFF_PUSH
+				|| myStats->weapon->type == BRANCH_STAFF_INFECTED
+				/* non lesser dryads can cast anyways */
+				|| (myStats->getAttribute("monster_d_type") == "watcher") && strncmp(myStats->name, "lesser dryad", strlen("lesser dryad"))) )
 		{
 			if ( dist < 48.0 )
 			{

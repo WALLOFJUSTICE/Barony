@@ -33,10 +33,15 @@ bool hideItemFromShopView(Item& item);
 bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack);
 bool sellItemToShop(const int player, Item* item);
 bool shopIsMysteriousShopkeeper(Entity* entity);
+bool shopIsAutomat(Entity* entity);
 extern std::unordered_map<int, std::unordered_set<int>> shopkeeperMysteriousItems;
 void buyItemFromMysteriousShopkeepConsumeOrb(const int player, Entity& entity, Item& boughtItem);
 void closeShop(const int player);
 void shopChangeGoldEvent(const int player, Sint32 amount);
+
+void generateShopStock(Entity* shopkeep, Stat* myStats, int monsterStoreType, int numitems, int shoplevel, int blessedShopkeeper, int customShopkeeperInUse, BaronyRNG& rng);
+void sortShopkeeperStock(Entity* my, Stat* myStats);
+void sortShopkeeperPotionAppearances(Entity* my, Stat* myStats);
 
 static const int SHOP_TYPE_ARMS_ARMOR = 0;
 static const int SHOP_TYPE_HAT = 1;

@@ -183,7 +183,9 @@ const char* itemEquipString(int player, const Item& item)
 			case SCUTUM:
 			case BONE_SHIELD:
 			case BLACKIRON_SHIELD:
+			case BLACKIRON_SHIELD_UNIQUE:
 			case SILVER_SHIELD:
+			case SILVER_SHIELD_LIGHT:
 				if ( itemIsEquipped(&item, player) )
 				{
 					return Language::get(325);
@@ -5409,7 +5411,8 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
                 {
                     if ( itemCategory(item) == MAGICSTAFF )
                     {
-                        if ( icon.conditionalAttribute.find("magicstaff_") != std::string::npos )
+                        if ( icon.conditionalAttribute.find("magicstaff_") != std::string::npos
+							|| icon.conditionalAttribute.find("branch_staff") != std::string::npos )
                         {
                             if ( ItemTooltips.tmpItems[item->type].internalName != icon.conditionalAttribute )
                             {

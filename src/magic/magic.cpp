@@ -2099,7 +2099,7 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 		summonedStats->MISC_FLAGS[STAT_FLAG_MONSTER_DISABLE_HC_SCALING] = 1;
 		summonedStats->leader_uid = targetStats->leader_uid;
 		summonedStats->monsterIsCharmed = targetStats->monsterIsCharmed;
-		summonedStats->monsterRequireClientStatUpdate = targetStats->monsterRequireClientStatUpdate;
+		summonedStats->MISC_FLAGS[STAT_FLAG_REQUIRE_CLIENT_STAT_UPDATE] = targetStats->MISC_FLAGS[STAT_FLAG_REQUIRE_CLIENT_STAT_UPDATE];
 		summonedStats->setAttribute("DOMINATED_CREATURE", targetStats->getAttribute("DOMINATED_CREATURE"));
 		Entity* leader = nullptr;
 		if ( summonedStats->leader_uid != 0 && summonedStats->type != SHADOW )
@@ -4469,7 +4469,6 @@ bool Entity::spellEffectTrueBloodStatusEffect(int effect, Entity* attacker, bool
 		{
 			if ( behavior == &actPlayer )
 			{
-				if ( spell_t* spell = getActiveMagicEffect(SPELL_TRUE_BLOOD) )
 				{
 					if ( !forceProc )
 					{
@@ -4482,9 +4481,13 @@ bool Entity::spellEffectTrueBloodStatusEffect(int effect, Entity* attacker, bool
 					players[skill[2]]->mechanics.trueBloodEffectsTick[effect] = ::ticks;
 
 					messagePlayerColor(skill[2], MESSAGE_STATUS, makeColorRGB(0, 255, 0), Language::get(7431));
-					players[skill[2]]->mechanics.updateSustainedSpellEvent(
-						SPELL_TRUE_BLOOD, 64.0, 1.0, nullptr);
-					this->safeConsumeMP(1);
+
+					if ( spell_t* spell = getActiveMagicEffect(SPELL_TRUE_BLOOD) )
+					{
+						players[skill[2]]->mechanics.updateSustainedSpellEvent(
+							SPELL_TRUE_BLOOD, 64.0, 1.0, nullptr);
+						this->safeConsumeMP(1);
+					}
 					playSoundEntity(this, 168, 128);
 					spawnMagicEffectParticles(this->x, this->y, this->z, 169);
 					return true;
@@ -4722,7 +4725,28 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 
 		damage *= damageMultiplier;
 
-		if ( spellID == SPELL_ICE_WAVE || spellID == SPELL_FROSTBALL )
+		if ( spellID == SPELL_LIGHTNING
+			|| spellID == SPELL_LIGHTNING_BOLT
+			|| spellID == SPELL_LIGHTNING_NEXUS
+			|| spellID == SPELL_ARC_LIGHTNING
+			|| spellID == SPELL_FOCI_ARCS
+			|| spellID == SPELL_FOCI_STATIC_ARCS )
+		{
+			real_t lightningMultiplier = 1.0;
+			if ( targetStats && targetStats->gloves && targetStats->gloves->type == CHAIN_GLOVES_GROUNDING )
+			{
+				if ( targetStats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(targetStats) )
+				{
+					lightningMultiplier *= 1.0 - (std::min(0.8, 0.35 + 0.15 * abs(targetStats->gloves->beatitude)));
+				}
+				else
+				{
+					lightningMultiplier += 0.5 + 0.5 * abs(targetStats->gloves->beatitude); // cursed, extra lightning damage
+				}
+			}
+			damage *= lightningMultiplier;
+		}
+		else if ( spellID == SPELL_ICE_WAVE || spellID == SPELL_FROSTBALL )
 		{
 			real_t coldMultiplier = 1.0;
 			if ( targetStats && targetStats->helmet && targetStats->helmet->type == HAT_WARM )
@@ -4731,12 +4755,23 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 				{
 					if ( targetStats->helmet->beatitude >= 0 || shouldInvertEquipmentBeatitude(targetStats) )
 					{
-						coldMultiplier = std::max(0.0, 0.5 - 0.25 * (abs(targetStats->helmet->beatitude)));
+						coldMultiplier *= 1.0 - std::min(1.0, 0.5 + 0.25 * (abs(targetStats->helmet->beatitude)));
 					}
 					else
 					{
-						coldMultiplier = 0.50;
+						coldMultiplier *= 0.50;
 					}
+				}
+			}
+			if ( targetStats && targetStats->gloves && targetStats->gloves->type == QUILTED_GLOVES_INSULATION )
+			{
+				if ( targetStats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(targetStats) )
+				{
+					coldMultiplier *= 1.0 - (std::min(0.5, 0.2 + 0.1 * abs(targetStats->gloves->beatitude)));
+				}
+				else
+				{
+					coldMultiplier += 0.5 + 0.5 * abs(targetStats->gloves->beatitude); // cursed, extra cold damage
 				}
 			}
 			damage *= coldMultiplier;
@@ -4769,6 +4804,18 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 			if ( targetStats && targetStats->getEffectActive(EFF_WEBBED) >= 4 )
 			{
 				fireMultiplier += 0.5;
+			}
+
+			if ( targetStats && targetStats->gloves && targetStats->gloves->type == QUILTED_GLOVES_INSULATION )
+			{
+				if ( targetStats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(targetStats) )
+				{
+					fireMultiplier *= 1.0 - (std::min(0.5, 0.2 + 0.1 * abs(targetStats->gloves->beatitude)));
+				}
+				else
+				{
+					fireMultiplier += 0.5 + 0.5 * abs(targetStats->gloves->beatitude); // cursed, extra fire damage
+				}
 			}
 
 			if ( targetStats->type == SALAMANDER )
@@ -4821,6 +4868,22 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 		if ( caster )
 		{
 			caster->killedByMonsterObituary(hitentity, true);
+		}
+		else
+		{
+			if ( spellID == SPELL_FOCI_STATIC_ARCS
+				|| spellID == SPELL_LIGHTNING_BOLT
+				|| spellID == SPELL_LIGHTNING_NEXUS )
+			{
+				targetStats->killer = KilledBy::STATIC_ELECTRICITY;
+				hitentity->setObituary(Language::get(7469));
+			}
+		}
+
+		if ( spellID == SPELL_ETERNALS_GAZE )
+		{
+			targetStats->killer = KilledBy::ETERNAL_SMITE;
+			hitentity->setObituary(Language::get(7155));
 		}
 
 		// update enemy bar for attacker
@@ -5475,7 +5538,7 @@ int getSpellDamageFromStatic(int spellID, Stat* hitstats)
 
 	if ( hitstats->getEffectActive(EFF_STATIC) )
 	{
-		return hitstats->getEffectActive(EFF_STATIC);
+		return hitstats->getEffectActive(EFF_STATIC) & EFF_STATIC_STRENGTH_BITS;
 	}
 
 	return 0;
@@ -5520,7 +5583,7 @@ bool spellEffectConflicted(Entity* caster, Entity* ent)
 	{
 		bool found = false;
 		bool effect = false;
-		bool follow = false;
+		bool follow = true;
 		if ( follow )
 		{
 			auto entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(ent, 1);
@@ -5680,4 +5743,197 @@ bool spellEffectConflicted(Entity* caster, Entity* ent)
 	//}
 
 	//return false;
+}
+
+Entity* spellOnStaticApply(Entity* parent, Entity* hitentity, int spellID)
+{
+	if ( !hitentity ) { return nullptr; }
+
+	bool arc = false;
+	if ( Stat* stat = hitentity->getStats() )
+	{
+		if ( Uint8 effectStrength = stat->getEffectActive(EFF_STATIC) )
+		{
+			int counter = (effectStrength & (EFF_STATIC_COUNTER_BITS)) >> 4;
+			if ( counter == 3 
+				|| (spellID != SPELL_FOCI_ARCS 
+					&& spellID != SPELL_FOCI_STATIC_ARCS 
+					&& spellID != SPELL_ARC_LIGHTNING
+					&& counter == 6) )
+			{
+				// do stuff
+				arc = true;
+			}
+		}
+	}
+
+	if ( spellID == NUM_SPELLS )
+	{
+		arc = true;
+	}
+
+	if ( !arc )
+	{
+		return nullptr;
+	}
+
+	if ( arc )
+	{
+		std::vector<Entity*> targets;
+		std::vector<unsigned int> targets_chances;
+
+		int radius = 48;
+
+		for ( node_t* node = map.creatures->first; node; node = node->next )
+		{
+			if ( Entity* entity = (Entity*)node->element )
+			{
+				if ( entityDist(hitentity, entity) > radius + 4.0 )
+				{
+					continue;
+				}
+				if ( entity == parent || entity == hitentity )
+				{
+					continue;
+				}
+				if ( parent && parent->behavior == &actMonster )
+				{
+					if ( parent == entity || parent->checkFriend(entity) )
+					{
+						continue;
+					}
+					if ( Stat* parentStats = parent->getStats() )
+					{
+						if ( Stat* entityStats = entity->getStats() )
+						{
+							if ( parentStats->type == LICH && (entityStats->type == CREATURE_IMP || entityStats->type == DEMON) )
+							{
+								if ( !entity->monsterAllyGetPlayerLeader() )
+								{
+									continue;
+								}
+							}
+						}
+					}
+				}
+				if ( parent && parent->behavior == &actPlayer )
+				{
+					//if ( !(svFlags & SV_FLAG_FRIENDLYFIRE) )
+					{
+						if ( parent->checkFriend(entity) && parent->friendlyFireProtection(entity) )
+						{
+							continue;
+						}
+					}
+				}
+				if ( !entity->monsterIsTargetable() ) { continue; }
+
+				real_t tangent = atan2(entity->y - hitentity->y, entity->x - hitentity->x);
+				Entity* ohitEntity = hit.entity;
+				bool oldPassable = entity->flags[PASSABLE];
+				entity->flags[PASSABLE] = false;
+				real_t d = lineTraceTarget(hitentity, hitentity->x, hitentity->y, tangent, radius, LINETRACE_TELEKINESIS, false, entity);
+				entity->flags[PASSABLE] = oldPassable;
+				if ( hit.entity == entity /*&& hit.entity != ohitEntity*/ )
+				{
+					targets.push_back(entity);
+					targets_chances.push_back(1);
+				}
+				hit.entity = ohitEntity;
+			}
+		}
+
+		Entity* autohitEntity = nullptr;
+		if ( targets.size() && targets_chances.size() == targets.size() )
+		{
+			int pick = local_rng.discrete(targets_chances.data(), targets_chances.size());
+			autohitEntity = targets[pick];
+
+			targets.erase(targets.begin() + pick);
+			targets_chances.erase(targets_chances.begin() + pick);
+		}
+
+
+		{
+			real_t tangent = local_rng.rand() % 360 * PI / 180;
+			if ( autohitEntity )
+			{
+				tangent = atan2(autohitEntity->y - hitentity->y, autohitEntity->x - hitentity->x);
+			}
+			int baseDamage = getSpellDamageFromID(SPELL_FOCI_STATIC_ARCS, nullptr, nullptr, nullptr);
+			tangent = normaliseAngle2PI(tangent);
+			if ( Entity* gib = spawnFociGib(hitentity->x, hitentity->y, 1.0, tangent, 0.0, parent ? parent->getUID() : 0, 2153, local_rng.rand(), autohitEntity) )
+			{
+				node_t* node = list_AddNodeFirst(&gib->children);
+				node->element = copySpell(getSpellFromID(SPELL_FOCI_STATIC_ARCS));
+				((spell_t*)node->element)->caster = parent ? parent->getUID() : 0;
+				if ( node_t* elementNode = ((spell_t*)node->element)->elements.first )
+				{
+					if ( auto element = (spellElement_t*)elementNode->element )
+					{
+						if ( elementNode = element->elements.first )
+						{
+							element = (spellElement_t*)elementNode->element;
+							if ( element )
+							{
+								element->setDamage(baseDamage);
+							}
+						}
+					}
+				}
+				node->deconstructor = &spellDeconstructor;
+				node->size = sizeof(spell_t);
+
+				if ( hitentity )
+				{
+					/*if ( hitentity->getReflection() )
+					{
+						gib->collisionIgnoreTargets.insert(hitentity->getUID());
+						auto hitprops = getParticleEmitterHitProps(gib->getUID(), hitentity);
+						if ( hitprops )
+						{
+							hitprops->hits++;
+						}
+					}*/
+				}
+				return gib;
+			}
+		}
+	}
+
+	return nullptr;
+}
+
+Uint8 getStaticEffectIncrement(Uint8 effectStrength, int increment, int effectMax, int spellID)
+{
+	Uint8 strength = effectStrength & EFF_STATIC_STRENGTH_BITS;
+	int counter = (effectStrength & (EFF_STATIC_COUNTER_BITS)) >> 4;
+	if ( spellID == SPELL_FOCI_STATIC_ARCS )
+	{
+		if ( counter < 2 )
+		{
+			++counter;
+		}
+		else if ( counter > 2 && counter < 5 )
+		{
+			++counter;
+		}
+	}
+	else
+	{
+		++counter;
+	}
+	if ( counter >= 7 )
+	{
+		counter = 0;
+	}
+	strength = std::max(1, std::min(effectMax, strength + increment));
+
+	Uint8 result = strength;
+	result |= (counter << 4);
+	int zapBits = (effectStrength & EFF_STATIC_ZAP_BITS) >> 7;
+	result |= (zapBits << 7);
+
+	//messageLocalPlayers(MESSAGE_DEBUG, "Static: %d, count: %d, zap: %d", strength, counter, zapBits);
+	return result;
 }

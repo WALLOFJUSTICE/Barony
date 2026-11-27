@@ -5530,6 +5530,7 @@ void SaveGameInfo::computeHash(const int playernum, Uint32& hash)
 
 	hash += (Uint32)((Uint32)players[playernum].divine_favor << (shift % 32)); ++shift;
 	hash += (Uint32)((Uint32)players[playernum].bountiesClaimed << (shift % 32)); ++shift;
+	hash += (Uint32)((Uint32)players[playernum].xpBonusGained << (shift % 32)); ++shift;
 }
 
 void SaveGameInfo::Player::stat_t::item_t::computeHash(Uint32& hash, Uint32& shift)
@@ -5822,6 +5823,7 @@ int SaveGameInfo::populateFromSession(const int playernum)
 
 			player.divine_favor = ::players[c]->mechanics.getDivineFavorBase();
 			player.bountiesClaimed = ::players[c]->mechanics.bountiesClaimed;
+			player.xpBonusGained = ::players[c]->mechanics.xpBonusGained;
 			for ( auto val : ::players[c]->mechanics.divineOfferingsHistory )
 			{
 				player.divineOfferingsHistory.push_back((int)val);
@@ -6905,6 +6907,7 @@ int loadGame(int player, const SaveGameInfo& info) {
 			}
 		}
 		mechanics.bountiesClaimed = info.players[player].bountiesClaimed;
+		mechanics.xpBonusGained = info.players[player].xpBonusGained;
 	}
 
 	Player::Minimap_t::mapDetails = info.map_messages;

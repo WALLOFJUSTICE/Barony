@@ -1307,6 +1307,7 @@ namespace ConsoleCommands {
 			if (players[clientnum] && players[clientnum]->entity)
 			{
 				players[clientnum]->entity->getStats()->EXP += 100;
+				players[clientnum]->entity->getStats()->EXP += players[clientnum]->mechanics.processXPGainBonus(100);
 			}
 		}
 		else if (multiplayer == CLIENT)
@@ -3177,6 +3178,27 @@ namespace ConsoleCommands {
 		return;
 		});
 
+	static ConsoleCommand ccmd_levelfollower("/levelfollower", "level up a follower (cheat)", []CCMD{
+		if ( !(svFlags & SV_FLAG_CHEATS) )
+		{
+			messagePlayer(clientnum, MESSAGE_MISC, Language::get(277));
+			return;
+		}
+		for ( node_t* node = map.creatures->first; node != nullptr; node = node->next )
+		{
+			Entity* entity = (Entity*)node->element;
+			if ( entity && entity->monsterAllyGetPlayerLeader() == players[clientnum]->entity )
+			{
+				Stat* entityStats = entity->getStats();
+				if ( entityStats )
+				{
+					entityStats->EXP += 100;
+				}
+			}
+		}
+		return;
+		});
+
 	static ConsoleCommand ccmd_brawlermode("/brawlermode", "activate brawler mode", []CCMD{
 		achievementBrawlerMode = !achievementBrawlerMode;
 		if (achievementBrawlerMode && conductGameChallenges[CONDUCT_BRAWLER])
@@ -4699,7 +4721,9 @@ namespace ConsoleCommands {
 
 		if (players[clientnum] && players[clientnum]->entity)
 		{
-			players[clientnum]->entity->getStats()->EXP += 1 + local_rng.rand() % 50;
+			int amount = 1 + local_rng.rand() % 50;
+			players[clientnum]->entity->getStats()->EXP += amount;
+			players[clientnum]->entity->getStats()->EXP += players[clientnum]->mechanics.processXPGainBonus(amount);
 		}
 		});
 

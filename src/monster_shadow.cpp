@@ -690,7 +690,8 @@ void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
 							my->monsterWeaponYaw = 0;
 							weaponarm->roll = 0;
 							weaponarm->skill[1] = 0;
-							createParticleDot(my);
+							//createParticleDot(my);
+							createParticleFociSorcery(my, SPELL_FORCE_BOMBARDMENT, false);
 							// play casting sound
 							playSoundEntityLocal(my, 170, 64);
 							// monster scream
@@ -1426,10 +1427,14 @@ bool Entity::shadowCanWieldItem(const Item& item) const
 		case THROWN:
 			return true;
 		case ARMOR:
-			if ( checkEquipType(&item) == TYPE_SHIELD )
+			if ( item.isShield() )
 			{
-				return true; //Can only wear shields, out of armor.
+				return true;
 			}
+			//if ( checkEquipType(&item) == TYPE_SHIELD )
+			//{
+			//	return true; //Can only wear shields, out of armor.
+			//}
 			return false;
 		default:
 			return false;

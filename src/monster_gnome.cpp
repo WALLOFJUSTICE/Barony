@@ -268,8 +268,17 @@ void initGnome(Entity* my, Stat* myStats)
 									switch ( rng.rand() % 3 )
 									{
 									case 0:
-										newItem(HAT_FELT, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+									{
+										if ( rng.rand() % 5 == 0 )
+										{
+											newItem(HAT_FELT_DUNCE, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+										}
+										else
+										{
+											newItem(HAT_FELT, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+										}
 										break;
+									}
 									case 1:
 										newItem(LOAFERS, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
 										break;
@@ -338,7 +347,11 @@ void initGnome(Entity* my, Stat* myStats)
 				case 2:
 					if ( rng.rand() % 20 == 0 )
 					{
-						if ( rng.rand() % 2 == 0 )
+						if ( rng.rand() % 3 == 0 )
+						{
+							newItem(BANDIT_BREASTPIECE, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+						}
+						else if ( rng.rand() % 2 == 0 )
 						{
 							newItem(static_cast<ItemType>(GEM_GLASS), static_cast<Status>(1 + rng.rand() % 4), 0, 1, rng.rand(), false, &myStats->inventory);
 						}

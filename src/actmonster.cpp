@@ -1969,7 +1969,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 		else if ( strcmp(myStats->name, "") && !monsterNameIsGeneric(*myStats)
 			&& ((stats[monsterclicked]->getModifiedProficiency(PRO_LEADERSHIP) + stats[monsterclicked]->CHR) < 60) )
 		{
-			if ( race != HUMAN )
+			if ( race != HUMAN && !(race == CRYSTALGOLEM && myStats->getAttribute("special_npc") == "sherman_pilot") )
 			{
 				tryAlly = false;
 				messagePlayer(monsterclicked, MESSAGE_INTERACTION, Language::get(3481), myStats->name);
@@ -3994,7 +3994,7 @@ void actMonster(Entity* my)
 			for ( int c = item->count; c > 0; c-- )
 			{
 				bool wasDroppable = item->isDroppable;
-				if ( myStats->type == SHOPKEEPER )
+				if ( myStats->type == SHOPKEEPER || (myStats->type == AUTOMATON && my->monsterCanTradeWith(-1)) )
 				{
 					auto& rng = my->entity_rng ? *my->entity_rng : local_rng;
 					if ( !items[item->type].hasAttribute("UNVOIDABLE") )
@@ -4848,6 +4848,10 @@ void actMonster(Entity* my)
 							players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
 								Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, Language::get(520 + local_rng.rand() % 4));
 							break;
+						case AUTOMATON:
+							players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
+								Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, Language::get(7508));
+							break;
 						default:
 							//messagePlayer(monsterclicked, MESSAGE_INTERACTION | MESSAGE_WORLD, Language::get(524), namesays);
 							players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
@@ -4932,6 +4936,10 @@ void actMonster(Entity* my)
 									//messagePlayer(monsterclicked, MESSAGE_INTERACTION | MESSAGE_WORLD, Language::get(520 + local_rng.rand() % 3), namesays);
 									players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
 										Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, Language::get(520 + local_rng.rand() % 3));
+									break;
+								case AUTOMATON:
+									players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
+										Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, Language::get(7508));
 									break;
 								default:
 									//messagePlayer(monsterclicked, MESSAGE_INTERACTION | MESSAGE_WORLD, Language::get(524), namesays);
@@ -5684,7 +5692,7 @@ void actMonster(Entity* my)
 				for ( node2 = map.creatures->first; node2 != nullptr; node2 = node2->next ) //So my concern is that this never explicitly checks for actMonster or actPlayer, instead it relies on there being stats. Now, only monsters and players have stats, so that's not a problem, except...actPlayerLimb can still return a stat from getStat()! D: Meh, if you can find the player's hand, you can find the actual player too, so it shouldn't be an issue.
 				{
 					entity = (Entity*)node2->element;
-					if ( entity == my || entity->flags[PASSABLE] || entity->isInertMimic() )
+					if ( entity == my || entity->flags[PASSABLE] || entity->isInertMimic() || entity->isCamouflaged() )
 					{
 						continue;
 					}
@@ -6506,10 +6514,18 @@ void actMonster(Entity* my)
 		else if ( my->monsterState == MONSTER_STATE_ATTACK ) //Begin charge state
 		{
 			entity = uidToEntity(my->monsterTarget);
-			if ( entity && entity->isInertMimic() )
+			if ( entity && (entity->isInertMimic() || entity->isCamouflaged()) )
 			{
-				entity = nullptr;
 				my->monsterReleaseAttackTarget();
+				if ( my->monsterTarget == 0 )
+				{
+					if ( entity->isCamouflaged() )
+					{
+						spawnFloatingSpriteMisc(134, my->x + (-4 + local_rng.rand() % 9) + cos(my->yaw) * 2,
+							my->y + (-4 + local_rng.rand() % 9) + sin(my->yaw) * 2, my->z + local_rng.rand() % 4);
+					}
+				}
+				entity = nullptr;
 			}
 			if ( entity == nullptr )
 			{
@@ -7741,7 +7757,7 @@ timeToGoAgain:
 				for ( node2 = map.creatures->first; node2 != nullptr; node2 = node2->next ) //Stats only exist on a creature, so don't iterate all map.entities.
 				{
 					entity = (Entity*)node2->element;
-					if ( entity == my || entity->flags[PASSABLE] || entity->isInertMimic() )
+					if ( entity == my || entity->flags[PASSABLE] || entity->isInertMimic() || entity->isCamouflaged() )
 					{
 						continue;
 					}
@@ -15456,31 +15472,6 @@ bool Entity::monsterAllyEquipmentInClass(const Item& item) const
 				case WEAPON:
 					return isRangedWeapon(item);
 				case ARMOR:
-					/*switch ( item.type )
-					{
-						case CRYSTAL_BREASTPIECE:
-						case CRYSTAL_HELM:
-						case CRYSTAL_SHIELD:
-						case STEEL_BREASTPIECE:
-						case STEEL_HELM:
-						case STEEL_SHIELD:
-						case IRON_BREASTPIECE:
-						case IRON_HELM:
-						case IRON_SHIELD:
-						case BONE_BREASTPIECE:
-						case BLACKIRON_BREASTPIECE:
-						case SILVER_BREASTPIECE:
-						case SCUTUM:
-						case BLACKIRON_SHIELD:
-						case SILVER_SHIELD:
-						case BONE_HELM:
-						case BLACKIRON_HELM:
-						case SILVER_HELM:
-							return false;
-							break;
-						default:
-							break;
-					}*/
 					if ( checkEquipType(&item) == TYPE_HAT )
 					{
 						return hats;
@@ -16077,6 +16068,22 @@ bool Entity::isFollowerFreeToPathToPlayer(Stat* myStats)
 		}
 	}
 	return true;
+}
+
+bool Entity::isCamouflaged() const
+{
+	if ( behavior == &actPlayer && isInvisible() )
+	{
+		if ( getStats() && getStats()->getEffectActive(EFF_CAMOUFLAGED) )
+		{
+			if ( abs(vel_x) < 0.05 && abs(vel_y) < 0.05 )
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
 }
 
 bool Entity::isInertMimic() const
@@ -16822,6 +16829,17 @@ bool Entity::monsterCanTradeWith(int player)  const
 		{
 			if ( type == KOBOLD && sprite == 2708 )
 			{
+				return true;
+			}
+			if ( type == AUTOMATON && sprite == 2721 )
+			{
+				if ( player >= 0 )
+				{
+					if ( myStats && myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
+					{
+						return false;
+					}
+				}
 				return true;
 			}
 		}

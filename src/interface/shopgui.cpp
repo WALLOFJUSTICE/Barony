@@ -158,7 +158,9 @@ void updateShopWindow(const int player)
 	{
 		return;
 	}
-	if ( !uidToEntity(shopkeeper[player]) )
+
+	Entity* shopkeeperEntity = uidToEntity(shopkeeper[player]);
+	if ( !shopkeeperEntity )
 	{
 		closeShop(player);
 		return;
@@ -166,14 +168,16 @@ void updateShopWindow(const int player)
 
 	if ( multiplayer != CLIENT && players[player]->isLocalPlayer() )
 	{
-		Entity* entity = uidToEntity(shopkeeper[player]);
-		if (entity)
+		if ( shopkeeperEntity )
 		{
-			Stat* stats = entity->getStats();
-			shopkeepername[player] = stats->name;
+			if ( Stat* stats = shopkeeperEntity->getStats() )
+			{
+				shopkeepername[player] = stats->name;
+			}
 		}
 	}
 
+	bool automatVendor = shopkeeperEntity->sprite == 2721;
 	bool mysteriousShopkeeper = (shopkeepertype[player] == 10);
 	bool mysteriousShopkeeperGreenOrb = false;
 	bool mysteriousShopkeeperBlueOrb = false;
@@ -227,10 +231,77 @@ void updateShopWindow(const int player)
 	}
 
 	// chitchat
-	if ( (ticks - shoptimer[player]) % 600 == 0 && !mysteriousShopkeeper )
+	if ( automatVendor )
 	{
-		shopspeech[player] = Language::get(216 + local_rng.rand() % NUMCHITCHAT);
-		shoptimer[player]--;
+		if ( ((ticks - shoptimer[player]) % (1 * TICKS_PER_SECOND)) == 0 )
+		{
+			if ( shopspeech[player].find(":)") != std::string::npos
+				|| shopspeech[player].find(":o") != std::string::npos
+				|| shopspeech[player].find(":D") != std::string::npos
+				|| shopspeech[player].find("<:)") != std::string::npos
+				|| shopspeech[player].find("@") != std::string::npos )
+			{
+				if ( shopspeech[player].length() <= 20 )
+				{
+					shopspeech[player].insert(0, " ");
+				}
+				else
+				{
+					switch ( local_rng.rand() % 5 )
+					{
+					default:
+					case 0:
+						shopspeech[player] = "   <:)";
+						break;
+					case 1:
+						shopspeech[player] = "   :D";
+						break;
+					case 2:
+						shopspeech[player] = "   :o";
+						break;
+					case 3:
+						shopspeech[player] = "   :)";
+						break;
+					case 4:
+						shopspeech[player] = "   @";
+						break;
+					}
+				}
+				shoptimer[player]--;
+			}
+			else if ( ((ticks - shoptimer[player]) % (10 * TICKS_PER_SECOND)) == 0 )
+			{
+				if ( shopspeech[player] == (Language::get(7504)) )
+				{
+					shopspeech[player] = Language::get(7505);
+				}
+				else if ( shopspeech[player] == (Language::get(7505)) )
+				{
+					shopspeech[player] = Language::get(7506);
+				}
+				else if ( shopspeech[player] == (Language::get(7506)) )
+				{
+					shopspeech[player] = Language::get(7507);
+				}
+				else if ( shopspeech[player] == (Language::get(7507)) )
+				{
+					shopspeech[player] = "   @";
+				}
+				else
+				{
+					shopspeech[player] = Language::get(7504);
+				}
+				shoptimer[player]--;
+			}
+		}
+	}
+	else
+	{
+		if ( (ticks - shoptimer[player]) % 600 == 0 && !mysteriousShopkeeper )
+		{
+			shopspeech[player] = Language::get(216 + local_rng.rand() % NUMCHITCHAT);
+			shoptimer[player]--;
+		}
 	}
 
 	// draw speech
@@ -250,11 +321,28 @@ void updateShopWindow(const int player)
 	{
 		if ( shopspeech[player] == Language::get(194) // greetings
 			|| shopspeech[player] == Language::get(195)
-			|| shopspeech[player] == Language::get(196) )
+			|| shopspeech[player] == Language::get(196) 
+			|| shopspeech[player] == Language::get(7477)
+			|| shopspeech[player] == Language::get(7478)
+			|| shopspeech[player] == Language::get(7479) )
 		{
 			if ( mysteriousShopkeeper )
 			{
 				shopspeech[player] = Language::get(3893 + local_rng.rand() % 3);
+				if ( players[player]->shopGUI.chatStrFull != shopspeech[player] )
+				{
+					players[player]->shopGUI.chatTicks = ticks;
+					players[player]->shopGUI.chatStrFull = shopspeech[player];
+					players[player]->shopGUI.chatStringLength = 0;
+				}
+			}
+			else if ( automatVendor )
+			{
+				char shopnamebuf[1024];
+				snprintf(shopnamebuf, sizeof(shopnamebuf), Language::get(7496), shopkeepername[player].c_str());
+
+				snprintf(buf, sizeof(buf), "%s\n%s", Language::get(7477 + local_rng.rand() % 3), shopnamebuf); // greetings, welcome to %s's shop
+				shopspeech[player] = buf;
 				if ( players[player]->shopGUI.chatStrFull != shopspeech[player] )
 				{
 					players[player]->shopGUI.chatTicks = ticks;
@@ -720,7 +808,15 @@ void updateShopGUIChatter(const int player, const bool flipped)
 	auto pointer = chatWindow->findImage("pointer img");
 
 	auto shopkeeperImg = bgFrame->findImage("shopkeeper img");
-	if ( shopkeepertype[player] == 10 )
+
+	Entity* shopkeeperEntity = uidToEntity(shopkeeper[player]);
+	bool automatVendor = shopkeeperEntity && shopkeeperEntity->sprite == 2721;
+
+	if ( automatVendor )
+	{
+		shopkeeperImg->path = "images/ui/Shop/shopkeeper_automaton.png";
+	}
+	else if ( shopkeepertype[player] == 10 )
 	{
 		shopkeeperImg->path = "images/ui/Shop/shopkeeper2.png";
 	}

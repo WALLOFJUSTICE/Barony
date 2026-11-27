@@ -572,6 +572,7 @@ struct SaveGameInfo {
 		int baseSpellMPUsedThaumaturgy = 0;
 		int divine_favor = 0;
 		int bountiesClaimed = 0;
+		int xpBonusGained = 0;
 
 		struct stat_t {
 			struct item_t {
@@ -828,6 +829,7 @@ struct SaveGameInfo {
 			fp->property("divine_events", divineOfferingsHistory);
 			fp->property("bounties_claimed", bountiesClaimed);
 			fp->property("phase_other_storage", phase_other_storage);
+			fp->property("xp_bonus_gained", xpBonusGained);
 			return true;
 		}
 

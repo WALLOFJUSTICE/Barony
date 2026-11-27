@@ -313,6 +313,10 @@ static const int SPELL_LIFESAVING_PARTICLE = 290;
 static const int SPELL_SUMMON_SKULL = 291;
 static const int SPELL_DECONSTRUCT = 292;
 static const int SPELL_SAW_TRAP_BLADE = 293;
+static const int SPELL_FOCI_STATIC_ARCS = 294;
+static const int SPELL_POISON_TOUCH = 295;
+static const int SPELL_STATIC_TOUCH = 296;
+static const int SPELL_WIND_TOUCH = 297;
 
 static const int NUM_SPELLS = 350;
 
@@ -1378,6 +1382,8 @@ bool jewelItemRecruit(Entity* parent, Entity* entity, int itemStatus, const char
 bool entityWantsJewel(int tier, Entity& entity, Stat& stats, bool checkTypeOnly);
 bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellID, int player = -1);
 bool spellEffectConflicted(Entity* caster, Entity* ent);
+Entity* spellOnStaticApply(Entity* caster, Entity* hitentity, int spellID);
+Uint8 getStaticEffectIncrement(Uint8 effectStrength, int increment, int effectMax, int spellID);
 
 struct AOEIndicators_t
 {

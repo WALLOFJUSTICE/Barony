@@ -3327,6 +3327,7 @@ void Player::init() // for use on new/restart game, UI related
 	mechanics.donationClaimed = false;
 	mechanics.bountiesClaimed = 0;
 	mechanics.client_hunger_score = 0;
+	mechanics.xpBonusGained = 0;
 
 	mechanics.setDivineFavor(0);
 	mechanics.divineOfferingsHistory.clear();
@@ -3335,6 +3336,7 @@ void Player::init() // for use on new/restart game, UI related
 
 	inventoryUI.appraisal.appraisalProgressionItems.clear();
 	inventoryUI.appraisal.manual_appraised_item = 0;
+	Player::PlayerMechanics_t::clawTargets.clear();
 
 	for ( auto stat_ptr : mechanics.phaseOtherStats )
 	{
@@ -3393,6 +3395,12 @@ void Player::cleanUpOnEntityRemoval()
 	mechanics.fociDarkChargeTime = 0;
 	mechanics.fociHolyChargeTime = 0;
 	mechanics.lastFociHeldType = 0;
+	mechanics.defendTicks = 0;
+	mechanics.sneakTicks = 0;
+	mechanics.camouflageBrokenTicks = 0;
+	mechanics.hudDashTime = 0;
+	mechanics.backstabLastTick.clear();
+	mechanics.feltHatTingle = 0;
 
 	mechanics.pendingDucks.clear();
 	mechanics.numFishingCaught = 0;
@@ -3494,6 +3502,11 @@ bool monsterIsFriendlyForTooltip(const int player, Entity& entity)
 	if ( entity.getStats() )
 	{
 		if ( entity.getStats()->getEffectActive(EFF_PENANCE) >= 1 && entity.getStats()->getEffectActive(EFF_PENANCE) < 1 + MAXPLAYERS )
+		{
+			return true;
+		}
+		if ( entity.getStats()->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_RECRUITABLE
+			|| entity.getStats()->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ALLY )
 		{
 			return true;
 		}
@@ -3769,6 +3782,10 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 			}
 
 			if ( parent->behavior == &actColliderDecoration && !callout )
+			{
+				return 0.0;
+			}
+			if ( parent->behavior == &actPedestalBase && parent->pedestalInGround != 0 )
 			{
 				return 0.0;
 			}
@@ -4326,7 +4343,7 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 				{
 					interactText = Language::get(4013) + name; // "Trade with "
 				}
-				else if ( parent->monsterCanTradeWith(player.playernum) )
+				else if ( parent->monsterCanTradeWith(player.playernum) && parent->getMonsterTypeFromSprite() != KOBOLD )
 				{
 					interactText = Language::get(4013) + name; // "Trade with "
 				}
@@ -7599,6 +7616,8 @@ bool Player::PlayerMechanics_t::itemDegradeRoll(Item* item, int skillID, int* ch
 				break;
 			case SILVER_SHIELD:
 			case BLACKIRON_SHIELD:
+			case BLACKIRON_SHIELD_UNIQUE:
+			case SILVER_SHIELD_LIGHT:
 			case SCUTUM:
 				interval = 30;
 				break;
@@ -7643,6 +7662,11 @@ bool Player::PlayerMechanics_t::itemDegradeRoll(Item* item, int skillID, int* ch
 			{
 				interval = 0;
 				boneItem = true;
+			}
+			else if ( item->type == BONE_BRACERS_RAZORS
+				|| item->type == BONE_BREASTPIECE_SPIKES )
+			{
+				interval = 0;
 			}
 
 			if ( item->beatitude < 0
@@ -9305,4 +9329,29 @@ void Player::PlayerMechanics_t::createLiturgySequence()
 
 	tickOffset += 2 * TICKS_PER_SECOND;
 	seq.push_back(std::make_pair(tickOffset, Language::get(7170)));
+}
+
+int Player::PlayerMechanics_t::processXPGainBonus(int gain)
+{
+	if ( gain <= 0 ) { return 0; }
+	int addedEXP = 0;
+	if ( stats[player.playernum] && stats[player.playernum]->breastplate && stats[player.playernum]->breastplate->type == TUNIC_BLOUSE )
+	{
+		int bonusPercent = 5;
+		if ( stats[player.playernum]->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player.playernum]) )
+		{
+			bonusPercent = 5 + std::min(45, abs(stats[player.playernum]->breastplate->beatitude));
+		}
+
+		int threshold = 100 / bonusPercent;
+		xpBonusGained += gain;
+		while ( (xpBonusGained / threshold) > 0 )
+		{
+			xpBonusGained -= threshold;
+			xpBonusGained = std::max(0, xpBonusGained);
+			addedEXP += 1;
+		}
+	}
+
+	return addedEXP;
 }

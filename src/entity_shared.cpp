@@ -1377,6 +1377,9 @@ char itemNameStrings[NUM_ITEM_STRINGS][32] =
 	"blackiron_dart_frenzy",
 	"blackiron_mace_dizzying",
 	"blackiron_axe_static",
+	"branch_staff_static",
+	"branch_staff_push",
+	"hat_felt_dunce",
 	""
 };
 
@@ -1436,6 +1439,7 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"silver_helm_champion",
 		"quilted_cap_thinking",
 		"chain_coif_purity",
+		"hat_felt_dunce",
 		""
 	},
 	{
@@ -1696,6 +1700,8 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"blackiron_dart_frenzy",
 		"blackiron_mace_dizzying",
 		"blackiron_axe_static",
+		"branch_staff_static",
+		"branch_staff_push",
 		""
 	},
 	{

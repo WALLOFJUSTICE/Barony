@@ -45,13 +45,40 @@ void initAutomaton(Entity* my, Stat* myStats)
 
 		if ( myStats != NULL )
 		{
-	        if (myStats->sex == FEMALE)
+			bool trader = false;
+			if ( myStats->getAttribute("special_npc") == "automat trader" )
+			{
+				trader = true;
+				my->createPathBoundariesNPC();
+
+				int storeType = myStats->getAttributeInt("automat_shop_type");
+				int numitems = 10 + rng.rand() % 5;
+				int shoplevel = currentlevel;
+				int blessedShopkeeper = 2; // roll 0-1 blessings
+				my->monsterStoreType = storeType;
+
+				generateShopStock(my, myStats, my->monsterStoreType, numitems, shoplevel, blessedShopkeeper, 0, rng);
+				sortShopkeeperStock(my, myStats);
+				sortShopkeeperPotionAppearances(my, myStats);
+
+				for ( auto node = myStats->inventory.first; node; node = node->next )
+				{
+					if ( Item* item = (Item*)node->element )
+					{
+						item->isDroppable = false;
+					}
+				}
+			}
+	        else if (myStats->sex == FEMALE)
 	        {
 	            my->sprite = 1007;
 	        }
-			if ( my->monsterStoreType == 1 )
+			if ( !trader )
 			{
-				strcpy(myStats->name, "damaged automaton");
+				if ( my->monsterStoreType == 1 )
+				{
+					strcpy(myStats->name, "damaged automaton");
+				}
 			}
 			if ( !myStats->leader_uid )
 			{
@@ -166,6 +193,20 @@ void initAutomaton(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			my->setHardcoreStats(*myStats);
+
+			if ( myStats->getAttribute("automaton_automat") != "" )
+			{
+				myStats->HP += 75;
+				myStats->MAXHP = myStats->HP;
+				myStats->OLDHP = myStats->HP;
+
+				myStats->STR += 3;
+				myStats->DEX += 3;
+				myStats->CON += 3;
+				myStats->INT += 10;
+				myStats->PER += 20;
+				myStats->LVL += 5;
+			}
 
 			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
 			switch ( defaultItems )
@@ -657,30 +698,33 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				my->pitch = 0;
 				if ( !(myStats->amulet && myStats->amulet->type == AMULET_LIFESAVING && myStats->amulet->beatitude >= 0) )
 				{
-					if ( (myStats->HP < 25 && !myStats->getEffectActive(EFF_CONFUSED))
-						|| (myStats->HP < 50 && !strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")))
-						)
+					if ( myStats->getAttribute("automaton_automat") == "" )
 					{
-						// threshold for boom boom
-						if ( local_rng.rand() % 4 > 0 ) // 3/4
+						if ( (myStats->HP < 25 && !myStats->getEffectActive(EFF_CONFUSED))
+							|| (myStats->HP < 50 && !strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")))
+							)
 						{
-							my->monsterSpecialState = AUTOMATON_MALFUNCTION_START;
-							my->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_AUTOMATON_MALFUNCTION;
-							serverUpdateEntitySkill(my, 33);
-
-							myStats->setEffectActive(EFF_PARALYZED, 1);
-							myStats->EFFECTS_TIMERS[EFF_PARALYZED] = -1;
-						}
-						else
-						{
-							if ( strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")) )
+							// threshold for boom boom
+							if ( local_rng.rand() % 4 > 0 ) // 3/4
 							{
-								my->setEffect(EFF_CONFUSED, Uint8(MAXPLAYERS + 1), -1, true, true, true, true);
+								my->monsterSpecialState = AUTOMATON_MALFUNCTION_START;
+								my->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_AUTOMATON_MALFUNCTION;
+								serverUpdateEntitySkill(my, 33);
+
+								myStats->setEffectActive(EFF_PARALYZED, 1);
+								myStats->EFFECTS_TIMERS[EFF_PARALYZED] = -1;
 							}
-							myStats->setEffectActive(EFF_PARALYZED, 1);
-							myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 25;
-							playSoundEntity(my, 263, 128);
-							spawnMagicEffectParticles(my->x, my->y, my->z, 170);
+							else
+							{
+								if ( strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")) )
+								{
+									my->setEffect(EFF_CONFUSED, Uint8(MAXPLAYERS + 1), -1, true, true, true, true);
+								}
+								myStats->setEffectActive(EFF_PARALYZED, 1);
+								myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 25;
+								playSoundEntity(my, 263, 128);
+								spawnMagicEffectParticles(my->x, my->y, my->z, 170);
+							}
 						}
 					}
 				}
@@ -735,7 +779,7 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 
 	if ( ticks % (2 * TICKS_PER_SECOND) == 0 && local_rng.rand() % 5 > 0 )
 	{
-		playSoundEntityLocal(my, 259, 16);
+		playSoundEntityLocal(my, 259, 16, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_ENVIRONMENT);
 	}
 
 	Entity* shieldarm = nullptr;
@@ -1627,7 +1671,8 @@ bool Entity::automatonCanWieldItem(const Item& item) const
 		case WEAPON:
 			return true;
 		case ARMOR:
-			if ( item.type == IRON_PAULDRONS || item.type == SHAWL )
+			if ( item.type == IRON_PAULDRONS || item.type == IRON_PAULDRONS_GLADIATOR
+				|| item.type == SHAWL )
 			{
 				return false;
 			}

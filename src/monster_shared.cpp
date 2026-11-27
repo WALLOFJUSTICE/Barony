@@ -374,17 +374,55 @@ void Entity::actMonsterLimb(bool processLight)
         const char* lightName = nullptr;
 		if ( flags[INVISIBLE] == false )
 		{
-			if ( sprite == 93 )   // torch
+			if ( sprite == items[TOOL_TORCH].index )   // torch
 			{
                 lightName = "npc_torch";
 			}
-			else if ( sprite == 94 )     // lantern
+			else if ( sprite == items[TOOL_LANTERN].index )     // lantern
 			{
                 lightName = "npc_lantern";
 			}
-			else if ( sprite == 529 )	// crystal shard
+			else if ( sprite == items[TOOL_CRYSTALSHARD].index )	// crystal shard
 			{
                 lightName = "npc_shard";
+			}
+			else if ( sprite == items[TOOL_FOCI_FIRE].index )
+			{
+				lightName = "magic_foci_idle_red";
+			}
+			else if ( sprite == items[TOOL_FOCI_SNOW].index ) 
+			{
+				lightName = "magic_foci_idle_blue";
+			}
+			else if ( sprite == items[TOOL_FOCI_NEEDLES].index ) 
+			{
+				lightName = "magic_foci_idle_purple";
+			}
+			else if ( sprite == items[TOOL_FOCI_ARCS].index ) 
+			{
+				lightName = "magic_foci_idle_yellow";
+			}
+			else if ( sprite == items[TOOL_FOCI_SAND].index ) 
+			{
+				lightName = "magic_foci_idle_brown";
+			}
+			else if ( sprite == items[TOOL_FOCI_DARK_LIFE].index
+				|| sprite == items[TOOL_FOCI_DARK_RIFT].index
+				|| sprite == items[TOOL_FOCI_DARK_SILENCE].index
+				|| sprite == items[TOOL_FOCI_DARK_SUPPRESS].index
+				|| sprite == items[TOOL_FOCI_DARK_VENGEANCE].index
+				|| sprite == items[BLACKIRON_SHIELD_UNIQUE].index ) 
+			{
+				lightName = "magic_foci_idle_dark";
+			}
+			else if ( sprite == items[TOOL_FOCI_LIGHT_JUSTICE].index
+				|| sprite == items[TOOL_FOCI_LIGHT_PEACE].index
+				|| sprite == items[TOOL_FOCI_LIGHT_PROVIDENCE].index
+				|| sprite == items[TOOL_FOCI_LIGHT_PURITY].index
+				|| sprite == items[TOOL_FOCI_LIGHT_SANCTUARY].index
+				|| sprite == items[SILVER_SHIELD_LIGHT].index ) 
+			{
+				lightName = "magic_foci_idle_light";
 			}
 		}
 

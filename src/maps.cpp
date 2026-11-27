@@ -9851,6 +9851,21 @@ void assignActions(map_t* map)
 					}
 					itemLevelCurvePostProcess(entity, nullptr, map_rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
 				}
+				else if ( entity->skill[10] >= 0 && entity->skill[10] < NUMITEMS )
+				{
+					if ( items[entity->skill[10]].category == MAGICSTAFF )
+					{
+						if ( entity->skill[10] == MAGICSTAFF_DEEP_SHADE && !strcmp(map->filename, "void.lmp") )
+						{
+							entity->skill[14] = generateMagicstaffAppearance(nullptr, nullptr, 80, 100, map_rng);
+						}
+						else
+						{
+							// appearance charge
+							entity->skill[14] = generateMagicstaffAppearance(nullptr, nullptr, 25, 80, map_rng);
+						}
+					}
+				}
 
 				auto item = newItemFromEntity(entity);
 				entity->sprite = itemModel(item);
@@ -11746,7 +11761,7 @@ void assignActions(map_t* map)
 				//entity->pedestalLockOrb // set in editor
 				if ( entity->pedestalInGround )
 				{
-					entity->z += 11;
+					entity->z += 13;
 					entity->flags[PASSABLE] = true;
 				}
 
@@ -11764,7 +11779,7 @@ void assignActions(map_t* map)
 				childEntity->flags[INVISIBLE] = false;
 				if ( entity->pedestalInGround )
 				{
-					childEntity->z += 11;
+					childEntity->z += 13;
 					childEntity->orbStartZ = -2;
 				}
 				childEntity->pedestalOrbInit();

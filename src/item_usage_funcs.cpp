@@ -3313,6 +3313,7 @@ void item_ScrollEnchantWeapon(Item*& item, int player)
 			case BRASS_KNUCKLES:
 			case IRON_KNUCKLES:
 			case SPIKED_GAUNTLETS:
+			case BONE_BRACERS_RAZORS:
 				hasMeleeGloves = true;
 				break;
 			default:

@@ -132,6 +132,62 @@ void actGoldBag(Entity* my)
 						my->goldAmount += my->goldAmountBonus;
 						my->goldAmountBonus = 0;
 					}
+
+					int pennies = 0;
+					if ( my->goldContainerID > 0 )
+					{
+						if ( stats[i]->shoes && stats[i]->shoes->type == LOAFERS )
+						{
+							pennies = 1;
+							if ( stats[i]->shoes->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[i]) )
+							{
+								pennies = 1 + abs(stats[i]->shoes->beatitude);
+							}
+						}
+					}
+					my->goldAmount += pennies;
+
+					if ( my->goldContainerID > 0 )
+					{
+						auto entLists = TileEntityList.getEntitiesWithinRadiusAroundEntity(my, 2);
+						for ( std::vector<list_t*>::iterator it = entLists.begin(); it != entLists.end(); ++it )
+						{
+							list_t* currentList = *it;
+							node_t* node = nullptr;
+							node_t* nextNode = nullptr;
+							for ( node = currentList->first; node != nullptr; node = nextNode )
+							{
+								nextNode = node->next;
+								Entity* ent = (Entity*)node->element;
+								if ( ent && ent->behavior == &actGoldBag && ent != my
+									&& ent->goldAmount > 0
+									&& ent->goldContainerID == my->goldContainerID )
+								{
+									my->goldAmount += ent->goldAmount;
+									ent->goldAmount = 0;
+									if ( stats[i]->type == GNOME )
+									{
+										my->goldAmount += ent->goldAmountBonus;
+										ent->goldAmountBonus = 0;
+									}
+									my->goldAmount += pennies;
+									for ( int i = 0; i < MAXPLAYERS; ++i )
+									{
+										if ( selectedEntity[i] == ent )
+										{
+											selectedEntity[i] = nullptr;
+										}
+										if ( client_selected[i] == ent )
+										{
+											client_selected[i] = nullptr;
+										}
+									}
+									list_RemoveNode(ent->mynode);
+								}
+							}
+						}
+					}
+
 					stats[i]->GOLD += my->goldAmount;
 					if ( multiplayer == SERVER && i > 0 && !players[i]->isLocalPlayer() )
 					{

@@ -1101,7 +1101,8 @@ void monsterSMoveBodyparts(Entity* my, Stat* myStats, double dist)
 							weaponarm->roll = 0;
 							weaponarm->skill[1] = 0;
 							playSoundEntityLocal(my, 170, 32);
-							createParticleDot(my);
+							//createParticleDot(my);
+							createParticleFociLight(my, SPELL_NONE, false);
 							if ( multiplayer != CLIENT )
 							{
 								//myStats->setEffectActive(EFF_ROOTED, 1);

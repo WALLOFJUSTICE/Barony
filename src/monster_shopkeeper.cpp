@@ -24,6 +24,31 @@
 #include "mod_tools.hpp"
 #include "prng.hpp"
 
+void sortShopkeeperPotionAppearances(Entity* my, Stat* myStats)
+{
+	if ( !my || !myStats ) { return; }
+
+	node_t* nextnode;
+	for ( node_t* node = myStats->inventory.first; node != nullptr; node = nextnode )
+	{
+		nextnode = node->next;
+		Item* item = (Item*)node->element;
+		if ( !item ) { continue; }
+
+		if ( itemCategory(item) == POTION )
+		{
+			// convert potion appearances into standard types
+			for ( size_t p = 0; p < potionStandardAppearanceMap.size(); ++p )
+			{
+				if ( potionStandardAppearanceMap[p].first == item->type )
+				{
+					item->appearance = potionStandardAppearanceMap[p].second;
+				}
+			}
+		}
+	}
+}
+
 std::vector<Item*> generateShopkeeperConsumables(Entity& my, Stat& myStats, int storetype)
 {
 
@@ -134,6 +159,902 @@ std::vector<Item*> generateShopkeeperConsumables(Entity& my, Stat& myStats, int 
 		return lhs->itemRequireTradingSkillInShop < rhs->itemRequireTradingSkillInShop;
 	});
 	return shuffled;
+}
+
+void sortShopkeeperStock(Entity* my, Stat* myStats)
+{
+	if ( !my || !myStats ) { return; }
+
+	node_t* nextnode;
+	std::vector<std::pair<int, Item*>> priceAndItems;
+	for ( node_t* node = myStats->inventory.first; node != nullptr; node = nextnode )
+	{
+		nextnode = node->next;
+		Item* item = (Item*)node->element;
+		if ( !item ) { continue; }
+
+		priceAndItems.push_back(std::make_pair(item->buyValue(clientnum), item));
+	}
+
+	std::sort(priceAndItems.begin(), priceAndItems.end(), [](std::pair<int, Item*> lhs, std::pair<int, Item*> rhs) {
+		return lhs.first > rhs.first;
+		});
+
+	int slotx = 0;
+	int sloty = 0;
+	std::set<int> takenSlots;
+	for ( auto& v : priceAndItems )
+	{
+		Item* item = v.second;
+		item->x = slotx;
+		item->y = sloty;
+		takenSlots.insert(slotx + sloty * 100);
+		++slotx;
+		if ( slotx >= Player::ShopGUI_t::MAX_SHOP_X )
+		{
+			slotx = 0;
+			++sloty;
+		}
+		if ( sloty >= Player::ShopGUI_t::MAX_SHOP_Y )
+		{
+			break;
+		}
+	}
+
+	slotx = Player::ShopGUI_t::MAX_SHOP_X - 1;
+	sloty = Player::ShopGUI_t::MAX_SHOP_Y - 1;
+	auto generatedItems = generateShopkeeperConsumables(*my, *myStats, my->monsterStoreType);
+	for ( auto it = generatedItems.rbegin(); it != generatedItems.rend(); ++it )
+	{
+		if ( takenSlots.find(slotx + sloty * 100) != takenSlots.end() )
+		{
+			break; // too many items
+		}
+		(*it)->x = slotx;
+		(*it)->y = sloty;
+		--slotx;
+		if ( slotx < 0 )
+		{
+			slotx = Player::ShopGUI_t::MAX_SHOP_X - 1;
+			--sloty;
+		}
+		if ( sloty < 0 )
+		{
+			break;
+		}
+	}
+}
+
+void generateShopStock(Entity* shopkeep, Stat* myStats, int monsterStoreType, int numitems, int shoplevel, int blessedShopkeeper, int customShopkeeperInUse, BaronyRNG& rng)
+{
+	if ( !shopkeep ) { return; }
+
+	ItemGeneric::ItemRealms realm = gameLevels.getCurrentMapItemRealm(currentlevel, secretleveltype);
+
+	bool sellVampireBlood = false;
+	for ( int c = 0; c < MAXPLAYERS; ++c )
+	{
+		if ( playerRequiresBloodToSustain(c) )
+		{
+			sellVampireBlood = true;
+			break;
+		}
+	}
+
+	int lastGeneratedItemType = -1;
+	int lastGeneratedItemSpellType = -1;
+	Item* tmpItem = nullptr;
+	bool doneAlembic = false;
+	bool doneLockpick = false;
+	bool doneBackpack = false;
+	bool doneTinkeringKit = false;
+	bool doneFoci = false;
+	if ( !strcmp(map.name, "Mages Guild") )
+	{
+		doneAlembic = true;
+		doneTinkeringKit = true;
+	}
+	bool doneFeather = false;
+	int doneHardwareHat = 0;
+	std::vector<std::pair<std::string, int>> spawnModifiers;
+
+	switch ( monsterStoreType )
+	{
+	case -1:
+		//my->monsterStoreType = oldMonsterStoreType; // don't generate any items.
+		break;
+	case 0:
+		// arms & armor store
+		if ( blessedShopkeeper > 0 )
+		{
+			numitems += 4; // offset some of the quantity reduction.
+		}
+
+		if ( shoplevel < 18 )
+		{
+			if ( shoplevel >= 13 )
+			{
+				spawnModifiers.emplace_back("shop_arms_armor_basic", 2);
+			}
+			else
+			{
+				spawnModifiers.emplace_back("shop_arms_armor_basic", 1);
+			}
+		}
+
+		for ( int c = 0; c < numitems; c++ )
+		{
+			if ( shoplevel >= 18 )
+			{
+				if ( rng.rand() % 2 )
+				{
+					if ( rng.rand() % 10 == 0 )
+					{
+						tmpItem = newItem(itemLevelCurveEntity(*shopkeep, THROWN, 8, shoplevel, rng, &spawnModifiers), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+					}
+					else
+					{
+						if ( numitems < 8 )
+						{
+							// higher tier
+							tmpItem = newItem(itemLevelCurveEntity(*shopkeep, ARMOR, 10, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+						}
+						else
+						{
+							tmpItem = newItem(itemLevelCurveEntity(*shopkeep, ARMOR, 5, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+						}
+					}
+				}
+				else
+				{
+					tmpItem = newItem(itemLevelCurveEntity(*shopkeep, WEAPON, 10, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+				}
+			}
+			else
+			{
+				ItemType type = itemLevelCurveEntity(*shopkeep, WEAPON, 0, std::max(shoplevel >= 13 ? 18 : 12, shoplevel), rng, &spawnModifiers);
+				if ( type != GEM_ROCK )
+				{
+					tmpItem = newItem(type, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
+				}
+				else if ( type == GEM_ROCK )
+				{
+					// fallback
+					if ( rng.rand() % 2 )
+					{
+						tmpItem = newItem(itemLevelCurveEntity(*shopkeep, WEAPON, 0, std::max(12, shoplevel), rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
+					}
+					else
+					{
+						tmpItem = newItem(itemLevelCurveEntity(*shopkeep, ARMOR, 0, std::max(12, shoplevel), rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
+					}
+				}
+
+				if ( tmpItem )
+				{
+					if ( itemCategory(tmpItem) == THROWN )
+					{
+						tmpItem->count = 3 + rng.rand() % 3;
+					}
+					else
+					{
+						tmpItem->count = 1 + rng.rand() % 3;
+					}
+				}
+			}
+			// post-processing
+			if ( tmpItem )
+			{
+				if ( tmpItem->beatitude > 0 )
+				{
+					tmpItem->count = 1;
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				spawnModifiers.emplace_back("weight_halve", tmpItem->type); // double halve
+				spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+				if ( shoplevel >= 18 )
+				{
+					spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+				}
+			}
+		}
+		break;
+	case 1:
+		// hat store
+		for ( int c = 0; c < numitems; c++ )
+		{
+			//if ( blessedShopkeeper > 0 )
+			//{
+			//	numitems += rng.rand() % 5; // offset some of the quantity reduction.
+			//}
+			tmpItem = newItem(itemLevelCurveEntity(*shopkeep, ARMOR, 0, shoplevel + 5, rng, &spawnModifiers),
+				static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper,
+				1 + ((rng.rand() % 4 == 0 ? 1 : 0)) /* 1 hat, random % to be +qty */, rng.rand(), false, &myStats->inventory);
+			// post-processing
+			if ( tmpItem && tmpItem->beatitude > 0 )
+			{
+				tmpItem->count = 1;
+				tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+			}
+			if ( tmpItem )
+			{
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				spawnModifiers.emplace_back("weight_halve", tmpItem->type); // double halve
+				spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+			}
+		}
+		break;
+	case 2:
+		// jewelry store
+		for ( int c = 0; c < numitems; c++ )
+		{
+			switch ( rng.rand() % 3 )
+			{
+			case 0:
+				tmpItem = newItem(itemLevelCurveEntity(*shopkeep, AMULET, 0, shoplevel + 5, rng), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
+				break;
+			case 1:
+				tmpItem = newItem(itemLevelCurveEntity(*shopkeep, RING, 0, shoplevel + 5, rng), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
+				break;
+			case 2:
+				tmpItem = newItem(static_cast<ItemType>(GEM_GARNET + rng.rand() % 16), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
+				break;
+			}
+			// post-processing
+			if ( tmpItem && tmpItem->beatitude > 0 )
+			{
+				tmpItem->count = 1;
+				tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+			}
+			if ( tmpItem )
+			{
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+			}
+		}
+		break;
+	case 3:
+		// bookstore
+		for ( int c = 0; c < numitems; c++ )
+		{
+			switch ( rng.rand() % 3 )
+			{
+			case 0:
+			case 1:
+				/*if ( shoplevel >= 18 )
+				{
+					tmpItem = newItem(itemLevelCurveEntity(*my, SPELLBOOK, 0, shoplevel, rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
+				}
+				else
+				{
+				}*/
+				tmpItem = newItem(static_cast<ItemType>(SPELLBOOK_FORCEBOLT + rng.rand() % 21), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
+				break;
+			case 2:
+				tmpItem = newItem(itemLevelCurveEntity(*shopkeep, SCROLL, 0, 35, rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
+				break;
+				/*case 2:
+					if ( rng.rand() % 3 == 0 )
+					{
+						tmpItem = newItem(itemLevelCurveEntity(*my, SCROLL, 0, 35, rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
+					}
+					else
+					{
+						tmpItem = newItem(READABLE_BOOK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+					}
+					break;*/
+			}
+			// post-processing
+			if ( rng.rand() % blessedShopkeeper > 0 )
+			{
+				if ( tmpItem )
+				{
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+			}
+			if ( tmpItem )
+			{
+				if ( items[tmpItem->type].category == TOME_SPELL || items[tmpItem->type].category == SPELLBOOK )
+				{
+					int spell_level = currentlevel + 6;
+					//if ( spell_level >= 10 )
+					//{
+					//	if ( rng.rand() % 8 == 0 ) // some lower level spells
+					//	{
+					//		spell_level = 0 + 5 * rng.rand() % 3;
+					//	}
+					//}
+					itemLevelCurvePostProcess(shopkeep, tmpItem, rng, spell_level, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				}
+				else
+				{
+					itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				}
+				if ( items[tmpItem->type].category == SPELLBOOK && shoplevel >= 18 )
+				{
+					tmpItem->beatitude = rng.rand() % blessedShopkeeper;
+				}
+			}
+		}
+		if ( !doneFeather && rng.rand() % 20 == 0 )
+		{
+			if ( rng.rand() % 5 == 0 )
+			{
+				newItem(ENCHANTED_FEATHER, EXCELLENT, 0, 1, ENCHANTED_FEATHER_MAX_DURABILITY - 1, true, &myStats->inventory);
+			}
+			else
+			{
+				newItem(ENCHANTED_FEATHER, SERVICABLE, 0, 1, (3 * (ENCHANTED_FEATHER_MAX_DURABILITY - 1)) / 4, true, &myStats->inventory);
+			}
+			tmpItem = newItem(SCROLL_BLANK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), true, &myStats->inventory);
+			doneFeather = true;
+		}
+		break;
+	case 4:
+		// apothecary
+		for ( int c = 0; c < numitems; c++ )
+		{
+			if ( !doneAlembic && rng.rand() % 2 == 0 )
+			{
+				if ( rng.rand() % 2 == 0 )
+				{
+					tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					if ( rng.rand() % blessedShopkeeper > 0 )
+					{
+						if ( tmpItem )
+						{
+							tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+						}
+					}
+				}
+				if ( rng.rand() % 2 == 0 )
+				{
+					tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					if ( rng.rand() % blessedShopkeeper > 0 )
+					{
+						if ( tmpItem )
+						{
+							tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+						}
+					}
+				}
+				tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+				doneAlembic = true;
+			}
+			else
+			{
+				tmpItem = newItem(static_cast<ItemType>(POTION_WATER + rng.rand() % 15), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 5, rng.rand(), true, &myStats->inventory);
+			}
+			// post-processing
+			if ( rng.rand() % blessedShopkeeper > 0 )
+			{
+				if ( tmpItem )
+				{
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+			}
+		}
+		newItem(POTION_EMPTY, SERVICABLE, 0, 2 + rng.rand() % 5, 0, true, &myStats->inventory);
+		if ( sellVampireBlood )
+		{
+			tmpItem = newItem(FOOD_BLOOD, EXCELLENT, 0, 2 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+		}
+		break;
+	case 5:
+		// staff shop
+		for ( int c = 0; c < numitems; c++ )
+		{
+			if ( !doneFoci && rng.rand() % 15 == 0 )
+			{
+				int limit = 5;
+				if ( rng.rand() % 10 == 0 )
+				{
+					// no limit
+				}
+				else if ( currentlevel <= 8 )
+				{
+					limit = 2;
+				}
+				else if ( currentlevel <= 12 )
+				{
+					limit = 2;
+				}
+				switch ( rng.rand() % limit )
+				{
+				case 0:
+					tmpItem = newItem(TOOL_FOCI_FIRE, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					break;
+				case 1:
+					tmpItem = newItem(TOOL_FOCI_SNOW, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					break;
+				case 2:
+					tmpItem = newItem(TOOL_FOCI_SAND, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					break;
+				case 3:
+					tmpItem = newItem(TOOL_FOCI_ARCS, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					break;
+				case 4:
+					tmpItem = newItem(TOOL_FOCI_NEEDLES, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					break;
+				default:
+					break;
+				}
+				doneFoci = true;
+			}
+			else if ( shoplevel >= 18 )
+			{
+				tmpItem = newItem(itemLevelCurveEntity(*shopkeep, MAGICSTAFF, 0, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+			}
+			else
+			{
+				tmpItem = newItem(itemLevelCurveEntity(*shopkeep, MAGICSTAFF, 0, 15, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+			}
+			// post-processing
+			if ( rng.rand() % blessedShopkeeper > 0 )
+			{
+				if ( tmpItem )
+				{
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+			}
+			if ( tmpItem )
+			{
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+			}
+		}
+		break;
+	case 6:
+		// food store
+		for ( int c = 0; c < numitems; c++ )
+		{
+			tmpItem = newItem(static_cast<ItemType>(FOOD_BREAD + rng.rand() % 7), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+			// post-processing
+			if ( rng.rand() % blessedShopkeeper > 0 )
+			{
+				if ( tmpItem )
+				{
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+			}
+		}
+		break;
+	case 7:
+	{
+		int spawnedItems = 0; // make sure to not spawn over 20 items otherwise overwrites the special shop selection
+		// hardware store
+		for ( int c = 0; c < numitems; c++ )
+		{
+			if ( spawnedItems >= 20 )
+			{
+				break;
+			}
+			if ( rng.rand() % 20 == 0 )
+			{
+				tmpItem = newItem(itemLevelCurveEntity(*shopkeep, THROWN, 0, shoplevel + 20, rng, &spawnModifiers), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+			}
+			else
+			{
+				tmpItem = newItem(static_cast<ItemType>(TOOL_PICKAXE + rng.rand() % 11), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+			}
+			++spawnedItems;
+			// post-processing
+			if ( rng.rand() % blessedShopkeeper > 0 )
+			{
+				if ( tmpItem )
+				{
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+			}
+			if ( tmpItem )
+			{
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+			}
+
+			if ( !doneLockpick && rng.rand() % 2 == 0 && spawnedItems < 20 )
+			{
+				tmpItem = newItem(TOOL_LOCKPICK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), true, &myStats->inventory);
+				++spawnedItems;
+				if ( rng.rand() % blessedShopkeeper > 0 )
+				{
+					if ( tmpItem )
+					{
+						tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+					}
+				}
+				doneLockpick = true;
+			}
+
+			if ( !doneTinkeringKit && rng.rand() % 5 == 0 && spawnedItems < 20 )
+			{
+				newItem(TOOL_TINKERING_KIT, DECREPIT, 0, 1, rng.rand(), true, &myStats->inventory);
+				++spawnedItems;
+				doneTinkeringKit = true;
+			}
+
+			if ( !doneAlembic && rng.rand() % 2 == 0 && spawnedItems < 20 )
+			{
+				tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+				++spawnedItems;
+				if ( rng.rand() % blessedShopkeeper > 0 )
+				{
+					if ( tmpItem )
+					{
+						tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+					}
+				}
+				if ( rng.rand() % 2 == 0 && spawnedItems < 20 )
+				{
+					tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					++spawnedItems;
+					if ( tmpItem )
+					{
+						tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+					}
+				}
+				else if ( rng.rand() % 2 == 0 && spawnedItems < 20 )
+				{
+					tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+					++spawnedItems;
+					if ( tmpItem )
+					{
+						tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+					}
+				}
+				doneAlembic = true;
+			}
+
+		}
+		if ( !doneBackpack && rng.rand() % 10 == 0 && spawnedItems < 20 )
+		{
+			newItem(CLOAK_BACKPACK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+			++spawnedItems;
+			doneBackpack = true;
+		}
+		if ( (doneHardwareHat == 0 && rng.rand() % 5 == 0) || (doneHardwareHat == 1 && rng.rand() % 20 == 0) )
+		{
+			doneHardwareHat++;
+			int numHats = 1 + ((rng.rand() % 4 == 0) ? 1 : 0);
+			while ( numHats > 0 )
+			{
+				if ( spawnedItems >= 20 ) { break; }
+				--numHats;
+				int roll = rng.rand() % 15;
+				ItemType hat = WOODEN_SHIELD;
+				switch ( roll )
+				{
+				case 0:
+				case 1:
+				case 2:
+				case 3:
+				case 4:
+				case 5:
+				case 6:
+				case 7:
+				case 8:
+				case 9:
+					hat = HELM_MINING;
+					break;
+				case 10:
+				case 11:
+				case 12:
+					hat = MASK_HAZARD_GOGGLES;
+					break;
+				case 13:
+					hat = MASK_PIPE;
+					break;
+				case 14:
+					hat = MASK_MOUTHKNIFE;
+					break;
+				default:
+					break;
+				}
+				Item* tmpItem = newItem(hat, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
+				++spawnedItems;
+				if ( rng.rand() % blessedShopkeeper > 0 )
+				{
+					if ( tmpItem )
+					{
+						tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+						tmpItem->beatitude += rng.rand() % blessedShopkeeper;
+					}
+				}
+			}
+		}
+		break;
+	}
+	case 8:
+	{
+		// weapon/hunting store
+		if ( shoplevel < 10 && customShopkeeperInUse == 0 )
+		{
+			numitems = 7 + rng.rand() % 4;
+		}
+
+		std::set<ItemType> doneItemType;
+
+		// ranged weapons
+		std::vector<ItemType> rangedWeapons;
+		rangedWeapons.push_back(SHORTBOW);
+		rangedWeapons.push_back(BONE_SHORTBOW);
+		if ( shoplevel < 5 )
+		{
+			rangedWeapons.push_back(SLING);
+		}
+		if ( shoplevel >= 8 )
+		{
+			rangedWeapons.push_back(CROSSBOW);
+		}
+		if ( shoplevel >= 13 )
+		{
+			rangedWeapons.push_back(LONGBOW);
+		}
+		if ( shoplevel >= 15 )
+		{
+			rangedWeapons.push_back(HEAVY_CROSSBOW);
+			if ( realm != ItemGeneric::ETERNAL )
+			{
+				rangedWeapons.push_back(COMPOUND_BOW);
+			}
+			if ( realm != ItemGeneric::MORTAL )
+			{
+				rangedWeapons.push_back(BLACKIRON_CROSSBOW);
+			}
+		}
+		std::vector<unsigned int> ranged_chances(rangedWeapons.size(), 10);
+
+		// quivers
+		std::vector<ItemType> quivers;
+		quivers.push_back(QUIVER_SILVER);
+		quivers.push_back(QUIVER_LIGHTWEIGHT);
+		quivers.push_back(QUIVER_BONE);
+		if ( shoplevel >= 5 )
+		{
+			quivers.push_back(QUIVER_KNOCKBACK);
+		}
+		if ( shoplevel >= 10 )
+		{
+			quivers.push_back(QUIVER_FIRE);
+			quivers.push_back(QUIVER_HUNTING);
+			if ( realm != ItemGeneric::MORTAL )
+			{
+				quivers.push_back(QUIVER_BLACKIRON);
+			}
+		}
+		if ( shoplevel >= 18 )
+		{
+			quivers.push_back(QUIVER_PIERCE);
+			if ( realm != ItemGeneric::ETERNAL )
+			{
+				quivers.push_back(QUIVER_CRYSTAL);
+			}
+		}
+		std::vector<unsigned int> quiver_chances(quivers.size(), 10);
+
+		for ( int c = 0; c < numitems; c++ )
+		{
+			switch ( rng.rand() % 20 )
+			{
+			case 0:
+			case 1:
+			case 2:
+			case 3:
+			{
+				int pick = rng.discrete(ranged_chances.data(), ranged_chances.size());
+				tmpItem = newItem(rangedWeapons[pick], static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
+				if ( tmpItem )
+				{
+					ranged_chances[pick] = std::max(1, (int)ranged_chances[pick] - 5);
+					doneItemType.insert(tmpItem->type);
+					spawnModifiers.emplace_back("excludes", tmpItem->type);
+				}
+				break;
+			}
+			case 4:
+			case 5:
+			case 6:
+			case 7:
+			case 8:
+			case 9:
+			case 10:
+			case 11:
+				// standard weapons
+				if ( shoplevel >= 18 )
+				{
+					tmpItem = newItem(itemLevelCurveEntity(*shopkeep, WEAPON, 10, shoplevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
+				}
+				else
+				{
+					tmpItem = newItem(itemLevelCurveEntity(*shopkeep, WEAPON, 0, shoplevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
+				}
+				if ( tmpItem )
+				{
+					spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+				}
+				break;
+			case 12:
+			case 13:
+				// thrown weapons (10%), sometime punching things
+				if ( rng.rand() % 10 == 0 )
+				{
+					// punching stuff (5%)
+					std::vector<ItemType> gloveWeapons;
+					gloveWeapons.push_back(BRASS_KNUCKLES);
+					if ( shoplevel >= items[SPIKED_GAUNTLETS].getItemCurveLevel(realm) )
+					{
+						gloveWeapons.push_back(SPIKED_GAUNTLETS);
+					}
+					if ( shoplevel >= items[IRON_KNUCKLES].getItemCurveLevel(realm) )
+					{
+						gloveWeapons.push_back(IRON_KNUCKLES);
+					}
+					ItemType chosenType = gloveWeapons[rng.rand() % gloveWeapons.size()];
+					tmpItem = newItem(chosenType, static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
+					doneItemType.insert(chosenType);
+				}
+				else
+				{
+					if ( shoplevel >= 18 )
+					{
+						tmpItem = newItem(itemLevelCurveEntity(*shopkeep, THROWN, 0, shoplevel + 20, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+					}
+					else
+					{
+						tmpItem = newItem(itemLevelCurveEntity(*shopkeep, THROWN, 0, 8, rng, &spawnModifiers), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+					}
+					if ( tmpItem )
+					{
+						doneItemType.insert(tmpItem->type);
+						spawnModifiers.emplace_back("weight_halve", tmpItem->type);
+					}
+				}
+				break;
+			case 14:
+			case 15:
+			case 16:
+			case 17:
+			case 18:
+			case 19:
+			{
+				// quivers (30%)
+				int pick = rng.discrete(quiver_chances.data(), quiver_chances.size());
+				int numArrows = std::min(40, 10 + (shoplevel / 10) * 5);
+				tmpItem = newItem(quivers[pick], EXCELLENT, 0, numArrows + rng.rand() % 6, 0, true, &myStats->inventory); // 10-15 arrows.
+				if ( tmpItem )
+				{
+					quiver_chances[pick] = std::max(1, (int)quiver_chances[pick] - 3);
+					doneItemType.insert(tmpItem->type);
+					spawnModifiers.emplace_back("excludes", tmpItem->type);
+				}
+				break;
+			}
+			default:
+				break;
+			}
+			// post-processing
+			if ( tmpItem )
+			{
+				if ( tmpItem->beatitude > 0 )
+				{
+					tmpItem->count = 1;
+					tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
+				}
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+			}
+		}
+		break;
+	}
+	case 9:
+	{
+		std::vector<unsigned int> cat_weights((Category::CATEGORY_MAX - 2), 10); // exclude spell_cat
+
+		// general store
+		for ( int c = 0; c < numitems; c++ )
+		{
+			int cat = rng.discrete(cat_weights.data(), cat_weights.size());
+			cat_weights[cat] = std::max((int)cat_weights[cat] - 3, 1); // lower this categories weighting
+
+			tmpItem = newItem(itemLevelCurveEntity(*shopkeep, (Category)cat, 0, shoplevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
+			if ( tmpItem && (itemCategory(tmpItem) == WEAPON || itemCategory(tmpItem) == ARMOR || itemCategory(tmpItem) == RING || itemCategory(tmpItem) == AMULET) )
+			{
+				tmpItem->beatitude += rng.rand() % blessedShopkeeper;
+				// post-processing
+				if ( tmpItem->beatitude > 0 )
+				{
+					tmpItem->count = 1;
+				}
+			}
+			if ( tmpItem )
+			{
+				itemLevelCurvePostProcess(shopkeep, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				spawnModifiers.emplace_back("excludes", tmpItem->type);
+			}
+		}
+		if ( !doneTinkeringKit && rng.rand() % 20 == 0 )
+		{
+			if ( rng.rand() % 5 == 0 )
+			{
+				newItem(TOOL_TINKERING_KIT, WORN, 0, 1, rng.rand(), true, &myStats->inventory);
+			}
+			else
+			{
+				newItem(TOOL_TINKERING_KIT, DECREPIT, 0, 1, rng.rand(), true, &myStats->inventory);
+			}
+			doneTinkeringKit = true;
+		}
+		if ( sellVampireBlood )
+		{
+			tmpItem = newItem(FOOD_BLOOD, EXCELLENT, 0, 1 + rng.rand() % 4, rng.rand(), false, &myStats->inventory);
+		}
+		break;
+	}
+	case 10:
+	{
+		// mysterious merchant.
+		// general store
+		numitems = 15;
+		int itemx = 0;
+		int itemy = 0;
+		while ( numitems > 0 )
+		{
+			for ( auto orbCategories : shopkeeperMysteriousItems )
+			{
+				for ( auto itemInCategory : orbCategories.second )
+				{
+					if ( itemInCategory == ENCHANTED_FEATHER )
+					{
+						Item* item = newItem(static_cast<ItemType>(itemInCategory), EXCELLENT, 0, 1, ENCHANTED_FEATHER_MAX_DURABILITY - 1, true, &myStats->inventory);
+						item->x = itemx;
+						item->y = itemy;
+					}
+					else if ( itemTypeIsQuiver(static_cast<ItemType>(itemInCategory)) )
+					{
+						Item* item = newItem(static_cast<ItemType>(itemInCategory), SERVICABLE, 0, 50, ITEM_GENERATED_QUIVER_APPEARANCE, true, &myStats->inventory);
+						item->x = itemx;
+						item->y = itemy;
+					}
+					else
+					{
+						int bless = 0;
+						Status status = SERVICABLE;
+						if ( itemInCategory >= CRYSTAL_SWORD && itemInCategory <= CRYSTAL_MACE )
+						{
+							bless = 3;
+							status = EXCELLENT;
+						}
+						else if ( itemInCategory >= ARTIFACT_SWORD && itemInCategory <= ARTIFACT_BOW )
+						{
+							status = SERVICABLE;
+						}
+						else if ( itemInCategory == MASK_ARTIFACT_VISOR )
+						{
+							status = EXCELLENT;
+						}
+						Item* item = newItem(static_cast<ItemType>(itemInCategory), status, bless, 1, rng.rand(), true, &myStats->inventory);
+						item->x = itemx;
+						item->y = itemy;
+					}
+					--numitems;
+					++itemx;
+					if ( itemx >= Player::ShopGUI_t::MAX_SHOP_X )
+					{
+						itemx = 0;
+						++itemy;
+						itemy = std::min(itemy, Player::ShopGUI_t::MAX_SHOP_Y);
+					}
+				}
+				++itemy;
+				itemy = std::min(itemy, Player::ShopGUI_t::MAX_SHOP_Y);
+				itemx = 0;
+			}
+			break;
+		}
+		break;
+	}
+	default:
+		break;
+	}
 }
 
 void initShopkeeper(Entity* my, Stat* myStats)
@@ -278,8 +1199,6 @@ void initShopkeeper(Entity* my, Stat* myStats)
 				shoplevel = std::max(15, shoplevel);
 			}
 
-			ItemGeneric::ItemRealms realm = gameLevels.getCurrentMapItemRealm(currentlevel, secretleveltype);
-
 			if ( shoplevel >= 30 )
 			{
 				if ( rng.rand() % 3 == 0 )
@@ -329,913 +1248,24 @@ void initShopkeeper(Entity* my, Stat* myStats)
 				my->monsterStoreType = -1;
 			}
 
-			bool sellVampireBlood = false;
-			for ( c = 0; c < MAXPLAYERS; ++c )
+			if ( my->monsterStoreType == -1 )
 			{
-				if ( playerRequiresBloodToSustain(c) )
-				{
-					sellVampireBlood = true;
-					break;
-				}
+				my->monsterStoreType = oldMonsterStoreType;
 			}
-
-			int lastGeneratedItemType = -1;
-			int lastGeneratedItemSpellType = -1;
-			Item* tmpItem = nullptr;
-			bool doneAlembic = false;
-			bool doneLockpick = false;
-			bool doneBackpack = false;
-			bool doneTinkeringKit = false;
-			bool doneFoci = false;
-			if ( !strcmp(map.name, "Mages Guild") )
+			else
 			{
-				doneAlembic = true;
-				doneTinkeringKit = true;
-			}
-			bool doneFeather = false;
-			int doneHardwareHat = 0;
-			std::vector<std::pair<std::string, int>> spawnModifiers;
-
-			switch ( my->monsterStoreType )
-			{
-				case -1:
-					my->monsterStoreType = oldMonsterStoreType; // don't generate any items.
-					break;
-				case 0:
-					// arms & armor store
-					if ( blessedShopkeeper > 0 )
-					{
-						numitems += 4; // offset some of the quantity reduction.
-					}
-
-					if ( shoplevel < 18 )
-					{
-						if ( shoplevel >= 13 )
-						{
-							spawnModifiers.emplace_back("shop_arms_armor_basic", 2);
-						}
-						else
-						{
-							spawnModifiers.emplace_back("shop_arms_armor_basic", 1);
-						}
-					}
-
-					for ( c = 0; c < numitems; c++ )
-					{
-						if ( shoplevel >= 18 )
-						{
-							if ( rng.rand() % 2 )
-							{
-								if ( rng.rand() % 10 == 0 )
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, THROWN, 8, shoplevel, rng, &spawnModifiers), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-								}
-								else
-								{
-									if ( numitems < 8 )
-									{
-										// higher tier
-										tmpItem = newItem(itemLevelCurveEntity(*my, ARMOR, 10, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-									}
-									else
-									{
-										tmpItem = newItem(itemLevelCurveEntity(*my, ARMOR, 5, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-									}
-								}
-							}
-							else
-							{
-								tmpItem = newItem(itemLevelCurveEntity(*my, WEAPON, 10, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-							}
-						}
-						else
-						{
-							ItemType type = itemLevelCurveEntity(*my, WEAPON, 0, std::max(shoplevel >= 13 ? 18 : 12, shoplevel), rng, &spawnModifiers);
-							if ( type != GEM_ROCK )
-							{
-								tmpItem = newItem(type, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
-							}
-							else if ( type == GEM_ROCK )
-							{
-								// fallback
-								if ( rng.rand() % 2 )
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, WEAPON, 0, std::max(12, shoplevel), rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
-								}
-								else
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, ARMOR, 0, std::max(12, shoplevel), rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, &myStats->inventory);
-								}
-							}
-
-							if ( tmpItem )
-							{
-								if ( itemCategory(tmpItem) == THROWN )
-								{
-									tmpItem->count = 3 + rng.rand() % 3;
-								}
-								else
-								{
-									tmpItem->count = 1 + rng.rand() % 3;
-								}
-							}
-						}
-						// post-processing
-						if ( tmpItem )
-						{
-							if ( tmpItem->beatitude > 0 )
-							{
-								tmpItem->count = 1;
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							spawnModifiers.emplace_back("weight_halve", tmpItem->type); // double halve
-							spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-							if ( shoplevel >= 18 )
-							{
-								spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-							}
-						}
-					}
-					break;
-				case 1:
-					// hat store
-					for ( c = 0; c < numitems; c++ )
-					{
-						//if ( blessedShopkeeper > 0 )
-						//{
-						//	numitems += rng.rand() % 5; // offset some of the quantity reduction.
-						//}
-						tmpItem = newItem(itemLevelCurveEntity(*my, ARMOR, 0, shoplevel + 5, rng, &spawnModifiers),
-							static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 
-							1 + ((rng.rand() % 4 == 0 ? 1 : 0)) /* 1 hat, random % to be +qty */, rng.rand(), false, &myStats->inventory);
-						// post-processing
-						if ( tmpItem && tmpItem->beatitude > 0 )
-						{
-							tmpItem->count = 1;
-							tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-						}
-						if ( tmpItem )
-						{
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							spawnModifiers.emplace_back("weight_halve", tmpItem->type); // double halve
-							spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-						}
-					}
-					break;
-				case 2:
-					// jewelry store
-					for ( c = 0; c < numitems; c++ )
-					{
-						switch ( rng.rand() % 3 )
-						{
-							case 0:
-								tmpItem = newItem(itemLevelCurveEntity(*my, AMULET, 0, shoplevel + 5, rng), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-								break;
-							case 1:
-								tmpItem = newItem(itemLevelCurveEntity(*my, RING, 0, shoplevel + 5, rng), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-								break;
-							case 2:
-								tmpItem = newItem(static_cast<ItemType>(GEM_GARNET + rng.rand() % 16), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), false, &myStats->inventory);
-								break;
-						}
-						// post-processing
-						if ( tmpItem && tmpItem->beatitude > 0 )
-						{
-							tmpItem->count = 1;
-							tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-						}
-						if ( tmpItem )
-						{
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-						}
-					}
-					break;
-				case 3:
-					// bookstore
-					for ( c = 0; c < numitems; c++ )
-					{
-						switch ( rng.rand() % 3 )
-						{
-							case 0:
-							case 1:
-								/*if ( shoplevel >= 18 )
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, SPELLBOOK, 0, shoplevel, rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
-								}
-								else
-								{
-								}*/
-								tmpItem = newItem(static_cast<ItemType>(SPELLBOOK_FORCEBOLT + rng.rand() % 21), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
-								break;
-							case 2:
-								tmpItem = newItem(itemLevelCurveEntity(*my, SCROLL, 0, 35, rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
-								break;
-							/*case 2:
-								if ( rng.rand() % 3 == 0 )
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, SCROLL, 0, 35, rng), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 2, rng.rand(), true, &myStats->inventory);
-								}
-								else
-								{
-									tmpItem = newItem(READABLE_BOOK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-								}
-								break;*/
-						}
-						// post-processing
-						if ( rng.rand() % blessedShopkeeper > 0 )
-						{
-							if ( tmpItem )
-							{
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-						}
-						if ( tmpItem )
-						{
-							if ( items[tmpItem->type].category == TOME_SPELL || items[tmpItem->type].category == SPELLBOOK )
-							{
-								int spell_level = currentlevel + 6;
-								//if ( spell_level >= 10 )
-								//{
-								//	if ( rng.rand() % 8 == 0 ) // some lower level spells
-								//	{
-								//		spell_level = 0 + 5 * rng.rand() % 3;
-								//	}
-								//}
-								itemLevelCurvePostProcess(my, tmpItem, rng, spell_level, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							}
-							else
-							{
-								itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							}
-							if ( items[tmpItem->type].category == SPELLBOOK && shoplevel >= 18 )
-							{
-								tmpItem->beatitude = rng.rand() % blessedShopkeeper;
-							}
-						}
-					}
-					if ( !doneFeather && rng.rand() % 20 == 0 )
-					{
-						if ( rng.rand() % 5 == 0 )
-						{
-							newItem(ENCHANTED_FEATHER, EXCELLENT, 0, 1, ENCHANTED_FEATHER_MAX_DURABILITY - 1, true, &myStats->inventory);
-						}
-						else
-						{
-							newItem(ENCHANTED_FEATHER, SERVICABLE, 0, 1, (3 * (ENCHANTED_FEATHER_MAX_DURABILITY - 1)) / 4, true, &myStats->inventory);
-						}
-						tmpItem = newItem(SCROLL_BLANK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), true, &myStats->inventory);
-						doneFeather = true;
-					}
-					break;
-				case 4:
-					// apothecary
-					for ( c = 0; c < numitems; c++ )
-					{
-						if ( !doneAlembic && rng.rand() % 2 == 0 )
-						{
-							if ( rng.rand() % 2 == 0 )
-							{
-								tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								if ( rng.rand() % blessedShopkeeper > 0 )
-								{
-									if ( tmpItem )
-									{
-										tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-									}
-								}
-							}
-							if ( rng.rand() % 2 == 0 )
-							{
-								tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								if ( rng.rand() % blessedShopkeeper > 0 )
-								{
-									if ( tmpItem )
-									{
-										tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-									}
-								}
-							}
-							tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-							doneAlembic = true;
-						}
-						else
-						{
-							tmpItem = newItem(static_cast<ItemType>(POTION_WATER + rng.rand() % 15), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 5, rng.rand(), true, &myStats->inventory);
-						}
-						// post-processing
-						if ( rng.rand() % blessedShopkeeper > 0 )
-						{
-							if ( tmpItem )
-							{
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-						}
-					}
-					newItem(POTION_EMPTY, SERVICABLE, 0, 2 + rng.rand() % 5, 0, true, &myStats->inventory);
-					if ( sellVampireBlood )
-					{
-						tmpItem = newItem(FOOD_BLOOD, EXCELLENT, 0, 2 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-					}
-					break;
-				case 5:
-					// staff shop
-					for ( c = 0; c < numitems; c++ )
-					{
-						if ( !doneFoci && rng.rand() % 15 == 0 )
-						{
-							int limit = 5;
-							if ( rng.rand() % 10 == 0 )
-							{
-								// no limit
-							}
-							else if ( currentlevel <= 8 )
-							{
-								limit = 2;
-							}
-							else if ( currentlevel <= 12 )
-							{
-								limit = 2;
-							}
-							switch ( rng.rand() % limit )
-							{
-							case 0:
-								tmpItem =newItem(TOOL_FOCI_FIRE, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								break;
-							case 1:
-								tmpItem = newItem(TOOL_FOCI_SNOW, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								break;
-							case 2:
-								tmpItem = newItem(TOOL_FOCI_SAND, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								break;
-							case 3:
-								tmpItem = newItem(TOOL_FOCI_ARCS, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								break;
-							case 4:
-								tmpItem = newItem(TOOL_FOCI_NEEDLES, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								break;
-							default:
-								break;
-							}
-							doneFoci = true;
-						}
-						else if ( shoplevel >= 18 )
-						{
-							tmpItem = newItem(itemLevelCurveEntity(*my, MAGICSTAFF, 0, shoplevel, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-						}
-						else
-						{
-							tmpItem = newItem(itemLevelCurveEntity(*my, MAGICSTAFF, 0, 15, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-						}
-						// post-processing
-							if ( rng.rand() % blessedShopkeeper > 0 )
-							{
-							if ( tmpItem )
-							{
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-						}
-						if ( tmpItem )
-						{
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-						}
-					}
-					break;
-				case 6:
-					// food store
-					for ( c = 0; c < numitems; c++ )
-					{
-						tmpItem = newItem(static_cast<ItemType>(FOOD_BREAD + rng.rand() % 7), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-						// post-processing
-						if ( rng.rand() % blessedShopkeeper > 0 )
-						{
-							if ( tmpItem )
-							{
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-						}
-					}
-					break;
-				case 7:
-				{
-					int spawnedItems = 0; // make sure to not spawn over 20 items otherwise overwrites the special shop selection
-					// hardware store
-					for ( c = 0; c < numitems; c++ )
-					{
-						if ( spawnedItems >= 20 )
-						{
-							break;
-						}
-						if ( rng.rand() % 20 == 0 )
-						{
-							tmpItem = newItem(itemLevelCurveEntity(*my, THROWN, 0, shoplevel + 20, rng, &spawnModifiers), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-						}
-						else
-						{
-							tmpItem = newItem(static_cast<ItemType>(TOOL_PICKAXE + rng.rand() % 11), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-						}
-						++spawnedItems;
-						// post-processing
-						if ( rng.rand() % blessedShopkeeper > 0 )
-						{
-							if ( tmpItem )
-							{
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-						}
-						if ( tmpItem )
-						{
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-						}
-
-						if ( !doneLockpick && rng.rand() % 2 == 0 && spawnedItems < 20 )
-						{
-							tmpItem = newItem(TOOL_LOCKPICK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), true, &myStats->inventory);
-							++spawnedItems;
-							if ( rng.rand() % blessedShopkeeper > 0 )
-							{
-								if ( tmpItem )
-								{
-									tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-								}
-							}
-							doneLockpick = true;
-						}
-
-						if ( !doneTinkeringKit && rng.rand() % 5 == 0 && spawnedItems < 20 )
-						{
-							newItem(TOOL_TINKERING_KIT, DECREPIT, 0, 1, rng.rand(), true, &myStats->inventory);
-							++spawnedItems;
-							doneTinkeringKit = true;
-						}
-
-						if ( !doneAlembic && rng.rand() % 2 == 0 && spawnedItems < 20 )
-						{
-							tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-							++spawnedItems;
-							if ( rng.rand() % blessedShopkeeper > 0 )
-							{
-								if ( tmpItem )
-								{
-									tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-								}
-							}
-							if ( rng.rand() % 2 == 0 && spawnedItems < 20 )
-							{
-								tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								++spawnedItems;
-								if ( tmpItem )
-								{
-									tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-								}
-							}
-							else if ( rng.rand() % 2 == 0 && spawnedItems < 20 )
-							{
-								tmpItem = newItem(TOOL_ALEMBIC, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-								++spawnedItems;
-								if ( tmpItem )
-								{
-									tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-								}
-							}
-							doneAlembic = true;
-						}
-
-					}
-					if ( !doneBackpack && rng.rand() % 10 == 0 && spawnedItems < 20 )
-					{
-						newItem(CLOAK_BACKPACK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-						++spawnedItems;
-						doneBackpack = true;
-					}
-					if ( (doneHardwareHat == 0 && rng.rand() % 5 == 0) || (doneHardwareHat == 1 && rng.rand() % 20 == 0) )
-					{
-						doneHardwareHat++;
-						int numHats = 1 + ((rng.rand() % 4 == 0) ? 1 : 0);
-						while ( numHats > 0 )
-						{
-							if ( spawnedItems >= 20 ) { break; }
-							--numHats;
-							int roll = rng.rand() % 15;
-							ItemType hat = WOODEN_SHIELD;
-							switch ( roll )
-							{
-							case 0:
-							case 1:
-							case 2:
-							case 3:
-							case 4:
-							case 5:
-							case 6:
-							case 7:
-							case 8:
-							case 9:
-								hat = HELM_MINING;
-								break;
-							case 10:
-							case 11:
-							case 12:
-								hat = MASK_HAZARD_GOGGLES;
-								break;
-							case 13:
-								hat = MASK_PIPE;
-								break;
-							case 14:
-								hat = MASK_MOUTHKNIFE;
-								break;
-							default:
-								break;
-							}
-							Item* tmpItem = newItem(hat, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), true, &myStats->inventory);
-							++spawnedItems;
-							if ( rng.rand() % blessedShopkeeper > 0 )
-							{
-								if ( tmpItem )
-								{
-									tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-									tmpItem->beatitude += rng.rand() % blessedShopkeeper;
-								}
-							}
-						}
-					}
-					break;
-				}
-				case 8:
-				{
-					// weapon/hunting store
-					if ( shoplevel < 10 && customShopkeeperInUse == 0 )
-					{
-						numitems = 7 + rng.rand() % 4;
-					}
-
-					std::set<ItemType> doneItemType;
-
-					// ranged weapons
-					std::vector<ItemType> rangedWeapons;
-					rangedWeapons.push_back(SHORTBOW);
-					rangedWeapons.push_back(BONE_SHORTBOW);
-					if ( shoplevel < 5 )
-					{
-						rangedWeapons.push_back(SLING);
-					}
-					if ( shoplevel >= 8 )
-					{
-						rangedWeapons.push_back(CROSSBOW);
-					}
-					if ( shoplevel >= 13 )
-					{
-						rangedWeapons.push_back(LONGBOW);
-					}
-					if ( shoplevel >= 15 )
-					{
-						rangedWeapons.push_back(HEAVY_CROSSBOW);
-						if ( realm != ItemGeneric::ETERNAL )
-						{
-							rangedWeapons.push_back(COMPOUND_BOW);
-						}
-						if ( realm != ItemGeneric::MORTAL )
-						{
-							rangedWeapons.push_back(BLACKIRON_CROSSBOW);
-						}
-					}
-					std::vector<unsigned int> ranged_chances(rangedWeapons.size(), 10);
-
-					// quivers
-					std::vector<ItemType> quivers;
-					quivers.push_back(QUIVER_SILVER);
-					quivers.push_back(QUIVER_LIGHTWEIGHT);
-					quivers.push_back(QUIVER_BONE);
-					if ( shoplevel >= 5 )
-					{
-						quivers.push_back(QUIVER_KNOCKBACK);
-					}
-					if ( shoplevel >= 10 )
-					{
-						quivers.push_back(QUIVER_FIRE);
-						quivers.push_back(QUIVER_HUNTING);
-						if ( realm != ItemGeneric::MORTAL )
-						{
-							quivers.push_back(QUIVER_BLACKIRON);
-						}
-					}
-					if ( shoplevel >= 18 )
-					{
-						quivers.push_back(QUIVER_PIERCE);
-						if ( realm != ItemGeneric::ETERNAL )
-						{
-							quivers.push_back(QUIVER_CRYSTAL);
-						}
-					}
-					std::vector<unsigned int> quiver_chances(quivers.size(), 10);
-
-					for ( c = 0; c < numitems; c++ )
-					{
-						switch ( rng.rand() % 20 )
-						{
-						case 0:
-						case 1:
-						case 2:
-						case 3:
-						{
-							int pick = rng.discrete(ranged_chances.data(), ranged_chances.size());
-							tmpItem = newItem(rangedWeapons[pick], static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
-							if ( tmpItem )
-							{
-								ranged_chances[pick] = std::max(1, (int)ranged_chances[pick] - 5);
-								doneItemType.insert(tmpItem->type);
-								spawnModifiers.emplace_back("excludes", tmpItem->type);
-							}
-							break;
-						}
-						case 4:
-						case 5:
-						case 6:
-						case 7:
-						case 8:
-						case 9:
-						case 10:
-						case 11:
-							// standard weapons
-							if ( shoplevel >= 18 )
-							{
-								tmpItem = newItem(itemLevelCurveEntity(*my, WEAPON, 10, shoplevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
-							}
-							else
-							{
-								tmpItem = newItem(itemLevelCurveEntity(*my, WEAPON, 0, shoplevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
-							}
-							if ( tmpItem )
-							{
-								spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-							}
-							break;
-						case 12:
-						case 13:
-							// thrown weapons (10%), sometime punching things
-							if ( rng.rand() % 10 == 0 )
-							{
-								// punching stuff (5%)
-								std::vector<ItemType> gloveWeapons;
-								gloveWeapons.push_back(BRASS_KNUCKLES);
-								if ( shoplevel >= items[SPIKED_GAUNTLETS].getItemCurveLevel(realm) )
-								{
-									gloveWeapons.push_back(SPIKED_GAUNTLETS);
-								}
-								if ( shoplevel >= items[IRON_KNUCKLES].getItemCurveLevel(realm) )
-								{
-									gloveWeapons.push_back(IRON_KNUCKLES);
-								}
-								ItemType chosenType = gloveWeapons[rng.rand() % gloveWeapons.size()];
-								tmpItem = newItem(chosenType, static_cast<Status>(WORN + rng.rand() % 3), rng.rand() % blessedShopkeeper, 1, rng.rand(), false, &myStats->inventory);
-								doneItemType.insert(chosenType);
-							}
-							else
-							{
-								if ( shoplevel >= 18 )
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, THROWN, 0, shoplevel + 20, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-								}
-								else
-								{
-									tmpItem = newItem(itemLevelCurveEntity(*my, THROWN, 0, 8, rng, &spawnModifiers), static_cast<Status>(SERVICABLE + rng.rand() % 2), 0, 3 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-								}
-								if ( tmpItem )
-								{
-									doneItemType.insert(tmpItem->type);
-									spawnModifiers.emplace_back("weight_halve", tmpItem->type);
-								}
-							}
-							break;
-						case 14:
-						case 15:
-						case 16:
-						case 17:
-						case 18:
-						case 19:
-						{
-							// quivers (30%)
-							int pick = rng.discrete(quiver_chances.data(), quiver_chances.size());
-							int numArrows = std::min(40, 10 + (shoplevel / 10) * 5);
-							tmpItem = newItem(quivers[pick], EXCELLENT, 0, numArrows + rng.rand() % 6, 0, true, &myStats->inventory); // 10-15 arrows.
-							if ( tmpItem )
-							{
-								quiver_chances[pick] = std::max(1, (int)quiver_chances[pick] - 3);
-								doneItemType.insert(tmpItem->type);
-								spawnModifiers.emplace_back("excludes", tmpItem->type);
-							}
-							break;
-						}
-						default:
-							break;
-						}
-						// post-processing
-						if ( tmpItem )
-						{
-							if ( tmpItem->beatitude > 0 )
-							{
-								tmpItem->count = 1;
-								tmpItem->status = static_cast<Status>(SERVICABLE + rng.rand() % 2);
-							}
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-						}
-					}
-					break;
-				}
-				case 9:
-				{
-					std::vector<unsigned int> cat_weights((Category::CATEGORY_MAX - 2), 10); // exclude spell_cat
-
-					// general store
-					for ( c = 0; c < numitems; c++ )
-					{
-						int cat = rng.discrete(cat_weights.data(), cat_weights.size());
-						cat_weights[cat] = std::max((int)cat_weights[cat] - 3, 1); // lower this categories weighting
-
-						tmpItem = newItem(itemLevelCurveEntity(*my, (Category)cat, 0, shoplevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1 + rng.rand() % 3, rng.rand(), false, &myStats->inventory);
-						if ( tmpItem && (itemCategory(tmpItem) == WEAPON || itemCategory(tmpItem) == ARMOR || itemCategory(tmpItem) == RING || itemCategory(tmpItem) == AMULET) )
-						{
-							tmpItem->beatitude += rng.rand() % blessedShopkeeper;
-							// post-processing
-							if ( tmpItem->beatitude > 0 )
-							{
-								tmpItem->count = 1;
-							}
-						}
-						if ( tmpItem )
-						{
-							itemLevelCurvePostProcess(my, tmpItem, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
-							spawnModifiers.emplace_back("excludes", tmpItem->type);
-						}
-					}
-					if ( !doneTinkeringKit && rng.rand() % 20 == 0 )
-					{
-						if ( rng.rand() % 5 == 0 )
-						{
-							newItem(TOOL_TINKERING_KIT, WORN, 0, 1, rng.rand(), true, &myStats->inventory);
-						}
-						else
-						{
-							newItem(TOOL_TINKERING_KIT, DECREPIT, 0, 1, rng.rand(), true, &myStats->inventory);
-						}
-						doneTinkeringKit = true;
-					}
-					if ( sellVampireBlood )
-					{
-						tmpItem = newItem(FOOD_BLOOD, EXCELLENT, 0, 1 + rng.rand() % 4, rng.rand(), false, &myStats->inventory);
-					}
-					break;
-				}
-				case 10:
-				{
-					// mysterious merchant.
-					// general store
-					numitems = 15;
-					int itemx = 0;
-					int itemy = 0;
-					while ( numitems > 0 )
-					{
-						for ( auto orbCategories : shopkeeperMysteriousItems )
-						{
-							for ( auto itemInCategory : orbCategories.second )
-							{
-								if ( itemInCategory == ENCHANTED_FEATHER )
-								{
-									Item* item = newItem(static_cast<ItemType>(itemInCategory), EXCELLENT, 0, 1, ENCHANTED_FEATHER_MAX_DURABILITY - 1, true, &myStats->inventory);
-									item->x = itemx;
-									item->y = itemy;
-								}
-								else if ( itemTypeIsQuiver(static_cast<ItemType>(itemInCategory)) )
-								{
-									Item* item = newItem(static_cast<ItemType>(itemInCategory), SERVICABLE, 0, 50, ITEM_GENERATED_QUIVER_APPEARANCE, true, &myStats->inventory);
-									item->x = itemx;
-									item->y = itemy;
-								}
-								else
-								{
-									int bless = 0;
-									Status status = SERVICABLE;
-									if ( itemInCategory >= CRYSTAL_SWORD && itemInCategory <= CRYSTAL_MACE )
-									{
-										bless = 3;
-										status = EXCELLENT;
-									}
-									else if ( itemInCategory >= ARTIFACT_SWORD && itemInCategory <= ARTIFACT_BOW )
-									{
-										status = SERVICABLE;
-									}
-									else if ( itemInCategory == MASK_ARTIFACT_VISOR )
-									{
-										status = EXCELLENT;
-									}
-									Item* item = newItem(static_cast<ItemType>(itemInCategory), status, bless, 1, rng.rand(), true, &myStats->inventory);
-									item->x = itemx;
-									item->y = itemy;
-								}
-								--numitems;
-								++itemx;
-								if ( itemx >= Player::ShopGUI_t::MAX_SHOP_X )
-								{
-									itemx = 0;
-									++itemy;
-									itemy = std::min(itemy, Player::ShopGUI_t::MAX_SHOP_Y);
-								}
-							}
-							++itemy;
-							itemy = std::min(itemy, Player::ShopGUI_t::MAX_SHOP_Y);
-							itemx = 0;
-						}
-						break;
-					}
-					break;
-				}
-				default:
-					break;
+				generateShopStock(my, myStats, my->monsterStoreType, numitems, shoplevel, blessedShopkeeper, customShopkeeperInUse, rng);
 			}
 		}
 
-		node_t* nextnode;
 		// sort items into slots
+		
 		if ( my->monsterStoreType != 10 )
 		{
-			std::vector<std::pair<int, Item*>> priceAndItems;
-			for ( node_t* node = myStats->inventory.first; node != nullptr; node = nextnode )
-			{
-				nextnode = node->next;
-				Item* item = (Item*)node->element;
-				if ( !item ) { continue; }
-
-				priceAndItems.push_back(std::make_pair(item->buyValue(clientnum), item));
-			}
-
-			std::sort(priceAndItems.begin(), priceAndItems.end(), [](std::pair<int, Item*> lhs, std::pair<int, Item*> rhs) {
-				return lhs.first > rhs.first;
-			});
-
-			int slotx = 0;
-			int sloty = 0;
-			std::set<int> takenSlots;
-			for ( auto& v : priceAndItems )
-			{
-				Item* item = v.second;
-				item->x = slotx;
-				item->y = sloty;
-				takenSlots.insert(slotx + sloty * 100);
-				++slotx;
-				if ( slotx >= Player::ShopGUI_t::MAX_SHOP_X )
-				{
-					slotx = 0;
-					++sloty;
-				}
-				if ( sloty >= Player::ShopGUI_t::MAX_SHOP_Y )
-				{
-					break;
-				}
-			}
-
-			slotx = Player::ShopGUI_t::MAX_SHOP_X - 1;
-			sloty = Player::ShopGUI_t::MAX_SHOP_Y - 1;
-			auto generatedItems = generateShopkeeperConsumables(*my, *myStats, my->monsterStoreType);
-			for ( auto it = generatedItems.rbegin(); it != generatedItems.rend(); ++it )
-			{
-				if ( takenSlots.find(slotx + sloty * 100) != takenSlots.end() )
-				{
-					break; // too many items
-				}
-				(*it)->x = slotx;
-				(*it)->y = sloty;
-				--slotx;
-				if ( slotx < 0 )
-				{
-					slotx = Player::ShopGUI_t::MAX_SHOP_X - 1;
-					--sloty;
-				}
-				if ( sloty < 0 )
-				{
-					break;
-				}
-			}
+			sortShopkeeperStock(my, myStats);
 		}
 
-		for ( node_t* node = myStats->inventory.first; node != nullptr; node = nextnode )
-		{
-			nextnode = node->next;
-			Item* item = (Item*)node->element;
-			if ( !item ) { continue; }
-
-			if ( itemCategory(item) == POTION )
-			{
-				// convert potion appearances into standard types
-				for ( size_t p = 0; p < potionStandardAppearanceMap.size(); ++p )
-				{
-					if ( potionStandardAppearanceMap[p].first == item->type )
-					{
-						item->appearance = potionStandardAppearanceMap[p].second;
-					}
-				}
-			}
-		}
+		sortShopkeeperPotionAppearances(my, myStats);
 	}
 
 	// torso

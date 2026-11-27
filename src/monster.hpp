@@ -280,7 +280,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // AUTOMATON
     {
-        467, 742, 770, 1007,
+        467, 742, 770, 1007, 2721
     },
 
     // LICH_ICE

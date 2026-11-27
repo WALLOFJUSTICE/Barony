@@ -1547,6 +1547,53 @@ void Entity::colliderOnDestroy()
 					{
 						monster->monsterStoreType = 1; // damaged
 					}
+					if ( !strcmp(map.filename, "automat.lmp") )
+					{
+						if ( stats->type == CRYSTALGOLEM )
+						{
+							if ( (colliderAutomatStatus & (1 << 1)) )
+							{
+								if ( colliderDamageTypes == editorEntityData.getColliderIndexFromName("crystalgolem2_inactive") )
+								{
+									if ( (colliderAutomatStatus & (1 << 8)) )
+									{
+										stats->setAttribute("special_npc", "sherman_pilot");
+										strcpy(stats->name, MonsterData_t::getSpecialNPCName(*stats).c_str());
+										stats->setAttributeInt("sherman_flags", colliderAutomatStatus);
+									}
+								}
+								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_RECRUITABLE;
+							}
+							else
+							{
+								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+							}
+							serverUpdateEntityStatFlag(monster, 20);
+						}
+						else if ( stats->type == AUTOMATON )
+						{
+							stats->setAttribute("automaton_automat", "1");
+							stats->sex = sex_t::MALE;
+							if ( (colliderAutomatStatus & (1 << 9)) )
+							{
+								stats->setAttribute("special_npc", "automat trader");
+								stats->sex = sex_t::FEMALE;
+
+								stats->setAttributeInt("automat_shop_type", (colliderAutomatStatus & 0xFFFF0000) >> 16);
+								strcpy(stats->name, MonsterData_t::getSpecialNPCName(*stats).c_str());
+								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ALLY;
+							}
+							else if ( (colliderAutomatStatus & (1 << 0)) )
+							{
+								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_RECRUITABLE;
+							}
+							else
+							{
+								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+							}
+							serverUpdateEntityStatFlag(monster, 20);
+						}
+					}
 					if ( summonNPCStats )
 					{
 						for ( int c = 0; c < ITEM_SLOT_NUM; c++ )
@@ -1601,6 +1648,10 @@ void Entity::colliderOnDestroy()
 				{
 					if ( entity->behavior == &actGoldBag )
 					{
+						static Uint32 goldContainerIDs = 0;
+						++goldContainerIDs;
+
+
 						entity->vel_x = (0.25 + .025 * (local_rng.rand() % 11)) * cos(entity->yaw);
 						entity->vel_y = (0.25 + .025 * (local_rng.rand() % 11)) * sin(entity->yaw);
 						entity->vel_z = (-40 - local_rng.rand() % 10) * .01;
@@ -1608,6 +1659,7 @@ void Entity::colliderOnDestroy()
 						entity->z = 0.0 - (local_rng.rand() % 3);
 						entity->flags[INVISIBLE] = false;
 						entity->goldAmountBonus = entity->goldAmount;
+						entity->goldContainerID = goldContainerIDs;
 
 						if ( multiplayer == SERVER )
 						{
@@ -1647,6 +1699,7 @@ void Entity::colliderOnDestroy()
 									ent->z = 0.0 - (local_rng.rand() % 3);
 									ent->flags[INVISIBLE] = false;
 									ent->goldAmountBonus = ent->goldAmount;
+									ent->goldContainerID = goldContainerIDs;
 
 									if ( multiplayer == SERVER )
 									{
@@ -1832,6 +1885,7 @@ Entity* Entity::createBreakableCollider(int colliderDamageType, real_t _x, real_
 	breakable->colliderCreatedParent = parent ? parent->getUID() : 0;
 	breakable->colliderDecorationRotation = 2 * (local_rng.rand() % 3);
 	Entity::colliderAssignProperties(breakable, false, &map);
+	breakable->colliderIsMapGenerated = 2;
 
 	breakable->colliderSetServerSkillOnSpawned();
 	breakable->flags[UPDATENEEDED] = true;
@@ -2706,6 +2760,7 @@ bool Entity::colliderModHP(int damage)
 	if ( colliderDamageImmune ) { return false; }
 
 	colliderCurrentHP -= damage;
+	return true;
 }
 
 void Entity::colliderHandleDamageMagic(int damage, Entity &magicProjectile, Entity *caster, bool messages, bool doSound)

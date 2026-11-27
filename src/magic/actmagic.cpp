@@ -1406,6 +1406,7 @@ bool magicOnSpellCastEvent(Entity* parent, Entity* projectile, Entity* hitentity
 				eventType |= spell_t::SPELL_LEVEL_EVENT_MINOR_CHANCE;
 			}
 			else if ( spellID == SPELL_FOCI_ARCS
+				|| spellID == SPELL_FOCI_STATIC_ARCS
 				|| spellID == SPELL_FOCI_NEEDLES
 				|| spellID == SPELL_FOCI_FIRE
 				|| spellID == SPELL_FOCI_SNOW
@@ -3066,7 +3067,12 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							Uint32 color = makeColorRGB(255, 0, 0);
 							if ( reflection == 0 )
 							{
-								if ( particleEmitterHitProps )
+								if ( spell->ID == SPELL_FOCI_STATIC_ARCS )
+								{
+									messagePlayerColor(player, MESSAGE_COMBAT, color, Language::get(7467));
+									youAreHitByASpell = true;
+								}
+								else if ( particleEmitterHitProps )
 								{
 									if ( particleEmitterHitProps->hits == 1 )
 									{
@@ -3815,7 +3821,9 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 						else
 						{
 							if ( spell->ID == SPELL_LIGHTNING || spell->ID == SPELL_LIGHTNING_BOLT || spell->ID == SPELL_LIGHTNING_NEXUS
-								|| spell->ID == SPELL_FOCI_ARCS || spell->ID == SPELL_ARC_LIGHTNING )
+								|| spell->ID == SPELL_FOCI_ARCS 
+								|| spell->ID == SPELL_FOCI_STATIC_ARCS
+								|| spell->ID == SPELL_ARC_LIGHTNING )
 							{
 								if ( hitstats && hitstats->getEffectActive(EFF_STATIC) )
 								{
@@ -3882,12 +3890,23 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									{
 										if ( hitstats->helmet->beatitude >= 0 || shouldInvertEquipmentBeatitude(hitstats) )
 										{
-											coldMultiplier = std::max(0.0, 0.5 - 0.25 * (abs(hitstats->helmet->beatitude)));
+											coldMultiplier *= 1.0 - std::min(1.0, 0.5 + 0.25 * (abs(hitstats->helmet->beatitude)));
 										}
 										else
 										{
-											coldMultiplier = 0.50;
+											coldMultiplier *= 0.50;
 										}
+									}
+								}
+								if ( hitstats->gloves && hitstats->gloves->type == QUILTED_GLOVES_INSULATION )
+								{
+									if ( hitstats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(hitstats) )
+									{
+										coldMultiplier *= 1.0 - (std::min(0.5, 0.2 + 0.1 * abs(hitstats->gloves->beatitude)));
+									}
+									else
+									{
+										coldMultiplier += 0.5 + 0.5 * abs(hitstats->gloves->beatitude); // cursed, extra cold damage
 									}
 								}
 								magicDmg *= coldMultiplier;
@@ -3928,6 +3947,17 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								{
 									fireMultiplier += 0.5;
 								}
+								if ( hitstats->gloves && hitstats->gloves->type == QUILTED_GLOVES_INSULATION )
+								{
+									if ( hitstats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(hitstats) )
+									{
+										fireMultiplier *= 1.0 - (std::min(0.5, 0.2 + 0.1 * abs(hitstats->gloves->beatitude)));
+									}
+									else
+									{
+										fireMultiplier += 0.5 + 0.5 * abs(hitstats->gloves->beatitude); // cursed, extra fire damage
+									}
+								}
 
 								if ( hitstats->type == SALAMANDER )
 								{
@@ -3947,6 +3977,25 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								}
 								magicDmg *= fireMultiplier;
 							}
+							if ( spell->ID == SPELL_LIGHTNING || spell->ID == SPELL_LIGHTNING_BOLT || spell->ID == SPELL_LIGHTNING_NEXUS
+								|| spell->ID == SPELL_FOCI_ARCS
+								|| spell->ID == SPELL_FOCI_STATIC_ARCS
+								|| spell->ID == SPELL_ARC_LIGHTNING )
+							{
+								real_t lightningMultiplier = 1.0;
+								if ( hitstats->gloves && hitstats->gloves->type == CHAIN_GLOVES_GROUNDING )
+								{
+									if ( hitstats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(hitstats) )
+									{
+										lightningMultiplier *= 1.0 - (std::min(0.8, 0.35 + 0.15 * abs(hitstats->gloves->beatitude)));
+									}
+									else
+									{
+										lightningMultiplier += 0.5 + 0.5 * abs(hitstats->gloves->beatitude); // cursed, extra lightning damage
+									}
+								}
+								magicDmg *= lightningMultiplier;
+							}
 						}
 					}
 
@@ -3956,7 +4005,9 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 						magicDmg = std::max(2, magicDmg);
 					}
 					else if ( spell->ID == SPELL_FOCI_FIRE 
-						|| spell->ID == SPELL_FOCI_ARCS || spell->ID == SPELL_FOCI_SNOW
+						|| spell->ID == SPELL_FOCI_ARCS 
+						|| spell->ID == SPELL_FOCI_STATIC_ARCS
+						|| spell->ID == SPELL_FOCI_SNOW
 						|| spell->ID == SPELL_FOCI_NEEDLES || spell->ID == SPELL_FOCI_SANDBLAST || spell->ID == SPELL_FOCI_WINDBLAST
 						|| spell->ID == SPELL_BREATHE_FIRE )
 					{
@@ -4021,7 +4072,8 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 					}
 				}
 
-				if ( hit.entity && hitstats && hitstats->breastplate && hitstats->breastplate->type == BLACKIRON_BREASTPIECE )
+				if ( hit.entity && hitstats && hitstats->breastplate 
+					&& (hitstats->breastplate->type == BLACKIRON_BREASTPIECE || hitstats->breastplate->type == BLACKIRON_BREASTPIECE_ACTION) )
 				{
 					int chance = items[hitstats->breastplate->type].attributes["BLACKIRON_ARMOR_BASE"];
 					if ( hitstats->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(hitstats) )
@@ -4290,15 +4342,13 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									my->vel_x *= bounceFactor;
 									my->vel_y *= bounceFactor;
 
-									Uint8 effectStrength = hitstats->getEffectActive(EFF_STATIC);
-									if ( effectStrength < getSpellEffectDurationSecondaryFromID(SPELL_ARC_LIGHTNING, parent, nullptr, my) )
-									{
-										effectStrength += 1;
-									}
+									Uint8 effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
+										1, getSpellEffectDurationSecondaryFromID(SPELL_ARC_LIGHTNING, parent, nullptr, my), spell->ID);
+
 									if ( hit.entity->setEffect(EFF_STATIC, effectStrength,
 										getSpellEffectDurationFromID(spell->ID, parent, nullptr, my), true, true, false, false) )
 									{
-
+										Entity* arc = spellOnStaticApply(parent, hit.entity, spell->ID);
 									}
 								}
 								else
@@ -4568,6 +4618,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 					|| !strcmp(element->element_internal_name, spellElementMap[SPELL_TOXIC_BOMB].element_internal_name)
 					|| !strcmp(element->element_internal_name, spellElementMap[SPELL_WEB_BOMB].element_internal_name)
 					|| spell->ID == SPELL_FOCI_ARCS
+					|| spell->ID == SPELL_FOCI_STATIC_ARCS
 					|| spell->ID == SPELL_FOCI_SANDBLAST
 					|| spell->ID == SPELL_FOCI_WINDBLAST
 					|| spell->ID == SPELL_BUFFET
@@ -4586,6 +4637,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 						bool doSound = true;
 						int customSoundVolume = 0;
 						if ( spell->ID == SPELL_FOCI_ARCS
+							|| spell->ID == SPELL_FOCI_STATIC_ARCS
 							|| spell->ID == SPELL_FOCI_SANDBLAST
 							|| spell->ID == SPELL_FOCI_WINDBLAST
 							|| spell->ID == SPELL_BUFFET
@@ -4613,7 +4665,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							playSoundEntity(hit.entity, 875, 156);
 						}
 
-						if ( spell->ID == SPELL_CYCLONE )
+						if ( spell->ID == SPELL_CYCLONE || spell->ID == SPELL_FOCI_STATIC_ARCS )
 						{
 							updateEntityOldHPBeforeMagicHit(*hit.entity, *my);
 						}
@@ -4747,6 +4799,54 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									}
 								}
 
+								if ( spell->ID == SPELL_FOCI_WINDBLAST )
+								{
+									Sint32 duration = element->getDurationSecondary();
+									duration = convertResistancePointsToMagicValue(duration, resistance);
+									int prevDuration = hitstats->getEffectActive(EFF_BLEEDING) ? hitstats->EFFECTS_TIMERS[EFF_BLEEDING] : 0;
+									if ( local_rng.rand() % 3 == 0 && hit.entity->setEffect(EFF_BLEEDING, true,
+										std::min(element->getDurationSecondary(), prevDuration + duration), false) )
+									{
+										//playSoundEntity(hit.entity, 396 + local_rng.rand() % 3, 64);
+										if ( parent )
+										{
+											hitstats->bleedInflictedBy = parent->getUID();
+										}
+
+										Stat* casterStats = nullptr;
+										if ( parent )
+										{
+											casterStats = parent->getStats();
+										}
+
+										if ( prevDuration == 0 )
+										{
+											if ( hit.entity->behavior == &actPlayer )
+											{
+												messagePlayerColor(hit.entity->skill[2], MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(7473));
+											}
+										}
+
+										if ( prevDuration == 0 && parent && casterStats )
+										{
+											// energize if wearing punisher hood!
+											if ( casterStats->helmet && casterStats->helmet->type == PUNISHER_HOOD )
+											{
+												int mpAmount = parent->modMP(1 + local_rng.rand() % 2);
+												parent->playerInsectoidIncrementHungerToMP(mpAmount);
+												Uint32 color = makeColorRGB(0, 255, 0);
+												parent->setEffect(EFF_MP_REGEN, true, std::max(casterStats->EFFECTS_TIMERS[EFF_MP_REGEN], 10 * TICKS_PER_SECOND), false);
+												if ( parent->behavior == &actPlayer )
+												{
+													messagePlayerColor(parent->skill[2], MESSAGE_HINT, color, Language::get(3753));
+													steamStatisticUpdateClient(parent->skill[2], STEAM_STAT_ITS_A_LIVING, STEAM_STAT_INT, 1);
+												}
+												playSoundEntity(parent, 168, 128);
+											}
+										}
+									}
+								}
+
 								if ( spell->ID == SPELL_WATER_BOLT )
 								{
 									if ( hit.entity->behavior == &actPlayer )
@@ -4819,7 +4919,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									}*/
 								}
 							}
-							else if ( spell->ID == SPELL_FOCI_ARCS )
+							else if ( spell->ID == SPELL_FOCI_ARCS || spell->ID == SPELL_FOCI_STATIC_ARCS )
 							{
 								Sint32 duration = element->duration;
 								duration = convertResistancePointsToMagicValue(duration, resistance);
@@ -4829,19 +4929,50 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								bool updateClient = !hitstats->getEffectActive(EFF_STATIC);
 
 								duration = std::min(prevDuration + duration, maxDuration);
+
+								int staticEffectID = spell->ID;
+
 								Uint8 effectStrength = 1;
-								if ( duration >= 8 * element->duration )
+								if ( spell->ID == SPELL_FOCI_STATIC_ARCS )
 								{
-									effectStrength = 3;
+									effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
+										1, 3, spell->ID);
+
+									hitstats->killer = KilledBy::STATIC_ELECTRICITY;
+									hit.entity->setObituary(Language::get(7469));
 								}
-								else if ( duration >= 4 * element->duration )
+								else
 								{
-									effectStrength = 2;
+									if ( parent && parent->behavior == &actPlayer )
+									{
+										effectStrength = 1;
+										if ( duration >= 8 * element->duration )
+										{
+											effectStrength = 3;
+										}
+										else if ( duration >= 4 * element->duration )
+										{
+											effectStrength = 2;
+										}
+
+										effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
+											effectStrength, effectStrength, spell->ID);
+									}
+									else
+									{
+										duration = maxDuration;
+										effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
+											1, 3, spell->ID);
+										staticEffectID = SPELL_LIGHTNING;
+									}
 								}
 
 								if ( hit.entity->setEffect(EFF_STATIC, effectStrength, duration, updateClient) )
 								{
-
+									if ( spell->ID == SPELL_FOCI_ARCS )
+									{
+										Entity* arc = spellOnStaticApply(parent, hit.entity, staticEffectID);
+									}
 								}
 							}
 							else if ( spell->ID == SPELL_FOCI_NEEDLES )
@@ -6761,15 +6892,13 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 
 							if ( spell->ID == SPELL_LIGHTNING )
 							{
-								Uint8 effectStrength = hitstats->getEffectActive(EFF_STATIC);
-								if ( effectStrength < getSpellEffectDurationSecondaryFromID(SPELL_LIGHTNING, parent, nullptr, my) )
-								{
-									effectStrength += 1;
-								}
+								Uint8 effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
+									1, getSpellEffectDurationSecondaryFromID(SPELL_LIGHTNING, parent, nullptr, my), spell->ID);
+
 								if ( hit.entity->setEffect(EFF_STATIC, effectStrength,
 									getSpellEffectDurationFromID(spell->ID, parent, nullptr, my), true, true, false, false) )
 								{
-
+									Entity* arc = spellOnStaticApply(parent, hit.entity, SPELL_LIGHTNING);
 								}
 							}
 
@@ -12017,6 +12146,7 @@ void actParticleAestheticOrbit(Entity* my)
 				if ( local_rng.rand() % 4 == 0 )
 				{
 					bool doSound = true;
+					int vol = 32;
 					if ( !(my->sprite >= 1758 && my->sprite <= 1763) /*&& parent->behavior == &actPlayer && players[parent->skill[2]]->isLocalPlayer()*/ )
 					{
 						if ( local_rng.rand() % 4 > 0 )
@@ -12024,9 +12154,20 @@ void actParticleAestheticOrbit(Entity* my)
 							doSound = false;
 						}
 					}
+					if ( parent && (parent->behavior == &actPlayer || parent->behavior == &actMonster) )
+					{
+						if ( parent->getStats() && (parent->getStats()->getEffectActive(EFF_STATIC) & EFF_STATIC_ZAP_BITS) )
+						{
+							if ( local_rng.rand() % 4 > 0 )
+							{
+								doSound = false;
+							}
+							vol = 16;
+						}
+					}
 					if ( doSound )
 					{
-						playSoundEntityLocal(my, 808 + local_rng.rand() % 5, 32);
+						playSoundEntityLocal(my, 808 + local_rng.rand() % 5, vol);
 					}
 				}
 			}
@@ -16480,6 +16621,13 @@ void actParticleTimer(Entity* my)
 											}
 										}
 									}
+									if ( caster && caster->behavior == &actMonster )
+									{
+										if ( caster->checkFriend(entity) && caster->monsterTarget != entity->getUID() )
+										{
+											continue;
+										}
+									}
 									if ( !entity->monsterIsTargetable() ) { continue; }
 
 									if ( my->particleTimerVariable3 == SPELL_FORCE_BOMBARDMENT )
@@ -17284,7 +17432,7 @@ void actParticleTimer(Entity* my)
 										{
 											node_t* node = list_AddNodeFirst(&gib->children);
 											node->element = copySpell(getSpellFromID(SPELL_FOCI_WINDBLAST));
-											((spell_t*)node->element)->caster = parent->getUID();
+											((spell_t*)node->element)->caster = parent ? parent->getUID() : 0;
 											((spell_t*)node->element)->ID = SPELL_CYCLONE;
 											if ( node_t* elementNode = ((spell_t*)node->element)->elements.first )
 											{
@@ -18483,11 +18631,18 @@ void actParticleTimer(Entity* my)
 			}
 			else if ( my->particleTimerCountdownAction == PARTICLE_TIMER_ACTION_SWEEP_ATTACK )
 			{
+				int dist = STRIKERANGE;
+				if ( my->particleTimerVariable2 == LANCE_SPEAR )
+				{
+					dist = STRIKERANGE * 1.5;
+				}
 				Entity* parent = uidToEntity(my->parent);
 				Stat* parentStats = parent ? parent->getStats() : nullptr;
-				if ( parent && parentStats && ((parent->behavior == &actPlayer ? parent->skill[9] : parent->monsterAttack) != 0) )
+				if ( parent && parentStats 
+					&& ((parent->behavior == &actPlayer ? parent->skill[9] : parent->monsterAttack) != 0)
+					&& (parentStats->weapon && (int)parentStats->weapon->type == my->particleTimerVariable2) )
 				{
-					std::vector<list_t*> entLists = TileEntityList.getEntitiesWithinRadius(parent->x / 16, parent->y / 16, 2);
+					std::vector<list_t*> entLists = TileEntityList.getEntitiesWithinRadius(parent->x / 16, parent->y / 16, dist > STRIKERANGE ? 3 : 2);
 					for ( auto it : entLists )
 					{
 						node_t* node;
@@ -18538,7 +18693,7 @@ void actParticleTimer(Entity* my)
 								if ( !entity->monsterIsTargetable() ) { continue; }
 							}
 
-							if ( entityDist(parent, entity) > STRIKERANGE + 8.0 ) { continue; }
+							if ( entityDist(parent, entity) > dist + 8.0 ) { continue; }
 
 							real_t tangent = atan2(entity->y - parent->y, entity->x - parent->x);
 							real_t angle = parent->yaw - tangent;
@@ -18550,21 +18705,56 @@ void actParticleTimer(Entity* my)
 							{
 								angle += PI * 2;
 							}
-							if ( abs(angle) > 1 * PI / 3 ) { continue; }
+							if ( my->particleTimerVariable2 == LANCE_SPEAR )
+							{
+								if ( abs(angle) > 1 * PI / 3 ) { continue; }
+								tangent = parent->yaw;
+							}
+							else
+							{
+								if ( abs(angle) > 1 * PI / 3 ) { continue; }
+							}
 							bool oldPassable = entity->flags[PASSABLE];
 							entity->flags[PASSABLE] = false;
-							real_t d = lineTraceTarget(parent, parent->x, parent->y, tangent, STRIKERANGE, LINETRACE_ATK_CHECK_FRIENDLYFIRE
+							real_t d = lineTraceTarget(parent, parent->x, parent->y, tangent, dist, LINETRACE_ATK_CHECK_FRIENDLYFIRE
 								| LINETRACE_TELEKINESIS, false, entity);
 							entity->flags[PASSABLE] = oldPassable;
+
 							if ( hit.entity != entity )
 							{
-								continue;
+								if ( my->particleTimerVariable2 == LANCE_SPEAR )
+								{
+									real_t x1 = parent->x + 2.0 * cos(parent->yaw - PI / 2);
+									real_t y1 = parent->y + 2.0 * sin(parent->yaw - PI / 2);
+									entity->flags[PASSABLE] = false;
+									real_t d = lineTraceTarget(parent, x1, y1, tangent, dist, LINETRACE_ATK_CHECK_FRIENDLYFIRE
+										| LINETRACE_TELEKINESIS, false, entity);
+									entity->flags[PASSABLE] = oldPassable;
+									if ( hit.entity != entity )
+									{
+										real_t x2 = parent->x + 2.0 * cos(parent->yaw + PI / 2);
+										real_t y2 = parent->y + 2.0 * sin(parent->yaw + PI / 2);
+										entity->flags[PASSABLE] = false;
+										real_t d = lineTraceTarget(parent, x2, y2, tangent, dist, LINETRACE_ATK_CHECK_FRIENDLYFIRE
+											| LINETRACE_TELEKINESIS, false, entity);
+										entity->flags[PASSABLE] = oldPassable;
+										if ( hit.entity != entity )
+										{
+											continue;
+										}
+									}
+
+								}
+								else
+								{
+									continue;
+								}
 							}
 
 							{
 								Sint32 prevAtk = parent->monsterAttack;
 								Sint32 prevAtkTime = parent->monsterAttackTime;
-								parent->attack(MONSTER_POSE_SWEEP_ATTACK_NO_UPDATE, Stat::getMaxAttackCharge(parent->getStats()), entity);
+								parent->attack(MONSTER_POSE_SWEEP_ATTACK_NO_UPDATE, my->particleTimerVariable1, entity);
 								parent->monsterAttack = prevAtk;
 								parent->monsterAttackTime = prevAtkTime;
 
@@ -19362,7 +19552,7 @@ void actParticleTimer(Entity* my)
 									}
 									if ( !entity->monsterIsTargetable() ) { continue; }
 									real_t newDist = entityDist(my, entity);
-									Uint8 effectStrength = entity->getStats() ? entity->getStats()->getEffectActive(EFF_STATIC) : 0;
+									Uint8 effectStrength = entity->getStats() ? (entity->getStats()->getEffectActive(EFF_STATIC) & EFF_STATIC_STRENGTH_BITS) : 0;
 									if ( ((newDist < dist) || (effectStrength >= hadStaticEffect)) && newDist < 64.0 )
 									{
 										real_t tangent = atan2(entity->y - my->y, entity->x - my->x);
@@ -19422,15 +19612,15 @@ void actParticleTimer(Entity* my)
 						{
 							if ( my->actmagicOrbitHitTargetUID3 == SPELL_LIGHTNING_NEXUS )
 							{
-								staticEffectSpeedMult += (0.4 + std::min(1.6, targetStats->getEffectActive(EFF_STATIC) * 0.3));
+								staticEffectSpeedMult += (0.4 + std::min(1.6, (targetStats->getEffectActive(EFF_STATIC) & EFF_STATIC_STRENGTH_BITS) * 0.3));
 							}
 							else if ( (parent && parent->behavior == &actMonster) )
 							{
-								staticEffectSpeedMult += (0.4 + std::min(1.6, targetStats->getEffectActive(EFF_STATIC) * 0.3));
+								staticEffectSpeedMult += (0.4 + std::min(1.6, (targetStats->getEffectActive(EFF_STATIC) & EFF_STATIC_STRENGTH_BITS) * 0.3));
 							}
 							else
 							{
-								staticEffectSpeedMult += (0.2 + std::min(1.6, targetStats->getEffectActive(EFF_STATIC) * 0.3));
+								staticEffectSpeedMult += (0.2 + std::min(1.6, (targetStats->getEffectActive(EFF_STATIC) & EFF_STATIC_STRENGTH_BITS) * 0.3));
 							}
 						}
 						if ( my->ticks >= 100 ) // first impact
@@ -26706,14 +26896,13 @@ void actParticleFloorMagic(Entity* my)
 								{
 									if ( stats )
 									{
-										Uint8 effectStrength = stats->getEffectActive(EFF_STATIC);
-										if ( effectStrength < getSpellEffectDurationSecondaryFromID(spellID, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0) )
-										{
-											effectStrength += 1;
-										}
+										Uint8 effectStrength = getStaticEffectIncrement(stats->getEffectActive(EFF_STATIC),
+											1, getSpellEffectDurationSecondaryFromID(spellID, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0), spellID);
 										if ( entity->setEffect(EFF_STATIC, effectStrength,
 											getSpellEffectDurationFromID(spellID, caster, nullptr, my, my->actmagicSpellbookBonus / 100.0), true, true, false, false) )
 										{
+											Entity* arc = spellOnStaticApply(caster, entity, spellID);
+
 											Entity* fx = createParticleAestheticOrbit(entity, 1758, 2 * TICKS_PER_SECOND, PARTICLE_EFFECT_STATIC_ORBIT);
 											fx->z = 7.5;
 											fx->actmagicOrbitDist = 20;
@@ -27885,10 +28074,23 @@ void actParticleWave(Entity* my)
 						}
 						if ( entityInsideEntity(my, entity) )
 						{
+							if ( entity->behavior == &actThrown )
+							{
+								if ( entity->skill[10] >= 0 && entity->skill[10] < NUMITEMS )
+								{
+									if ( !(items[entity->skill[10]].category == THROWN || items[entity->skill[10]].category == POTION) )
+									{
+										particleEmitterHitProps->hits++;
+										continue;
+									}
+								}
+							}
+
 							particleEmitterHitProps->hits++;
 							my->actParticleWaveVariable1++; // total hits
 
 							playSoundEntity(my, 166, 128);
+							createParticleFociDark(my, SPELL_SLOW, true, true);
 							real_t spd = sqrt(entity->vel_x * entity->vel_x + entity->vel_y * entity->vel_y);
 							if ( Entity* parent = uidToEntity(entity->parent) )
 							{

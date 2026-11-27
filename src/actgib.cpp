@@ -181,7 +181,7 @@ void actGib(Entity* my)
 	}
 
 	// gravity
-	if ( my->z < 8 )
+	if ( my->z < 8 || my->flags[OVERDRAW] )
 	{
 		if ( GIB_DELAY_MOVE == 0 )
 		{
@@ -667,7 +667,7 @@ void actFociGib(Entity* my)
 							entity->actmagicReflectionCount = my->actmagicReflectionCount;
 							entity->actmagicSpellbookBonus = my->actmagicSpellbookBonus;
 							entity->actmagicFromSpellbook = my->actmagicFromSpellbook;
-							if ( spell->ID == SPELL_CYCLONE )
+							if ( spell->ID == SPELL_CYCLONE || spell->ID == SPELL_FOCI_STATIC_ARCS )
 							{
 								entity->actmagicUpdateOLDHPOnHit = 1;
 							}
@@ -1463,7 +1463,7 @@ Entity* spawnFociGib(real_t x, real_t y, real_t z, real_t dir, real_t velocityBo
 	my->vel_x = vel * cos(my->yaw);
 	my->vel_y = vel * sin(my->yaw);
 
-	if ( multiplayer != CLIENT )
+	if ( multiplayer != CLIENT && !autoHitTarget )
 	{
 		if ( Entity* caster = uidToEntity(parentUid) )
 		{

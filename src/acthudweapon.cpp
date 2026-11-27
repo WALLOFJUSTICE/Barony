@@ -72,6 +72,8 @@ struct HUDFlail_t
 	real_t bounce = 0.0;
 	real_t rollSpin = 2 * PI;
 	real_t prevYaw = 0.0;
+	real_t anim1 = 0.0;
+	real_t anim2 = 0.0;
 	int spinState = 0;
 	bool weaponSwitch = false;
 	bool needsInit = true;
@@ -82,6 +84,8 @@ struct HUDFlail_t
 	}
 };
 HUDFlail_t HUDFlail[MAXPLAYERS];
+HUDFlail_t HUDGreataxe[MAXPLAYERS];
+HUDFlail_t HUDFalshion[MAXPLAYERS];
 std::vector<Uint32> magicstaffLastChargeTick(MAXPLAYERS, 0);
 
 #define HUDARM_PLAYERNUM my->skill[11]
@@ -219,7 +223,8 @@ void actHudArm(Entity* my)
 		{
 			my->sprite = 802;
 		}
-		else if ( stats[HUDARM_PLAYERNUM]->gloves->type == BONE_BRACERS )
+		else if ( stats[HUDARM_PLAYERNUM]->gloves->type == BONE_BRACERS
+			|| stats[HUDARM_PLAYERNUM]->gloves->type == BONE_BRACERS_RAZORS )
 		{
 			my->sprite = 2107;
 		}
@@ -231,11 +236,13 @@ void actHudArm(Entity* my)
 		{
 			my->sprite = 2111;
 		}
-		else if ( stats[HUDARM_PLAYERNUM]->gloves->type == QUILTED_GLOVES )
+		else if ( stats[HUDARM_PLAYERNUM]->gloves->type == QUILTED_GLOVES
+			|| stats[HUDARM_PLAYERNUM]->gloves->type == QUILTED_GLOVES_INSULATION )
 		{
 			my->sprite = 2113;
 		}
-		else if ( stats[HUDARM_PLAYERNUM]->gloves->type == CHAIN_GLOVES )
+		else if ( stats[HUDARM_PLAYERNUM]->gloves->type == CHAIN_GLOVES
+			|| stats[HUDARM_PLAYERNUM]->gloves->type == CHAIN_GLOVES_GROUNDING )
 		{
 			my->sprite = 2115;
 		}
@@ -476,6 +483,8 @@ void actHudArm(Entity* my)
 #define HUDWEAPON_PLAYERNUM my->skill[11]
 #define HUDWEAPON_DELAY_TICK my->skill[14]
 #define HUDWEAPON_PARRY_TICK my->skill[15]
+#define HUDWEAPON_ANELACE_TICK my->skill[16]
+#define HUDWEAPON_GREATAXE_TICK my->skill[17]
 #define HUDWEAPON_MOVEX my->fskill[0]
 #define HUDWEAPON_MOVEY my->fskill[1]
 #define HUDWEAPON_MOVEZ my->fskill[2]
@@ -1241,6 +1250,48 @@ void actHudWeapon(Entity* my)
 	bool bearTrap = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_BEARTRAP;
 	bool rapier = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == RAPIER;
 	bool claymore = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == CLAYMORE_SWORD;
+	bool anelace = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == ANELACE_SWORD;
+	bool greataxe = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_GREATAXE;
+	bool falshion = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_FALSHION;
+	bool lance = stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == LANCE_SPEAR;
+	if ( !greataxe )
+	{
+		HUDGreataxe[HUDWEAPON_PLAYERNUM].needsInit = true;
+	}
+	if ( greataxe && HUDGreataxe[HUDWEAPON_PLAYERNUM].needsInit )
+	{
+		if ( !(HUDWEAPON_CHOP == 0) )
+		{
+			HUDGreataxe[HUDWEAPON_PLAYERNUM].needsInit = false;
+			HUDWEAPON_CHOP = 0;
+			HUDWEAPON_CHARGE = 0;
+			HUDWEAPON_OVERCHARGE = 0;
+		}
+	}
+	if ( !falshion )
+	{
+		HUDFalshion[HUDWEAPON_PLAYERNUM].needsInit = true;
+	}
+	if ( falshion && HUDFalshion[HUDWEAPON_PLAYERNUM].needsInit )
+	{
+		if ( !(HUDWEAPON_CHOP == 0) )
+		{
+			HUDFalshion[HUDWEAPON_PLAYERNUM].needsInit = false;
+			HUDWEAPON_CHOP = 0;
+			HUDWEAPON_CHARGE = 0;
+			HUDWEAPON_OVERCHARGE = 0;
+		}
+	}
+
+	if ( !(HUDWEAPON_CHOP == 5) )
+	{
+		HUDGreataxe[HUDWEAPON_PLAYERNUM].anim1 = 0.0;
+		HUDGreataxe[HUDWEAPON_PLAYERNUM].anim2 = 0.0;
+	}
+	if ( !((HUDWEAPON_CHOP == 1 || HUDWEAPON_CHOP == 2 || HUDWEAPON_CHOP == 3 || HUDWEAPON_CHOP == 6) && anelace) )
+	{
+		HUDWEAPON_ANELACE_TICK = 0;
+	}
 
 	// main animation
 	if ( HUDWEAPON_CHOP == 0 )
@@ -1359,6 +1410,7 @@ void actHudWeapon(Entity* my)
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == ARTIFACT_SPEAR
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BONE_SPEAR
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SILVER_GLAIVE
+						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == LANCE_SPEAR
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_TRIDENT )
 					{
 						HUDWEAPON_CHOP = 7; // spear lunges
@@ -1372,6 +1424,10 @@ void actHudWeapon(Entity* my)
 					{
 						HUDWEAPON_CHOP = 7; // lunges
 						HUDWEAPON_DELAY_TICK = 0;
+					}
+					else if ( anelace )
+					{
+						HUDWEAPON_CHOP = 1; // lunges
 					}
 					else if ( rangedweapon )
 					{
@@ -2087,10 +2143,25 @@ void actHudWeapon(Entity* my)
 		{
 			HUDWEAPON_YAW = 0;
 		}
-		HUDWEAPON_ROLL += .25;
-		if ( HUDWEAPON_ROLL > 0 )
+
+		real_t targetRoll = 0;
+
+		if ( greataxe )
 		{
-			HUDWEAPON_ROLL = 0;
+			HUDWEAPON_ROLL += .05;
+			targetRoll = PI / 6;
+			if ( HUDWEAPON_ROLL > targetRoll )
+			{
+				HUDWEAPON_ROLL = targetRoll;
+			}
+		}
+		else
+		{
+			HUDWEAPON_ROLL += .25;
+			if ( HUDWEAPON_ROLL > 0 )
+			{
+				HUDWEAPON_ROLL = 0;
+			}
 		}
 		int targetY = -2;
 		int targetX = -1;
@@ -2110,6 +2181,24 @@ void actHudWeapon(Entity* my)
 			if ( HUDWEAPON_PITCH < targetPitch )
 			{
 				HUDWEAPON_PITCH = targetPitch;
+			}
+		}
+		else if ( greataxe )
+		{
+			targetY = 0;
+
+			targetPitch = 0.0;
+			HUDWEAPON_PITCH -= .1;
+			if ( HUDWEAPON_PITCH < targetPitch )
+			{
+				HUDWEAPON_PITCH = targetPitch;
+			}
+
+			HUDWEAPON_MOVEY -= .45;
+			HUDWEAPON_MOVEX -= .35;
+			if ( HUDWEAPON_MOVEX < targetX )
+			{
+				HUDWEAPON_MOVEX = targetX;
 			}
 		}
 		else
@@ -2160,6 +2249,34 @@ void actHudWeapon(Entity* my)
 			targetZ = -3;
 			HUDWEAPON_MOVEZ -= .35;
 		}
+		else if ( anelace )
+		{
+			if ( HUDWEAPON_ANELACE_TICK == 0 )
+			{
+				if ( !swingweapon )
+				{
+					HUDWEAPON_ANELACE_TICK = 2; // set to 1 for double click
+					//messagePlayer(0, MESSAGE_DEBUG, "%d", HUDWEAPON_ANELACE_TICK);
+				}
+			}
+			else if ( swingweapon && HUDWEAPON_ANELACE_TICK == 1 )
+			{
+				HUDWEAPON_ANELACE_TICK = 2;
+				//messagePlayer(0, MESSAGE_DEBUG, "%d", HUDWEAPON_ANELACE_TICK);
+			}
+
+			targetZ = -6;
+			HUDWEAPON_MOVEZ -= .65;
+		}
+		else if ( greataxe )
+		{
+			HUDWEAPON_MOVEZ -= .55;
+		}
+		else if ( falshion )
+		{
+			HUDWEAPON_MOVEZ -= .45;
+			targetZ = -7;
+		}
 		else
 		{
 			HUDWEAPON_MOVEZ -= .65;
@@ -2170,7 +2287,7 @@ void actHudWeapon(Entity* my)
 		if ( HUDWEAPON_MOVEZ < targetZ )
 		{
 			HUDWEAPON_MOVEZ = targetZ;
-			if ( HUDWEAPON_PITCH == targetPitch && HUDWEAPON_ROLL == 0 && HUDWEAPON_YAW == 0 && HUDWEAPON_MOVEX == targetX && HUDWEAPON_MOVEY == targetY )
+			if ( HUDWEAPON_PITCH == targetPitch && HUDWEAPON_ROLL == targetRoll && HUDWEAPON_YAW == 0 && HUDWEAPON_MOVEX == targetX && HUDWEAPON_MOVEY == targetY )
 			{
 				if ( claymore && (HUDWEAPON_OVERCHARGE > 0 
 					/*|| (*cvar_claymore_toggle == 2 && HUDWEAPON_CHARGE >= Stat::getMaxAttackCharge(stats[HUDWEAPON_PLAYERNUM]) / 2)*/) )
@@ -2182,14 +2299,26 @@ void actHudWeapon(Entity* my)
 					HUDWEAPON_CHOP = 4;
 					HUDWEAPON_OVERCHARGE = 0;
 				}
+				else if ( !swingweapon && greataxe )
+				{
+					HUDWEAPON_CHOP = 4;
+				}
 				else if ( !swingweapon && flail && HUDWEAPON_OVERCHARGE == 0 )
 				{
 					HUDWEAPON_CHARGE = 0;
 					HUDWEAPON_OVERCHARGE = 0;
 					HUDWEAPON_CHOP = 24;
 				}
-				else if ( !swingweapon || parry )
+				else if ( !swingweapon || parry || (anelace && HUDWEAPON_ANELACE_TICK == 2) )
 				{
+					if ( anelace )
+					{
+						if ( pickaxeGimpTimer < 20 )
+						{
+							pickaxeGimpTimer = 20; // fix for swapping weapon from pickaxe causing issues.
+						}
+					}
+
 					HUDWEAPON_CHOP++;
 					if ( parry )
 					{
@@ -2355,11 +2484,21 @@ void actHudWeapon(Entity* my)
 				HUDWEAPON_MOVEZ = 0;
 				HUDWEAPON_CHOP++;
 			}
+
+			if ( swingweapon && HUDWEAPON_ANELACE_TICK == 1 )
+			{
+				HUDWEAPON_ANELACE_TICK = 2;
+				//messagePlayer(0, MESSAGE_DEBUG, "%d", HUDWEAPON_ANELACE_TICK);
+			}
+			if ( anelace && HUDWEAPON_ANELACE_TICK == 2 )
+			{
+				HUDWEAPON_CHOP = 3;
+			}
 		}
 	}
 	else if ( HUDWEAPON_CHOP == 3 )     // return from first swing
 	{
-		if ( swingweapon )
+		if ( (swingweapon && !anelace) || (anelace && HUDWEAPON_ANELACE_TICK == 2) )
 		{
 			// another swing...
 			Item* item = stats[HUDWEAPON_PLAYERNUM]->weapon;
@@ -2531,13 +2670,15 @@ void actHudWeapon(Entity* my)
 			}
 		}
 	}
-	else if ( HUDWEAPON_CHOP == 4 )     // prepare for second swing
+	else if ( HUDWEAPON_CHOP == 4 || HUDWEAPON_CHOP == 25 )     // prepare for second swing
 	{
 		int targetZ = -4;
 		real_t targetRoll = -PI / 2;
 		real_t rateY = .75;
+		real_t rateX = .35;
 		real_t rateRoll = .25;
 		int targetY = -6;
+		int targetX = 0;
 		real_t targetPitch = 0.f;
 		if ( whip )
 		{
@@ -2556,7 +2697,7 @@ void actHudWeapon(Entity* my)
 			rateY = .55;
 			rateRoll = .35;
 		}
-		else if ( claymore )
+		else if ( claymore || (greataxe && HUDWEAPON_CHOP == 25) )
 		{
 			real_t factor = 0.75;
 			rateY *= factor;
@@ -2572,6 +2713,57 @@ void actHudWeapon(Entity* my)
 				HUDWEAPON_YAW = 0.0;
 			}
 		}
+		else if ( greataxe )
+		{
+			real_t factor = 0.5;
+			targetY = 0.0;
+			rateY *= factor;
+			rateRoll *= factor;
+			HUDWEAPON_PITCH -= 0.25 * factor;
+			if ( HUDWEAPON_PITCH < targetPitch )
+			{
+				HUDWEAPON_PITCH = targetPitch;
+			}
+			HUDWEAPON_YAW -= 0.25;
+			if ( HUDWEAPON_YAW < 0.0 )
+			{
+				HUDWEAPON_YAW = 0.0;
+			}
+			targetRoll = PI / 4;
+			rateRoll = -.25 * factor;
+			targetZ = -6;
+			//targetX = 0;
+			//rateX = -.35;
+		}
+		else if ( anelace )
+		{
+			real_t factor = 1.5;
+			rateY *= factor;
+			rateRoll *= factor;
+			HUDWEAPON_PITCH -= 0.25 * factor;
+			targetPitch = -PI * 0.35;
+			if ( HUDWEAPON_PITCH < targetPitch )
+			{
+				HUDWEAPON_PITCH = targetPitch;
+			}
+			HUDWEAPON_YAW -= 0.25 * factor;
+			if ( HUDWEAPON_YAW < 0 )
+			{
+				HUDWEAPON_YAW = 0;
+			}
+		}
+		else if ( falshion )
+		{
+			real_t factor = 0.5;
+			rateY *= factor;
+			rateRoll *= factor;
+			HUDWEAPON_YAW = 0;
+			HUDWEAPON_PITCH -= .25;
+			if ( HUDWEAPON_PITCH < targetPitch )
+			{
+				HUDWEAPON_PITCH = targetPitch;
+			}
+		}
 		else
 		{
 			HUDWEAPON_YAW = 0;
@@ -2581,10 +2773,11 @@ void actHudWeapon(Entity* my)
 				HUDWEAPON_PITCH = targetPitch;
 			}
 		}
-		HUDWEAPON_MOVEX -= .35;
-		if ( HUDWEAPON_MOVEX < 0 )
+
+		HUDWEAPON_MOVEX -= rateX;
+		if ( HUDWEAPON_MOVEX < targetX )
 		{
-			HUDWEAPON_MOVEX = 0;
+			HUDWEAPON_MOVEX = targetX;
 		}
 		HUDWEAPON_MOVEZ -= .75;
 		if ( HUDWEAPON_MOVEZ < targetZ )
@@ -2598,17 +2791,33 @@ void actHudWeapon(Entity* my)
 		}
 		HUDWEAPON_ROLL -= rateRoll;
 
-		if (HUDWEAPON_ROLL < targetRoll )
+		if ( (HUDWEAPON_ROLL < targetRoll && targetRoll <= 0) || (HUDWEAPON_ROLL > targetRoll && targetRoll > 0) )
 		{
 			HUDWEAPON_ROLL = targetRoll;
-			if (HUDWEAPON_PITCH == targetPitch && HUDWEAPON_MOVEX == 0 && HUDWEAPON_MOVEY == targetY && HUDWEAPON_MOVEZ == targetZ)
+			if (HUDWEAPON_PITCH == targetPitch && HUDWEAPON_MOVEX == targetX && HUDWEAPON_MOVEY == targetY && HUDWEAPON_MOVEZ == targetZ)
 			{
-				if (!swingweapon || claymore )
+				if (!swingweapon || claymore || anelace )
 				{
 					HUDWEAPON_CHOP++;
 					if ( !bearTrap )
 					{
-						players[HUDWEAPON_PLAYERNUM]->entity->attack(2, HUDWEAPON_CHARGE, nullptr);
+						if ( greataxe )
+						{
+							if ( HUDWEAPON_CHOP == 5 )
+							{
+								players[HUDWEAPON_PLAYERNUM]->entity->attack(1, 
+									std::max(HUDWEAPON_CHARGE, Stat::getMaxAttackCharge(stats[HUDWEAPON_PLAYERNUM]) / 2), nullptr);
+							}
+							else
+							{
+								players[HUDWEAPON_PLAYERNUM]->entity->attack(2, 
+									std::max(HUDWEAPON_CHARGE, Stat::getMaxAttackCharge(stats[HUDWEAPON_PLAYERNUM]) / 2), nullptr);
+							}
+						}
+						else
+						{
+							players[HUDWEAPON_PLAYERNUM]->entity->attack(2, HUDWEAPON_CHARGE, nullptr);
+						}
 					}
 					if ( stats[HUDWEAPON_PLAYERNUM]->weapon
 						&& (stats[HUDWEAPON_PLAYERNUM]->weapon->type == CROSSBOW 
@@ -2621,10 +2830,26 @@ void actHudWeapon(Entity* my)
 					HUDWEAPON_OVERCHARGE = 0;
 					if (players[HUDWEAPON_PLAYERNUM]->entity->skill[3] == 0)   // debug cam OFF
 					{
-						camera_shakex += .07;
-						if ( claymore )
+						if ( greataxe )
+						{
+							if ( HUDWEAPON_CHOP == 26 )
+							{
+								camera_shakex += .1;
+								camera_shakey += 10;
+							}
+							else
+							{
+								camera_shakex += -.1;
+								camera_shakey += 10;
+							}
+						}
+						else
 						{
 							camera_shakex += .07;
+							if ( claymore )
+							{
+								camera_shakex += .07;
+							}
 						}
 					}
 					if ( whip && pickaxeGimpTimer < 20 )
@@ -2639,7 +2864,7 @@ void actHudWeapon(Entity* my)
 			}
 		}
 	}
-	else if (HUDWEAPON_CHOP == 5)     // second swing
+	else if (HUDWEAPON_CHOP == 5 || HUDWEAPON_CHOP == 26)     // second swing
 	{
 		if ( whip )
 		{
@@ -2671,11 +2896,73 @@ void actHudWeapon(Entity* my)
 				HUDWEAPON_MOVEY += 10;
 			}
 		}
-		else if ( claymore )
+		else if ( claymore || (greataxe && HUDWEAPON_CHOP == 26) || falshion )
 		{
 			HUDWEAPON_MOVEX = sin(HUDWEAPON_YAW) * 1;
 			HUDWEAPON_MOVEY = cos(HUDWEAPON_YAW) * -6;
 			HUDWEAPON_YAW += .25;
+			if ( HUDWEAPON_YAW > (3 * PI) / 4 )
+			{
+				HUDWEAPON_YAW = (3 * PI) / 4;
+				HUDWEAPON_CHOP++;
+			}
+		}
+		else if ( greataxe )
+		{
+			real_t& t1 = HUDGreataxe[HUDWEAPON_PLAYERNUM].anim1;
+			real_t& t2 = HUDGreataxe[HUDWEAPON_PLAYERNUM].anim2;
+			
+			t1 += 0.1;
+			t1 = std::min(1.0, t1);
+
+			//HUDWEAPON_YAW = t1;
+			HUDWEAPON_YAW = -2 * sin(std::min(1.0, t1) * PI / 2);
+			HUDWEAPON_ROLL = PI / 8 + (1.45 - PI / 8) * sin(std::min(1.0, t1) * PI / 2);
+			HUDWEAPON_PITCH = 0.5 * sin(std::min(1.0, t1) * PI / 2);
+			HUDWEAPON_MOVEY = t1 * -6;
+			HUDWEAPON_MOVEX = sin(t1 * PI) * 4;
+			//HUDWEAPON_MOVEY += 3 * sin(std::min(t1 * 2, 0.5) * PI);
+			HUDWEAPON_MOVEZ = -6 + 6 * t1;
+
+			HUDWEAPON_YAW *= 1.0 * (1.0 - t2);
+			HUDWEAPON_YAW += -0.1 * t2;
+			HUDWEAPON_ROLL *= 1.0 * (1.0 - t2);
+			HUDWEAPON_PITCH *= 1.0 * (1.0 - t2);
+			HUDWEAPON_MOVEX *= 1.0 * (1.0 - t2);
+			HUDWEAPON_MOVEY *= 1.0 * (1.0 - t2);
+			HUDWEAPON_MOVEZ *= 1.0 * (1.0 - t2);
+
+			if ( t1 >= 1.0 )
+			{
+				t2 += 0.05;
+				t2 = std::min(1.0, t2);
+				HUDWEAPON_MOVEZ += 4 * sin(t2 * PI);
+				/*if ( t2 > 0.75 )
+				{
+					HUDWEAPON_MOVEZ += -4 * sin(((t2 - 0.75) / 0.25) * PI / 2);
+				}*/
+				if ( swingweapon )
+				{
+					HUDWEAPON_GREATAXE_TICK = 1;
+				}
+				if ( t2 >= 1.0 )
+				{
+					t1 = 0.0;
+					t2 = 0.0;
+					HUDWEAPON_CHOP++;
+				}
+			}
+		}
+		else if ( anelace )
+		{
+			HUDWEAPON_MOVEX = sin(HUDWEAPON_YAW) * 1;
+			HUDWEAPON_MOVEY = cos(HUDWEAPON_YAW) * -3;
+			HUDWEAPON_YAW += .35;
+			HUDWEAPON_PITCH -= 0.17;
+			if ( HUDWEAPON_PITCH < -PI * .35 )
+			{
+				HUDWEAPON_PITCH = -PI * .35;
+			}
 			if ( HUDWEAPON_YAW > (3 * PI) / 4 )
 			{
 				HUDWEAPON_YAW = (3 * PI) / 4;
@@ -2694,9 +2981,29 @@ void actHudWeapon(Entity* my)
 			}
 		}
 	}
-	else if (HUDWEAPON_CHOP == 6)     // return from second swing
+	else if (HUDWEAPON_CHOP == 6 || HUDWEAPON_CHOP == 27 )     // return from second swing
 	{
-		if ( swingweapon )
+		if ( greataxe )
+		{
+			if ( swingweapon || HUDWEAPON_GREATAXE_TICK == 1 )
+			{
+				if ( HUDWEAPON_CHOP == 27 )
+				{
+					HUDWEAPON_GREATAXE_TICK = 1;
+					if ( HUDWEAPON_YAW < 0.0 )
+					{
+						HUDWEAPON_CHOP = 1;
+						HUDWEAPON_GREATAXE_TICK = 0;
+					}
+				}
+				else
+				{
+					HUDWEAPON_CHOP = 25;
+					HUDWEAPON_GREATAXE_TICK = 0;
+				}
+			}
+		}
+		else if ( swingweapon && !anelace )
 		{
 			// one more swing...
 			if ( stats[HUDWEAPON_PLAYERNUM]->weapon && !hideWeapon )
@@ -2707,7 +3014,12 @@ void actHudWeapon(Entity* my)
 					HUDWEAPON_CHOP = 1;
 				}
 				else*/ 
-				if ( weaponSkill == PRO_SWORD || stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_HALBERD )
+				if ( anelace || falshion )
+				{
+					HUDWEAPON_CHOP = 1;  // everything else can't
+				}
+				else if ( weaponSkill == PRO_SWORD 
+					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_HALBERD )
 				{
 					HUDWEAPON_CHOP = 7;  // swords + halberds can stab
 				}
@@ -2744,6 +3056,32 @@ void actHudWeapon(Entity* my)
 			}
 			HUDWEAPON_ROLL += .2 * animationMultiplier;
 		}
+		else if ( anelace )
+		{
+			real_t rate = 1.0;// *cvar_hudweapon_timescale3;
+			real_t rate2 = 2.5;// *cvar_hudweapon_timescale2;
+			HUDWEAPON_MOVEX -= .05 * rate2;
+			if ( HUDWEAPON_MOVEX < 0 )
+			{
+				HUDWEAPON_MOVEX = 0;
+			}
+			HUDWEAPON_MOVEY -= .05 * rate2;
+			if ( HUDWEAPON_MOVEY < 0 )
+			{
+				HUDWEAPON_MOVEY = 0;
+			}
+			HUDWEAPON_PITCH += .25 * rate;
+			if ( HUDWEAPON_PITCH > 0 )
+			{
+				HUDWEAPON_PITCH = 0;
+			}
+			HUDWEAPON_ROLL += .15 * rate;
+
+			if ( swingweapon )
+			{
+				HUDWEAPON_ANELACE_TICK = 3;
+			}
+		}
 		else
 		{
 			HUDWEAPON_MOVEX -= .25;
@@ -2758,10 +3096,26 @@ void actHudWeapon(Entity* my)
 			}
 			HUDWEAPON_ROLL += .25;
 		}
-		HUDWEAPON_YAW -= .25;
-		if ( HUDWEAPON_YAW < -.1 )
+
+		if ( greataxe && (HUDWEAPON_CHOP == 25 || HUDWEAPON_CHOP != 27) )
 		{
-			HUDWEAPON_YAW = -.1;
+			HUDWEAPON_YAW += .15;
+			if ( HUDWEAPON_YAW > -.1 )
+			{
+				HUDWEAPON_YAW = -.1;
+			}
+			if ( HUDWEAPON_CHOP == 25 )
+			{
+				HUDWEAPON_MOVEX += 0.25;
+			}
+		}
+		else
+		{
+			HUDWEAPON_YAW -= .25;
+			if ( HUDWEAPON_YAW < -.1 )
+			{
+				HUDWEAPON_YAW = -.1;
+			}
 		}
 		HUDWEAPON_MOVEZ += .35;
 		if ( HUDWEAPON_MOVEZ > 0 )
@@ -2774,6 +3128,11 @@ void actHudWeapon(Entity* my)
 			if ( HUDWEAPON_YAW == -.1 && HUDWEAPON_MOVEZ == 0 && HUDWEAPON_MOVEY == 0 && HUDWEAPON_MOVEX == 0 )
 			{
 				HUDWEAPON_CHOP = 0;
+				if ( anelace && (swingweapon || HUDWEAPON_ANELACE_TICK == 3) )
+				{
+					HUDWEAPON_ANELACE_TICK = 0;
+					HUDWEAPON_CHOP = 1;
+				}
 			}
 		}
 	}
@@ -2862,6 +3221,23 @@ void actHudWeapon(Entity* my)
 					}
 					else if ( rapier )
 					{
+						players[HUDWEAPON_PLAYERNUM]->entity->attack(3, HUDWEAPON_CHARGE, nullptr);
+					}
+					else if ( lance )
+					{
+						if ( HUDWEAPON_CHARGE >= Stat::getMaxAttackCharge(stats[HUDWEAPON_PLAYERNUM]) / 2 )
+						{
+							players[HUDWEAPON_PLAYERNUM]->mechanics.hudDashTime = 25;
+
+							real_t vel = 1.0;
+							real_t maxVelocity = 2.0;
+							//int percentModifier = 0.25;
+							//maxVelocity += (2.25 - 0.25) * (std::min(100, percentModifier) / 100.0);
+							maxVelocity = std::min(2.25, maxVelocity);
+							players[HUDWEAPON_PLAYERNUM]->entity->monsterKnockbackVelocity = std::min(maxVelocity, std::max(1.0, vel));
+							players[HUDWEAPON_PLAYERNUM]->entity->monsterKnockbackTangentDir = players[HUDWEAPON_PLAYERNUM]->entity->yaw;
+							HUDWEAPON_CHOP = 28;
+						}
 						players[HUDWEAPON_PLAYERNUM]->entity->attack(3, HUDWEAPON_CHARGE, nullptr);
 					}
 					else if ( !bearTrap && !flail )
@@ -2991,6 +3367,27 @@ void actHudWeapon(Entity* my)
 			}
 		}
 	}
+	else if ( HUDWEAPON_CHOP == 28 || HUDWEAPON_CHOP == 29 )     // lance swing
+	{
+		if ( HUDWEAPON_CHOP == 28 )
+		{
+			HUDWEAPON_MOVEX += 2;
+			if ( HUDWEAPON_MOVEX > 6 )
+			{
+				HUDWEAPON_MOVEX = 6;
+				HUDWEAPON_CHOP = 29;
+			}
+		}
+		else if ( HUDWEAPON_CHOP == 29 )
+		{
+			HUDWEAPON_MOVEX -= 0.2;
+			if ( HUDWEAPON_MOVEX < 3 )
+			{
+				HUDWEAPON_MOVEX = 3;
+				HUDWEAPON_CHOP = 9;
+			}
+		}
+	}
 	else if ( HUDWEAPON_CHOP == 9 )     // return from third swing
 	{
 		if ( playerRace == SPIDER )
@@ -3043,6 +3440,7 @@ void actHudWeapon(Entity* my)
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != IRON_SPEAR 
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_TRIDENT
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BONE_SPEAR
+						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != LANCE_SPEAR
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != SILVER_GLAIVE
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != ARTIFACT_SPEAR )
 					{
@@ -4021,7 +4419,11 @@ void actHudWeapon(Entity* my)
 		}
 
 		// dirty hack because we altered the camera height in actPlayer(). adjusts HUD to match new height.
-		if ( playerRace == CREATURE_IMP && players[HUDWEAPON_PLAYERNUM]->entity->z == -4.5 )
+		if ( stats[HUDWEAPON_PLAYERNUM]->getEffectActive(EFF_CAMOUFLAGED) && players[HUDWEAPON_PLAYERNUM]->entity->isInvisible() )
+		{
+			my->z -= 3 * .5;
+		}
+		else if ( playerRace == CREATURE_IMP && players[HUDWEAPON_PLAYERNUM]->entity->z == -4.5 )
 		{
 			my->z -= .5;
 		}
@@ -4215,10 +4617,20 @@ void actHudWeapon(Entity* my)
 			{
 				my->z += .5;
 			}
+
+			if ( item->type == ANELACE_SWORD )
+			{
+				my->pitch += PI / 4;
+				my->x -= 2;
+			}
 		}
 
 		// dirty hack because we altered the camera height in actPlayer(). adjusts HUD to match new height.
-		if ( playerRace == CREATURE_IMP && players[HUDWEAPON_PLAYERNUM]->entity->z == -4.5 )
+		if ( stats[HUDWEAPON_PLAYERNUM]->getEffectActive(EFF_CAMOUFLAGED) && players[HUDWEAPON_PLAYERNUM]->entity->isInvisible() )
+		{
+			my->z -= 3 * .5;
+		}
+		else if ( playerRace == CREATURE_IMP && players[HUDWEAPON_PLAYERNUM]->entity->z == -4.5 )
 		{
 			my->z -= .5;
 		}
@@ -4434,6 +4846,54 @@ void actHudWeapon(Entity* my)
 				particle->y += yoffset;
 				particle->z += zoffset;
 			}
+		}
+	}
+	else if ( lance && (HUDWEAPON_CHOP == 28) )
+	{
+		if ( ticks % 2 == 0 )
+		{
+			Entity* particle = spawnGib(my, 16);
+			particle->flags[INVISIBLE] = false;
+			particle->flags[SPRITE] = true;
+			particle->flags[NOUPDATE] = true;
+			particle->flags[UPDATENEEDED] = false;
+			particle->flags[OVERDRAW] = true;
+			particle->lightBonus = vec4(0.2f, 0.2f, 0.2f, 0.f);
+			particle->scalex = 0.25f; //MAKE 'EM SMALL PLEASE!
+			particle->scaley = 0.25f;
+			particle->scalez = 0.25f;
+			particle->x = my->x;
+			particle->y = my->y;
+			particle->z = my->z;
+			particle->sprite = 158;
+
+			particle->yaw = local_rng.rand() % 2 ? PI / 2 : -PI / 2;
+			particle->pitch = (local_rng.rand() % 360) * PI / 180.0;
+			particle->roll = (local_rng.rand() % 360) * PI / 180.0;
+			particle->vel_x = cos(particle->yaw) * .1;
+			particle->vel_y = sin(particle->yaw) * .1;
+			particle->vel_z = -.05;
+			particle->fskill[3] = 0.02; // gravity
+			particle->skill[11] = HUDWEAPON_PLAYERNUM;
+
+			real_t focalx = my->focalx;
+			real_t focaly = my->focaly;
+			real_t focalz = (my->focalz - 6);
+
+			// magic code to translate focals into pure coords (doesn't include focaly)
+			real_t xoffset = focalz * sin(my->pitch + PI) * cos(my->roll) * cos(my->yaw);
+			real_t yoffset = focalz * sin(my->pitch + PI) * cos(my->roll) * sin(my->yaw);
+			xoffset += focalz * sin(my->roll + PI) * cos(my->yaw + PI / 2);
+			yoffset += focalz * sin(my->roll + PI) * sin(my->yaw + PI / 2);
+
+			xoffset += focalx * cos(my->yaw) * sin(my->pitch + PI / 2) + focaly * cos(my->yaw + PI / 2);
+			yoffset += focalx * sin(my->yaw) * sin(my->pitch + PI / 2) + focaly * sin(my->yaw + PI / 2);
+
+			real_t zoffset = focalz * cos(my->pitch) * cos(my->roll);
+			zoffset += focalx * sin(my->pitch);
+			particle->x += xoffset;
+			particle->y += yoffset;
+			particle->z += zoffset;
 		}
 	}
 }
@@ -5393,7 +5853,11 @@ void actHudShield(Entity* my)
 	}
 
 	// dirty hack because we altered the camera height in actPlayer(). adjusts HUD to match new height.
-	if ( playerRace == CREATURE_IMP && players[HUDSHIELD_PLAYERNUM]->entity->z == -4.5 )
+	if ( stats[HUDSHIELD_PLAYERNUM]->getEffectActive(EFF_CAMOUFLAGED) && players[HUDSHIELD_PLAYERNUM]->entity->isInvisible() )
+	{
+		my->z -= 3 * .5;
+	}
+	else if ( playerRace == CREATURE_IMP && players[HUDSHIELD_PLAYERNUM]->entity->z == -4.5 )
 	{
 		my->z -= .5;
 	}

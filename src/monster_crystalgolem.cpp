@@ -109,11 +109,43 @@ void initCrystalgolem(Entity* my, Stat* myStats)
 				}
 
 				myStats->HP += 100;
+				myStats->LVL += 5;
+				myStats->INT = 5;
+
+				if ( myStats->getAttribute("special_npc") == "sherman_pilot" )
+				{
+					int bonuses = 0;
+					int flags = myStats->getAttributeInt("sherman_flags");
+					for ( int i = 2; i < 8; ++i )
+					{
+						if ( (Uint32)flags & (1 << i) )
+						{
+							++bonuses;
+						}
+					}
+
+					myStats->setAttributeInt("sherman_pwr", 0);
+					for ( int i = 0; i < bonuses; ++i )
+					{
+						if ( i < 2 )
+						{
+							myStats->DEX += 3;
+						}
+						myStats->modifyAttributeInt("sherman_pwr", 50);
+						myStats->CON += 1;
+						myStats->STR += 5;
+						myStats->HP += 100;
+						myStats->LVL = myStats->STR;
+					}
+				}
+				else
+				{
+					myStats->DEX += 3;
+				}
+
 				myStats->MAXHP = myStats->HP;
 				myStats->OLDHP = myStats->HP;
-				myStats->DEX += 3;
 				myStats->PER += 20;
-				myStats->LVL += 5;
 
 				myStats->clearEffect(EFF_ASLEEP);
 				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
@@ -851,12 +883,12 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 								CastSpellProps_t props;
 								if ( local_rng.rand() % 4 == 0 )
 								{
-									props.powerBonusPercent = 100;
+									props.powerBonusPercent = 100 + myStats->getAttributeInt("sherman_pwr") * 2;
 									castSpell(my->getUID(), getSpellFromID(SPELL_BLEED), true, false, false, &props);
 								}
 								else
 								{
-									props.powerBonusPercent = 50;
+									props.powerBonusPercent = 50 + myStats->getAttributeInt("sherman_pwr");
 									castSpell(my->getUID(), getSpellFromID(SPELL_MAGICMISSILE), true, false, false, &props);
 								}
 							}
@@ -925,12 +957,12 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 									CastSpellProps_t props;
 									if ( local_rng.rand() % 3 == 0 )
 									{
-										props.powerBonusPercent = 100;
+										props.powerBonusPercent = 100 + myStats->getAttributeInt("sherman_pwr");
 										castSpell(my->getUID(), getSpellFromID(SPELL_FORCE_BOMBARDMENT), true, false, false, &props);
 									}
 									else
 									{
-										props.powerBonusPercent = 200;
+										props.powerBonusPercent = 200 + myStats->getAttributeInt("sherman_pwr") * 2;
 										castSpell(my->getUID(), getSpellFromID(SPELL_FORCE_VOLLEY), true, false, false, &props);
 									}
 								}

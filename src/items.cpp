@@ -397,6 +397,7 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 		}
 	}
 	else if ( itemType == BLACKIRON_DART
+		|| itemType == BLACKIRON_DART_FRENZY
 		|| itemType == SILVER_PLUMBATA )
 	{
 		itemStatus = EXCELLENT;
@@ -676,6 +677,7 @@ bool isHatShopItem(ItemType hat)
 	case HAT_HOOD_ASSASSIN:
 	case HAT_HOOD_WHISPERS:
 	case HAT_FELT:
+	case HAT_FELT_DUNCE:
 	case HOOD_TEAL:
 	case HAT_CIRCLET_SORCERY:
 	case HAT_CIRCLET_THAUMATURGY:
@@ -1783,7 +1785,8 @@ Sint32 itemModel(const Item* const item, bool shortModel, Entity* creature)
 
 	if ( creature && creature->behavior == &actMonster )
 	{
-		if ( item->type == IRON_PAULDRONS )
+		if ( item->type == IRON_PAULDRONS
+			|| item->type == IRON_PAULDRONS_GLADIATOR )
 		{
 			if ( creature->sprite == 1569 )
 			{
@@ -3276,6 +3279,8 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case BONE_SHIELD:
 		case BLACKIRON_SHIELD:
 		case SILVER_SHIELD:
+		case BLACKIRON_SHIELD_UNIQUE:
+		case SILVER_SHIELD_LIGHT:
 			equipItemResult = equipItem(item, &stats[player]->shield, player, checkInventorySpaceForPaperDoll);
 			break;
 		case SHORTBOW:
@@ -3321,6 +3326,10 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case SILVER_MACE:
 		case SILVER_PLUMBATA:
 		case SILVER_SWORD:
+		case BRANCH_STAFF_INFECTED:
+		case BLACKIRON_DART_FRENZY:
+		case BLACKIRON_MACE_DIZZYING:
+		case BLACKIRON_AXE_STATIC:
 			equipItemResult = equipItem(item, &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
 			break;
 		case STEEL_SHIELD:
@@ -3354,6 +3363,9 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case SILVER_GAUNTLETS:
 		case QUILTED_GLOVES:
 		case CHAIN_GLOVES:
+		case BONE_BRACERS_RAZORS:
+		case QUILTED_GLOVES_INSULATION:
+		case CHAIN_GLOVES_GROUNDING:
 			equipItemResult = equipItem(item, &stats[player]->gloves, player, checkInventorySpaceForPaperDoll);
 			break;
 		case CLOAK:
@@ -3366,6 +3378,8 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case CLOAK_SILVER:
 		case CLOAK_GUARDIAN:
 		case CLOAK_DENDRITE:
+		case CLOAK_DENDRITE_STEALTH:
+		case CLOAK_DENDRITE_SPIRITS:
 			equipItemResult = equipItem(item, &stats[player]->cloak, player, checkInventorySpaceForPaperDoll);
 			break;
 		case LEATHER_BOOTS:
@@ -3385,6 +3399,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case QUILTED_BOOTS:
 		case LOAFERS:
 		case CHAIN_BOOTS:
+		case QUILTED_BOOTS_CHARGING:
 			equipItemResult = equipItem(item, &stats[player]->shoes, player, checkInventorySpaceForPaperDoll);
 			break;
 		case LEATHER_BREASTPIECE:
@@ -3411,6 +3426,15 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case ROBE_WIZARD:
 		case SHAWL:
 		case CHAIN_HAUBERK:
+		case LEATHER_BREASTPIECE_EVASION:
+		case IRON_BREASTPIECE_FEATHER:
+		case STEEL_BREASTPIECE_DEFLECTION:
+		case BONE_BREASTPIECE_SPIKES:
+		case BLACKIRON_BREASTPIECE_ACTION:
+		case SILVER_BREASTPIECE_PURITY:
+		case QUILTED_GAMBESON_PACIFY:
+		case CHAIN_HAUBERK_CONDUCTION:
+		case IRON_PAULDRONS_GLADIATOR:
 			equipItemResult = equipItem(item, &stats[player]->breastplate, player, checkInventorySpaceForPaperDoll);
 			break;
 		case HAT_PHRYGIAN:
@@ -3456,9 +3480,14 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case QUILTED_CAP:
 		case CHAIN_COIF:
 		case HAT_FELT:
+		case HAT_FELT_DUNCE:
 		case HOOD_TEAL:
 		case HAT_CIRCLET_SORCERY:
 		case HAT_CIRCLET_THAUMATURGY:
+		case BLACKIRON_HELM_UNIQUE:
+		case SILVER_HELM_CHAMPION:
+		case QUILTED_CAP_THINKING:
+		case CHAIN_COIF_PURITY:
 			equipItemResult = equipItem(item, &stats[player]->helmet, player, checkInventorySpaceForPaperDoll);
 			break;
 		case AMULET_SEXCHANGE:
@@ -3712,6 +3741,8 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case MAGICSTAFF_CHARM:
 		case MAGICSTAFF_POISON:
 		case BRANCH_STAFF:
+		case BRANCH_STAFF_STATIC:
+		case BRANCH_STAFF_PUSH:
 		case MAGICSTAFF_SCEPTER:
 		case MAGICSTAFF_DEEP_SHADE:
 		case MAGICSTAFF_BLINK:
@@ -4301,6 +4332,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			case SPIKED_GAUNTLETS:
 			case BRASS_KNUCKLES:
 			case IRON_KNUCKLES:
+			case BONE_BRACERS_RAZORS:
 				messagePlayer(player, MESSAGE_HINT | MESSAGE_EQUIPMENT, Language::get(2482));
 				break;
 			case HAT_JESTER:

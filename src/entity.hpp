@@ -514,6 +514,7 @@ public:
 	Sint32& colliderDropVariable = skill[25]; // store germinate drop qtys
 	Sint32& colliderSpawnedMonster = skill[26];
 	Sint32& colliderDamageImmune = skill[27];
+	Sint32& colliderAutomatStatus = skill[29];
 	static void colliderAssignProperties(Entity* entity, bool mapGeneration, map_t* whichMap);
 	static Entity* createBreakableCollider(int colliderDamageType, real_t _x, real_t _y, Entity* parent);
 	void colliderSetServerSkillOnSpawned();
@@ -661,6 +662,7 @@ public:
 	Sint32& goldTelepathy = skill[5];
 	Sint32& goldAmountBonus = skill[6];
 	Sint32& goldDroppedByPlayer = skill[7];
+	Sint32& goldContainerID = skill[8];
 
 	//--PUBLIC SOUND SOURCE SKILLS--
 	Sint32& soundSourceFired; //skill[0]
@@ -1468,6 +1470,7 @@ public:
 	bool disturbMimic(Entity* touched, bool takenDamage, bool doMessage);
 	bool disturbBat(Entity* touched, bool takenDamage, bool doMessage);
 	bool isInertMimic() const;
+	bool isCamouflaged() const;
 	bool isUntargetableBat(real_t* outDist = nullptr) const;
 	bool isUntargetableGryphon(real_t* outDist = nullptr) const;
 	bool entityCanVomit() const;
@@ -1616,7 +1619,7 @@ void actTextSource(Entity* my);
 //checks if a sprite falls in certain sprite ranges
 
 static const int NUM_ITEM_STRINGS = ITEM_ENUM_MAX + 3;
-static const int NUM_ITEM_STRINGS_BY_TYPE = 258;
+static const int NUM_ITEM_STRINGS_BY_TYPE = 260;
 
 // furniture types.
 static const int FURNITURE_TABLE = 0;
@@ -1694,6 +1697,8 @@ bool eternalShrineProcessMusic(const int player, Uint32 shrineUid, int shrineTyp
 
 int pedestalHasOrbToSprite(int hasOrb);
 int pedestalOrbTypeToItemType(int orbType);
+
+void processMovementChargingInventory(Entity* my, int amount, bool increaseDurability);
 
 enum EntityHungerIntervals : int
 {

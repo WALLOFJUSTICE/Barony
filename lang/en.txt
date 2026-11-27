@@ -7797,5 +7797,67 @@ to accept invitation.#
 7462 inert golem#
 7463 inert golem mk II#
 7464 kobold pilot#
+7465 The static repairs your %s!#
+7466 The static fully charges your %s!#
+7467 You are zapped by a discharge of static!#
+7468 Static Electricity#
+7469 gets discharged by lightning.#
+7470 You reflect an incoming projectile!#
+7471 Your camouflage is revealed!#
+7472 You are hidden in shrubbery!#
+7473 Blistering winds wound you!#
+7474 Your armor deflects a projectile!#
+7475 %s's hat tingles at the prospect of wares!#
+7476 Your hat tingles at the prospect of wares!#
+# automaton lines
+7477 GRITTINGS!#
+7478 HEL-LO!#
+7479 GUD TAY!#
+# automaton sells item at an unfair price
+7480 SATISFACTION GUARANTEED!#
+7481 OPTIMAL CHOICE!#
+7482 MAXIMUM CHOICE!#
+# automaton sells item at a fair price
+7483 EQUITABLE CHOICE!#
+7484 RATIONAL CHOICE!#
+7485 LOGICAL CHOICE!#
+# automaton refuses a purchase
+7486 ERROR_INSUFFICIENT_FUNDS#
+7487 ERROR_NEGATIVE_BALANCE#
+7488 ERROR_PROBLEM_EXISTS_BETWE
+ EN_KEYBOARD_AND_CHAIR#
+# automaton buys item at an unfair price
+7489 SUCCESSFULLY PURCHASED!#
+7490 TRANSACTION COMPLETED!#
+7491 //TODO - Hide from customer
+ MOVED ITEM:
+ "%s"
+ TO EXTERNAL STORAGE#
+7492 FUNDS DISPENSED!#
+# automaton refuses to buy an item
+7493 ERROR_CATEGORY_NOT_IMPL#
+7494 ERROR_UNDEFINED_LOOT_TABLE
+ SEE LINE NUMBER: %d
+ IN SHOPS.CPP#
+7495 ERROR_FIXME#
+7496 ==========
+INITIALIZING %s V1.3
+==========#
+# cant buy consumables
+7497 ERROR_FAIL_SKILL_CHECK#
+7498 ERROR_FAIL_SKILL_CHECK#
+7499 ERROR_REQUIRE_ARCHMAGI
+ STER_PRIVILEGE#
+# shop buy added consumables
+7500 SECRET CHOICE!#
+7501 RARE CHOICE!#
+7502 LIMITED STOCK!#
+7503 ERROR_CAPACITY_REACHED#
+# automaton chit chat
+7504 ... ... ...#
+7505 STATUS IDLE...#
+7506 ... ... ... ...#
+7507 LAUNCHING SCREEN SAVER...#
+7508 BUSY... PLEASE WAIT.#
 
 7999 END#

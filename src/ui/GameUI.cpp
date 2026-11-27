@@ -6872,7 +6872,7 @@ void draw_status_effect_numbers_fn(const Widget& widget, SDL_Rect pos) {
 						}
 						else if ( img->path.find("static.png") != std::string::npos )
 						{
-							Uint8 effectStrength = stats[player]->getEffectActive(EFF_STATIC);
+							Uint8 effectStrength = stats[player]->getEffectActive(EFF_STATIC) & EFF_STATIC_STRENGTH_BITS;
 							if ( effectStrength >= 1 )
 							{
 								if ( auto text = Text::get(std::to_string(effectStrength).c_str(),
@@ -9040,11 +9040,21 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 				bool activeWithoutSneak = players[player]->entity->isInvisible();
 				stats[player]->sneaking = oldSneaking;
 				effectActive = players[player]->entity->isInvisible();
-				if ( !activeWithoutSneak )
+				if ( !activeWithoutSneak || (stats[player]->cloak && stats[player]->cloak->type == CLOAK_DENDRITE_STEALTH) )
 				{
 					skipAnim = true;
 					effectsToSkipAnim.insert(i);
 				}
+
+				if ( stats[player]->cloak && stats[player]->cloak->type == CLOAK_DENDRITE_STEALTH && stats[player]->getEffectActive(EFF_CAMOUFLAGED) )
+				{
+					effectActive = false;
+				}
+			}
+			else if ( i == EFF_CAMOUFLAGED )
+			{
+				skipAnim = true;
+				effectsToSkipAnim.insert(i);
 			}
 			else if ( i == EFF_TELEPATH )
 			{
@@ -9338,6 +9348,7 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 		{
 			bool cursedItemIsBuff = shouldInvertEquipmentBeatitude(stats[player]);
 			if ( ((stats[player]->mask && stats[player]->mask->type == TOOL_BLINDFOLD_FOCUS)
+				|| (stats[player]->breastplate && stats[player]->breastplate->type == BLACKIRON_BREASTPIECE_ACTION)
 				|| (stats[player]->type == GOATMAN && stats[player]->getEffectActive(EFF_DRUNK))) )
 			{
 				miscEffects[kEffectFreeAction] = true;
@@ -9376,7 +9387,8 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 			{
 				miscEffects[kEffectLesserWarning] = true;
 			}
-			if ( stats[player]->shoes && stats[player]->shoes->type == CLEAT_BOOTS
+			if ( ((stats[player]->shoes && stats[player]->shoes->type == CLEAT_BOOTS)
+				|| (stats[player]->shield && stats[player]->shield->type == SCUTUM && stats[player]->defending))
 				&& players[player]->entity && players[player]->entity->effectShapeshift == NOTHING )
 			{
 				miscEffects[kEffectStability] = true;
@@ -9552,6 +9564,14 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 			{
 				effectsToSkipAnim.insert(i);
 			}
+			if ( i == kEffectStability )
+			{
+				if ( (stats[player]->shield && stats[player]->shield->type == SCUTUM && stats[player]->defending)
+					&& players[player]->entity && players[player]->entity->effectShapeshift == NOTHING )
+				{
+					effectsToSkipAnim.insert(i);
+				}
+			}
 			if ( effectSet.find(i) == effectSet.end() )
 			{
 				bool inserted = insertEffect(i, -1);
@@ -9559,6 +9579,14 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 				if ( i == kEffectSneak )
 				{
 					effectsToSkipAnimThisFrame.push_back(i);
+				}
+				else if ( i == kEffectStability )
+				{
+					if ( (stats[player]->shield && stats[player]->shield->type == SCUTUM && stats[player]->defending)
+						&& players[player]->entity && players[player]->entity->effectShapeshift == NOTHING )
+					{
+						effectsToSkipAnimThisFrame.push_back(i);
+					}
 				}
 				else if ( i == kEffectWealth )
 				{

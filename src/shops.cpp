@@ -200,9 +200,18 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 		return false;
 	}
 
+	Entity* entity = uidToEntity(shopkeeper[player]);
+	bool automatVendor = shopIsAutomat(entity);
 	if ( players[player]->shopGUI.itemUnknownPreventPurchase )
 	{
-		shopspeech[player] = Language::get(4252 + local_rng.rand() % 3);
+		if ( automatVendor )
+		{
+			shopspeech[player] = Language::get(7497 + local_rng.rand() % 3);
+		}
+		else
+		{
+			shopspeech[player] = Language::get(4252 + local_rng.rand() % 3);
+		}
 		shoptimer[player] = ticks - 1;
 		playSound(90, 64);
 	}
@@ -210,15 +219,36 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 	{
 		if ( item->itemSpecialShopConsumable )
 		{
-			shopspeech[player] = Language::get(4255 + local_rng.rand() % 5);
+			if ( automatVendor )
+			{
+				shopspeech[player] = Language::get(7500 + local_rng.rand() % 3);
+			}
+			else
+			{
+				shopspeech[player] = Language::get(4255 + local_rng.rand() % 5);
+			}
 		}
 		else if ( item->getGoldValue() * 1.5 >= item->buyValue(player) )
 		{
-			shopspeech[player] = Language::get(200 + local_rng.rand() % 3);
+			if ( automatVendor )
+			{
+				shopspeech[player] = Language::get(7483 + local_rng.rand() % 3);
+			}
+			else
+			{
+				shopspeech[player] = Language::get(200 + local_rng.rand() % 3);
+			}
 		}
 		else
 		{
-			shopspeech[player] = Language::get(197 + local_rng.rand() % 3);
+			if ( automatVendor )
+			{
+				shopspeech[player] = Language::get(7480 + local_rng.rand() % 3);
+			}
+			else
+			{
+				shopspeech[player] = Language::get(197 + local_rng.rand() % 3);
+			}
 		}
 		shoptimer[player] = ticks - 1;
 		Item* itemToPickup = newItem(item->type, item->status, item->beatitude, 1, item->appearance, item->identified, nullptr);
@@ -231,7 +261,6 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 		shopChangeGoldEvent(player, -item->buyValue(player));
 		stats[player]->GOLD -= item->buyValue(player);
 
-		Entity* entity = uidToEntity(shopkeeper[player]);
 		if ( shopIsMysteriousShopkeeper(entity) )
 		{
 			Compendium_t::Events_t::eventUpdateMonster(player, Compendium_t::CPDM_SHOP_BOUGHT, entity, 1);
@@ -408,7 +437,21 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 	}
 	else
 	{
-		shopspeech[player] = Language::get(203 + local_rng.rand() % 3);
+		if ( automatVendor )
+		{
+			if ( local_rng.rand() % 20 == 0 )
+			{
+				shopspeech[player] = Language::get(7488);
+			}
+			else
+			{
+				shopspeech[player] = Language::get(7486 + local_rng.rand() % 2);
+			}
+		}
+		else
+		{
+			shopspeech[player] = Language::get(203 + local_rng.rand() % 3);
+		}
 		shoptimer[player] = ticks - 1;
 		playSound(90, 64);
 		if ( players[player]->isLocalPlayer() )
@@ -515,7 +558,8 @@ bool isItemSellableToShop(const int player, Item* item)
 					&& !itemTypeIsQuiver(item->type)
 					&& item->type != BRASS_KNUCKLES
 					&& item->type != IRON_KNUCKLES
-					&& item->type != SPIKED_GAUNTLETS )
+					&& item->type != SPIKED_GAUNTLETS
+					&& item->type != BONE_BRACERS_RAZORS )
 				{
 					deal = false;
 				}
@@ -538,10 +582,42 @@ bool sellItemToShop(const int player, Item* item)
 	}
 
 	bool deal = isItemSellableToShop(player, item);
+	Entity* entity = uidToEntity(shopkeeper[player]);
+	bool automatVendor = shopIsAutomat(entity);
 
 	if ( !deal )
 	{
-		if ( shopkeepertype[player] == 10 && 
+		if ( automatVendor )
+		{
+			int line = 7493 + local_rng.rand() % 3;
+			if ( line == 7494 )
+			{
+				/*
+				       @@@@@@@@@@@@@@@         
+					 @@@****++=====++%@@       
+				   @@@***********++==++@@@     
+				  @@**%###***####**++==++@@    
+				  @@**##******###****+=++@@    CHOO CHOO
+				  @@%#==---==++++*###+++*@@    
+				  @@##===---====+*###++**@@    
+				  @@#*----::---==*****+**@@    
+				  @@##====--=====*#****%@@@    
+				  @@%#====---====*##*##@@@     
+				  @@##%###***#####***###*@@    
+				  @@##%%%###*##******###*@@    
+				  @@@@@@@@@@#####@@@@@@@@@@    
+					   @@@##%%%#*##@@@ 
+				*/
+				char buf[128];
+				snprintf(buf, sizeof(buf), Language::get(line), __LINE__);
+				shopspeech[player] = buf;
+			}
+			else
+			{
+				shopspeech[player] = Language::get(line);
+			}
+		}
+		else if ( shopkeepertype[player] == 10 && 
 			(item->type == ARTIFACT_ORB_BLUE
 			|| item->type == ARTIFACT_ORB_GREEN
 			|| item->type == ARTIFACT_ORB_RED) )
@@ -576,7 +652,14 @@ bool sellItemToShop(const int player, Item* item)
 	Item* itemToStackInto = nullptr;
 	if ( !getShopFreeSlot(player, nullptr, item, xout, yout, itemToStackInto) )
 	{
-		shopspeech[player] = Language::get(4125);
+		if ( automatVendor )
+		{
+			shopspeech[player] = Language::get(7503);
+		}
+		else
+		{
+			shopspeech[player] = Language::get(4125);
+		}
 		shoptimer[player] = ticks - 1;
 		playSound(90, 64);
 		return false;
@@ -584,7 +667,11 @@ bool sellItemToShop(const int player, Item* item)
 
 	if ( itemIsEquipped(item, player) )
 	{
-		if ( itemCategory(item) == GEM
+		if ( automatVendor )
+		{
+			shopspeech[player] = Language::get(7488);
+		}
+		else if ( itemCategory(item) == GEM
 			|| itemCategory(item) == RING
 			|| itemCategory(item) == AMULET )
 		{
@@ -626,11 +713,59 @@ bool sellItemToShop(const int player, Item* item)
 
 	if ( item->getGoldValue() * .75 <= item->sellValue(player) )
 	{
-		shopspeech[player] = Language::get(209 + local_rng.rand() % 3);
+		if ( automatVendor )
+		{
+			int line = 7489 + local_rng.rand() % 4;
+			if ( line == 7491 )
+			{
+				if ( local_rng.rand() % 5 == 0 )
+				{
+					char buf[256];
+					snprintf(buf, sizeof(buf), Language::get(line), itemNameStrings[(int)item->type + 2]);
+					shopspeech[player] = buf;
+				}
+				else
+				{
+					shopspeech[player] = Language::get(7492);
+				}
+			}
+			else
+			{
+				shopspeech[player] = Language::get(line);
+			}
+		}
+		else
+		{
+			shopspeech[player] = Language::get(209 + local_rng.rand() % 3);
+		}
 	}
 	else
 	{
-		shopspeech[player] = Language::get(206 + local_rng.rand() % 3);
+		if ( automatVendor )
+		{
+			int line = 7489 + local_rng.rand() % 4;
+			if ( line == 7491 )
+			{
+				if ( local_rng.rand() % 5 == 0 )
+				{
+					char buf[256];
+					snprintf(buf, sizeof(buf), Language::get(line), itemNameStrings[(int)item->type + 2]);
+					shopspeech[player] = buf;
+				}
+				else
+				{
+					shopspeech[player] = Language::get(7492);
+				}
+			}
+			else
+			{
+				shopspeech[player] = Language::get(line);
+			}
+		}
+		else
+		{
+			shopspeech[player] = Language::get(206 + local_rng.rand() % 3);
+		}
 	}
 	shoptimer[player] = ticks - 1;
 
@@ -760,6 +895,19 @@ bool shopIsMysteriousShopkeeper(Entity* entity)
 		return false;
 	}
 	if ( entity->monsterStoreType == 10 )
+	{
+		return true;
+	}
+	return false;
+}
+
+bool shopIsAutomat(Entity* entity)
+{
+	if ( !entity )
+	{
+		return false;
+	}
+	if ( entity->sprite == 2721 )
 	{
 		return true;
 	}

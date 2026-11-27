@@ -2299,6 +2299,7 @@ void clientActions(Entity* entity)
 						entity->colliderDamageTypes = (c >> 8) & 0xFF;
 						entity->colliderSpellEvent = (c >> 16) & 0xFF;
 						Entity::colliderAssignProperties(entity, false, &map);
+						entity->colliderIsMapGenerated = 2;
 					}
 					else if ( static_cast<Uint8>(c & 0xFF) == 26 )
 					{
@@ -5949,6 +5950,13 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		Entity *entity = uidToEntity((int)SDLNet_Read32(&net_packet->data[4]));
 		if ( entity )
 		{
+			if ( entity->behavior == &actMonster )
+			{
+				if ( !entity->clientsHaveItsStats )
+				{
+					entity->giveClientStats();
+				}
+			}
 			if ( entity->getStats() )
 			{
 				entity->getStats()->MISC_FLAGS[net_packet->data[8]] = SDLNet_Read32(&net_packet->data[9]);
@@ -7740,6 +7748,13 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 			entity->setUID(-3);
 		}
 	} },
+
+	{ 'CHGI', []() {
+		int amount = SDLNet_Read32(&net_packet->data[4]);
+		bool increaseDurability = net_packet->data[8] == 1 ? true : false;
+		processMovementChargingInventory(players[clientnum]->entity, amount, increaseDurability);
+	} },
+}
 };
 
 void clientHandlePacket()
@@ -10189,6 +10204,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		if ( players[player] && players[player]->entity )
 		{
 			players[player]->entity->getStats()->EXP += 100;
+			players[player]->entity->getStats()->EXP += players[player]->mechanics.processXPGainBonus(100);
 		}
 	}},
 

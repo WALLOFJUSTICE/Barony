@@ -1333,7 +1333,9 @@ void hauntedArmorMoveBodyparts(Entity* my, Stat* myStats, double dist)
 							weaponarm->roll = 0;
 							weaponarm->skill[1] = 0;
 							playSoundEntityLocal(my, 170, 32);
-							createParticleDot(my);
+							//createParticleDot(my);
+							createParticleFociSorcery(my, SPELL_NONE, false);
+
 							if ( multiplayer != CLIENT )
 							{
 								myStats->setEffectActive(EFF_STUNNED, 1);

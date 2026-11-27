@@ -1098,6 +1098,8 @@ void gyroBotAnimate(Entity* my, Stat* myStats, double dist)
 						|| ent->behavior == &actBoulderTrapEast || ent->behavior == &actBoulderTrapWest
 						|| ent->behavior == &actBoulderTrapNorth || ent->behavior == &actBoulderTrapSouth
 						|| ent->behavior == &actSummonTrap || ent->behavior == &actSpearTrap
+						|| ent->behavior == &actLeafPile
+						|| (ent->behavior == &actColliderDecoration && ent->colliderSpellEvent > 0 && ent->colliderCreatedParent == 0 && ent->colliderIsMapGenerated != 2)
 						|| ent->behavior == &actSawTrapStart )
 					{
 						if ( entityDist(my, ent) < TOUCHRANGE * 5 )

@@ -1447,7 +1447,8 @@ void actLeftHandMagic(Entity* my)
 		{
 			my->sprite = 803;
 		}
-		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == BONE_BRACERS )
+		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == BONE_BRACERS
+			|| stats[HANDMAGIC_PLAYERNUM]->gloves->type == BONE_BRACERS_RAZORS )
 		{
 			my->sprite = 2108;
 		}
@@ -1459,11 +1460,13 @@ void actLeftHandMagic(Entity* my)
 		{
 			my->sprite = 2112;
 		}
-		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == QUILTED_GLOVES )
+		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == QUILTED_GLOVES
+			|| stats[HANDMAGIC_PLAYERNUM]->gloves->type == QUILTED_GLOVES_INSULATION )
 		{
 			my->sprite = 2114;
 		}
-		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == CHAIN_GLOVES )
+		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == CHAIN_GLOVES
+			|| stats[HANDMAGIC_PLAYERNUM]->gloves->type == CHAIN_GLOVES_GROUNDING )
 		{
 			my->sprite = 2116;
 		}
@@ -1995,7 +1998,11 @@ void actLeftHandMagic(Entity* my)
 		my->roll = HANDMAGIC_ROLL;
 		my->focalz = -1.5;
 
-		if ( playerRace == GREMLIN )
+		if ( stats[HANDMAGIC_PLAYERNUM]->getEffectActive(EFF_CAMOUFLAGED) && players[HANDMAGIC_PLAYERNUM]->entity->isInvisible() )
+		{
+			my->z -= 3 * .5;
+		}
+		else if ( playerRace == GREMLIN )
 		{
 			my->z -= -1 * .5;
 		}
@@ -2189,7 +2196,11 @@ void actRightHandMagic(Entity* my)
 		}
 	}
 
-	if ( playerRace == GREMLIN )
+	if ( stats[HANDMAGIC_PLAYERNUM]->getEffectActive(EFF_CAMOUFLAGED) && players[HANDMAGIC_PLAYERNUM]->entity->isInvisible() )
+	{
+		my->z -= 3 * .5;
+	}
+	else if ( playerRace == GREMLIN )
 	{
 		my->z -= -1 * .5;
 	}
@@ -2269,7 +2280,8 @@ void actRightHandMagic(Entity* my)
 		{
 			my->sprite = 802;
 		}
-		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == BONE_BRACERS )
+		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == BONE_BRACERS
+			|| stats[HANDMAGIC_PLAYERNUM]->gloves->type == BONE_BRACERS_RAZORS )
 		{
 			my->sprite = 2107;
 		}
@@ -2281,11 +2293,13 @@ void actRightHandMagic(Entity* my)
 		{
 			my->sprite = 2111;
 		}
-		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == QUILTED_GLOVES )
+		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == QUILTED_GLOVES
+			|| stats[HANDMAGIC_PLAYERNUM]->gloves->type == QUILTED_GLOVES_INSULATION )
 		{
 			my->sprite = 2113;
 		}
-		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == CHAIN_GLOVES )
+		else if ( stats[HANDMAGIC_PLAYERNUM]->gloves->type == CHAIN_GLOVES
+			|| stats[HANDMAGIC_PLAYERNUM]->gloves->type == CHAIN_GLOVES_GROUNDING )
 		{
 			my->sprite = 2115;
 		}

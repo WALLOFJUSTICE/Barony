@@ -197,6 +197,7 @@ static const int EFF_FISTS_OF_FORCE = 172;
 static const int EFF_REGROWTH = 173;
 static const int EFF_PHASED = 174;
 static const int EFF_WALK_MP = 175;
+static const int EFF_CAMOUFLAGED = 176;
 static const int NUMEFFECTS = 192;
 
 // stats
@@ -310,6 +311,7 @@ static const int STAT_FLAG_MONSTER_DISABLE_HC_SCALING = 26;
 static const int STAT_FLAG_HP_BONUS = 27;
 static const int STAT_FLAG_MP_BONUS = 28;
 static const int STAT_FLAG_ASSISTANCE_PLAYER_PTS = 29;
+static const int STAT_FLAG_REQUIRE_CLIENT_STAT_UPDATE = 30;
 
 typedef enum
 {
@@ -352,7 +354,8 @@ enum KilledBy {
 	ETERNAL_SMITE,
 	WATER_CHOKING,
 	SAW_BLADE,
-	SAW_FIREWALL
+	SAW_FIREWALL,
+	STATIC_ELECTRICITY
 };
 
 class Stat
@@ -473,7 +476,6 @@ public:
 	Sint32& burningInflictedBy; // MISC_FLAGS[18]
 	Sint32& monsterNoDropItems; // MISC_FLAGS[19]
 	Sint32& monsterForceAllegiance; // MISC_FLAGS[20]
-	Sint32& monsterRequireClientStatUpdate; // MISC_FLAGS[21]
 
 	// group think
 	Uint32 leader_uid;
@@ -605,3 +607,6 @@ static const int MAX_PLAYER_STAT_VALUE = 248;
 void setDefaultMonsterStats(Stat* stats, int sprite);
 bool isMonsterStatsDefault(Stat& myStats);
 const char* getSkillLangEntry(int skill);
+static const Uint8 EFF_STATIC_STRENGTH_BITS = 0b00001111;
+static const Uint8 EFF_STATIC_COUNTER_BITS = 0b01110000;
+static const Uint8 EFF_STATIC_ZAP_BITS = 0b10000000;

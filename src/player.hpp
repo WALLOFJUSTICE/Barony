@@ -2498,7 +2498,13 @@ public:
 		int baseSpellMPUsedSorcery = 0;
 		int baseSpellMPUsedMysticism = 0;
 		int baseSpellMPUsedThaumaturgy = 0;
+		Uint32 camouflageBrokenTicks = 0;
 		Uint32 defendTicks = 0;
+		Uint32 sneakTicks = 0;
+		int hudDashTime = 0;
+		int feltHatTingle = 0;
+		int xpBonusGained = 0;
+		std::map<Uint32, std::pair<Uint32, int>> backstabLastTick;
 		int fociHolyChargeTime = 0;
 		int fociDarkChargeTime = 0;
 		int lastFociHeldType = 0;
@@ -2538,6 +2544,7 @@ public:
 		int bountiesClaimed = 0;
 		bool hungerFlagWasOn = false;
 		std::set<Uint32> eternalShrineDonationRevealedOnFloor;
+		static std::map<Uint32, std::pair<std::vector<Uint32>, Uint32>> clawTargets;
 		bool donationClaimed = false;
 		std::map<Uint32, std::map<Uint32, Uint32>> targetsCompelled;
 		std::map<Uint32, std::map<Uint32, Uint32>> targetsConflicted;
@@ -2567,6 +2574,7 @@ public:
 		int getBreakableCounterTier();
 		void updateBreakableCounterServer();
 		void updateBreakableCounterClient(BreakableEvent eventType);
+		int processXPGainBonus(int gain);
 		Uint32 ensembleDataUpdate = 0;
 		std::vector<std::pair<Uint32, std::string>> liturgyTextSequence;
 		void createLiturgySequence();

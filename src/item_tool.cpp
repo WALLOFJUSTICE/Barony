@@ -1018,18 +1018,38 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 				playSoundEntity(&entity, 166, 128); // invisible.ogg
 				if ( type == ARTIFACT_ORB_WHITE )
 				{
+					playSoundEntity(&entity, 887, 128); // invisible.ogg
 					createParticleDropRising(&entity, 932, 1.0);
 					serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 932);
+					createParticleFociLight(&entity, SPELL_NONE, true);
 				}
 				else if ( type == ARTIFACT_ORB_BLACK )
 				{
+					playSoundEntity(&entity, 887, 128); // invisible.ogg
 					createParticleDropRising(&entity, 2190, 1.0);
 					serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 2190);
+					createParticleFociDark(&entity, SPELL_NONE, true);
 				}
 				else
 				{
-					createParticleDropRising(&entity, 606 + (type - ARTIFACT_ORB_BLUE), 1.0);
-					serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 606 + (type - ARTIFACT_ORB_BLUE));
+					//createParticleDropRising(&entity, 606 + (type - ARTIFACT_ORB_BLUE), 1.0);
+					//serverSpawnMiscParticles(&entity, PARTICLE_EFFECT_RISING_DROP, 606 + (type - ARTIFACT_ORB_BLUE));
+					if ( type == ARTIFACT_ORB_BLUE )
+					{
+						createParticleFociSorcery(&entity, SPELL_NONE, true);
+					}
+					else if ( type == ARTIFACT_ORB_GREEN )
+					{
+						createParticleFociDark(&entity, SPELL_SLOW, true);
+					}
+					else if ( type == ARTIFACT_ORB_RED )
+					{
+						createParticleFociDark(&entity, SPELL_CONFLICT, true);
+					}
+					else if ( type == ARTIFACT_ORB_PURPLE )
+					{
+						createParticleFociSorcery(&entity, SPELL_FORCE_BOMBARDMENT, true);
+					}
 				}
 
 				if ( entity.pedestalLockOrb == 1 )

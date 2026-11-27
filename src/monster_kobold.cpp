@@ -98,6 +98,14 @@ void initKobold(Entity* my, Stat* myStats)
 
 			if ( MonsterData_t::nameMatchesSpecialNPCName(*myStats, "sherman") || pilot )
 			{
+				if ( MonsterData_t::nameMatchesSpecialNPCName(*myStats, "sherman") )
+				{
+					if ( !strcmp(map.filename, "automat.lmp") )
+					{
+						my->createPathBoundariesNPC();
+					}
+				}
+
 				pilot = true;
 				myStats->clearEffect(EFF_ASLEEP);
 				myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 0;
@@ -107,6 +115,7 @@ void initKobold(Entity* my, Stat* myStats)
 				myStats->OLDHP = myStats->HP;
 				myStats->STR += 4;
 				myStats->CON += 8;
+				myStats->LVL += 10;
 
 				if ( myStats->mask == nullptr )
 				{

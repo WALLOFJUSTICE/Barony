@@ -1561,6 +1561,22 @@ void setupSpells()   ///TODO: Verify this function.
 	);
 	spell->hide_from_ui = true;
 
+	spellElementConstructor(SPELL_FOCI_STATIC_ARCS,
+		1,		// mana
+		1,		// base mana
+		1,		// overload
+		0,		// damage
+		100,	// duration
+		"spell_element_foci_static_arcs");
+	spell = spellConstructor(
+		SPELL_FOCI_STATIC_ARCS,										// ID
+		100,														// difficulty
+		"spell_foci_static_arcs",										// internal name
+		// elements
+		{ SPELL_ELEMENT_PROPULSION_FOCI_SPRAY, SPELL_FOCI_STATIC_ARCS }
+	);
+	spell->hide_from_ui = true;
+
 	spellElementConstructor(SPELL_ELEMENT_METEOR_FLAMES,
 		5,		// mana
 		5,		// base mana
@@ -4279,6 +4295,39 @@ void setupSpells()   ///TODO: Verify this function.
 		0, // damage
 		1, // duration
 		"spell_saw_trap_blade");
+	spell->hide_from_ui = true;
+
+	spell = createSimpleSpell(
+		SPELL_POISON_TOUCH,
+		100, // difficulty
+		1, // mana
+		1, // base mana
+		1, // overload
+		0, // damage
+		1, // duration
+		"spell_poison_touch");
+	spell->hide_from_ui = true;
+
+	spell = createSimpleSpell(
+		SPELL_STATIC_TOUCH,
+		100, // difficulty
+		1, // mana
+		1, // base mana
+		1, // overload
+		0, // damage
+		1, // duration
+		"spell_static_touch");
+	spell->hide_from_ui = true;
+
+	spell = createSimpleSpell(
+		SPELL_WIND_TOUCH,
+		100, // difficulty
+		1, // mana
+		1, // base mana
+		1, // overload
+		0, // damage
+		1, // duration
+		"spell_wind_touch");
 	spell->hide_from_ui = true;
 
 	std::vector<node_t*> subElementsToCopy;

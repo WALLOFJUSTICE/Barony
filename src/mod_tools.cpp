@@ -1036,7 +1036,9 @@ void ItemTooltips_t::readItemsFromFile()
 		"UNIQUE_GROUP",
 		"CLOTHING_GROUP",
 		"MATERIAL",
-		"ITEM_MISC_LEVEL"
+		"ITEM_MISC_LEVEL",
+		"EFF_DENDRITE_CLOAK",
+		"EFF_DENDRITE_CLOAK_BONUS"
 	};
 
 	for ( int i = 0; i < NUMITEMS && i < itemsRead; ++i )
@@ -3531,7 +3533,8 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 		}
 	}
 
-	if ( conditionalAttribute.find("magicstaff_") != std::string::npos )
+	if ( conditionalAttribute.find("magicstaff_") != std::string::npos
+		|| conditionalAttribute.find("branch_staff") != std::string::npos )
 	{
 		if ( str == "" )
 		{
@@ -3881,7 +3884,8 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 						getItemEquipmentEffectsForIconText(conditionalAttribute).c_str());
 				}
 			}
-			else if ( conditionalAttribute == "EFF_MP_REGENERATION" )
+			else if ( conditionalAttribute == "EFF_MP_REGENERATION"
+				|| conditionalAttribute == "EFF_DENDRITE_MP" )
 			{
 				int manaring = 1;
 				snprintf(buf, sizeof(buf), str.c_str(), manaring,
@@ -4548,6 +4552,14 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 							bonus = 0.1;
 						}
 					}
+					else if ( item.type == SILVER_HELM_CHAMPION )
+					{
+						bonus = 0.35;
+						if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+						{
+							bonus = Entity::getDamageTableEquipmentMod(*stats[player], item, 0.25, 0.25, compendiumTooltipIntro);
+						}
+					}
 					snprintf(buf, sizeof(buf), str.c_str(), (int)(bonus * 100),
 						getItemEquipmentEffectsForIconText(conditionalAttribute).c_str());
 				}
@@ -4594,7 +4606,7 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 			}
 			else if ( conditionalAttribute == "EFF_NULL_MAGIC" )
 			{
-				if ( item.type == BLACKIRON_BREASTPIECE )
+				if ( item.type == BLACKIRON_BREASTPIECE || item.type == BLACKIRON_BREASTPIECE_ACTION )
 				{
 					int chance = items[item.type].attributes["BLACKIRON_ARMOR_BASE"];
 					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
@@ -4622,7 +4634,7 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 			}*/
 			else if ( conditionalAttribute == "EFF_SHIELD_DISRUPTION" )
 			{
-				if ( item.type == BLACKIRON_SHIELD )
+				if ( item.type == BLACKIRON_SHIELD || item.type == BLACKIRON_SHIELD_UNIQUE )
 				{
 					int chance = items[item.type].attributes["BLACKIRON_ARMOR_BASE"];
 					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
@@ -4636,7 +4648,7 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 			}
 			else if ( conditionalAttribute == "EFF_CONSTRUCT_RESIST" )
 			{
-				if ( item.type == BLACKIRON_HELM )
+				if ( item.type == BLACKIRON_HELM || item.type == BLACKIRON_HELM_UNIQUE )
 				{
 					int chance = items[item.type].attributes["BLACKIRON_ARMOR_BASE"];
 					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
@@ -4650,7 +4662,7 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 			}
 			else if ( conditionalAttribute == "EFF_STAMINA" )
 			{
-				if ( item.type == SILVER_BREASTPIECE )
+				if ( item.type == SILVER_BREASTPIECE || item.type == SILVER_BREASTPIECE_PURITY )
 				{
 					int mod = items[item.type].attributes["EFF_STAMINA"];
 					snprintf(buf, sizeof(buf), str.c_str(), items[item.type].attributes["EFF_STAMINA_MOD"], mod);
@@ -4686,7 +4698,7 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 			}
 			else if ( conditionalAttribute == "EFF_SHIELD_THORNS" )
 			{
-				if ( item.type == SILVER_SHIELD )
+				if ( item.type == SILVER_SHIELD || item.type == SILVER_SHIELD_LIGHT )
 				{
 					int mod = items[item.type].attributes["EFF_SHIELD_THORNS"];
 					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
@@ -4714,7 +4726,7 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 			}
 			else if ( conditionalAttribute == "EFF_SMITE_RESIST" )
 			{
-				if ( item.type == SILVER_HELM )
+				if ( (item.type == SILVER_HELM || item.type == SILVER_HELM_CHAMPION) )
 				{
 					int chance = items[item.type].attributes["SILVER_ARMOR_BASE"];
 					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
@@ -4724,6 +4736,32 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 					}
 
 					snprintf(buf, sizeof(buf), str.c_str(), chance);
+				}
+			}
+			else if ( conditionalAttribute == "EFF_TRUE_BLOOD" )
+			{
+				if ( (item.type == SILVER_BREASTPIECE_PURITY) )
+				{
+					int resist = 20;
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						resist += 10 * std::min(3, abs(item.beatitude));
+					}
+
+					snprintf(buf, sizeof(buf), str.c_str(), resist);
+				}
+			}
+			else if ( conditionalAttribute == "EFF_BLOOD_WARD" )
+			{
+				if ( (item.type == CHAIN_COIF_PURITY) )
+				{
+					int resist = 20;
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						resist += 10 * std::min(3, abs(item.beatitude));
+					}
+
+					snprintf(buf, sizeof(buf), str.c_str(), resist);
 				}
 			}
 			else if ( conditionalAttribute == "EFF_HPMP_GROWTH" )
@@ -5066,6 +5104,210 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 
 				snprintf(buf, sizeof(buf), str.c_str(), valueLow, valueHigh);
 			}
+			else if ( conditionalAttribute == "EFF_BONE_BRACERS_RAZORS" )
+			{
+				Sint32 AC = item.armorGetAC(stats[player]);
+				Sint16 tmp = item.beatitude;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+				}
+				else
+				{
+					item.beatitude = 0;
+				}
+				real_t armorPierce = Entity::getDamageTableEquipmentMod(*stats[player], item, 20, 10, compendiumTooltipIntro);
+				item.beatitude = tmp;
+
+				snprintf(buf, sizeof(buf), str.c_str(), AC, (int)(armorPierce));
+			}
+			else if ( conditionalAttribute == "EFF_FIZZLE_PROTECT" )
+			{
+				int mpLoss = 50;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					mpLoss = 50 + std::min(2, abs(item.beatitude)) * 25;
+				}
+
+				snprintf(buf, sizeof(buf), str.c_str(), mpLoss);
+			}
+			else if ( conditionalAttribute == "EFF_CONDUCTION" )
+			{
+				int chance = 25;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					chance = 25 + std::min(3, abs(item.beatitude)) * 25;
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
+			}
+			else if ( conditionalAttribute == "EFF_PROJECTILE_REFLECT" )
+			{
+				int chance = 1;
+				if ( item.type == BLACKIRON_SHIELD_UNIQUE )
+				{
+					chance = std::max(1, compendiumTooltipIntro ? 0 : (stats[player]->getModifiedProficiency(PRO_SHIELD)) * 9 / 10);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
+			}
+			else if ( conditionalAttribute == "EFF_HOLY_BEAM" )
+			{
+				int chance = 1;
+				if ( item.type == SILVER_SHIELD_LIGHT )
+				{
+					chance = std::max(1, compendiumTooltipIntro ? 0 : (players[player]->mechanics.getDivineFavorPips() * 10) * 5 / 10);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
+			}
+			else if ( conditionalAttribute == "EFF_GROUNDING" )
+			{
+				int resist = 35;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					resist = 35 + std::min(3, abs(item.beatitude)) * 15;
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), resist);
+			}
+			else if ( conditionalAttribute == "EFF_INSULATION" )
+			{
+				int resist = 20;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					resist = 20 + std::min(3, abs(item.beatitude)) * 10;
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), resist);
+			}
+			else if ( conditionalAttribute == "EFF_DENDRITE_CLOAK" )
+			{
+				int DEX = items[item.type].hasAttribute("EFF_DENDRITE_CLOAK") ? items[item.type].attributes["EFF_DENDRITE_CLOAK"] : 0;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					if ( items[item.type].hasAttribute("EFF_DENDRITE_CLOAK_BONUS") )
+					{
+						DEX += abs(item.beatitude) * items[item.type].attributes["EFF_DENDRITE_CLOAK_BONUS"];
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), DEX);
+			}
+			else if ( conditionalAttribute == "EFF_GREATAXE" || conditionalAttribute == "EFF_FALSHION" )
+			{
+				int bonus = 15;
+				if ( item.type == STEEL_GREATAXE )
+				{
+					bonus = 15;
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 15 + std::min(3, abs(item.beatitude)) * 5;
+					}
+				}
+				else if ( item.type == STEEL_FALSHION )
+				{
+					bonus = 15;
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 15 + std::min(3, abs(item.beatitude)) * 5;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_LANCE" )
+			{
+				int bonus = 20;
+				if ( item.type == LANCE_SPEAR )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 20 + std::min(3, abs(item.beatitude)) * 5;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_ANELACE" )
+			{
+				int bonus = 4;
+				if ( item.type == ANELACE_SWORD )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 4 + std::min(3, abs(item.beatitude)) * 4;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_EVASION" )
+			{
+				int bonus = 15;
+				if ( item.type == LEATHER_BREASTPIECE_EVASION )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 15 + std::min(3, abs(item.beatitude)) * 5;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_DEFLECTION" )
+			{
+				int bonus = 35;
+				if ( item.type == STEEL_BREASTPIECE_DEFLECTION )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 35 + std::min(3, abs(item.beatitude)) * 15;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_FEATHER2" )
+			{
+				int bonus = 20;
+				if ( item.type == IRON_BREASTPIECE_FEATHER )
+				{
+					bonus = 20;
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 20 + std::min(3, abs(item.beatitude)) * 5;
+					}
+				}
+				else if (item.type == STEEL_BOOTS_FEATHER)
+				{
+					bonus = 10;
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 10 + std::min(3, abs(item.beatitude)) * 3;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_LOAFERS" )
+			{
+				int bonus = 1;
+				if ( item.type == LOAFERS )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						bonus = 1 + abs(item.beatitude) * 1;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonus);
+			}
+			else if ( conditionalAttribute == "EFF_XP_BONUS" )
+			{
+				int bonusPercent = 5;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					bonusPercent = 5 + std::min(45, abs(item.beatitude));
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), bonusPercent);
+			}
+			else if ( conditionalAttribute == "EFF_SCUTUM" )
+			{
+				int res = 40;
+				if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+				{
+					res = 40 + 15 * std::min(3, abs(item.beatitude));
+				}
+				int movespeed = -100 + 15 * (compendiumTooltipIntro ? 0 : stats[player]->getModifiedProficiency(PRO_SHIELD) / 100.0);
+				snprintf(buf, sizeof(buf), str.c_str(), res, movespeed);
+			}
 			else
 			{
 				snprintf(buf, sizeof(buf), str.c_str(), getItemEquipmentEffectsForIconText(conditionalAttribute).c_str());
@@ -5075,6 +5317,11 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 		{
 			Sint32 AC = item.armorGetAC(stats[player]);
 			snprintf(buf, sizeof(buf), str.c_str(), AC, getItemStatFullName("AC").c_str());
+		}
+		else if ( conditionalAttribute == "UNARMEDATK" )
+		{
+			Sint32 AC = item.armorGetAC(stats[player]);
+			snprintf(buf, sizeof(buf), str.c_str(), AC);
 		}
 		else if ( conditionalAttribute == "FOCI_MP_COST" )
 		{
@@ -5480,6 +5727,57 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 				std::string skillName = Player::SkillSheet_t::getSkillNameFromID(PRO_LEADERSHIP);
 				snprintf(buf, sizeof(buf), str.c_str(), baseBonus,
 					chanceBonus, skillName.c_str(), getItemStatShortName("CHR").c_str());
+			}
+			else if ( detailTag == "EFF_SILKEN_BOW2" )
+			{
+				int baseBonus = 10;
+				int chanceBonus = 0;
+				if ( item.type == QUILTED_GAMBESON_PACIFY )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						baseBonus = 10 + 2 * std::min(3, abs(item.beatitude));
+						if ( !compendiumTooltipIntro )
+						{
+							chanceBonus += std::min(9, (stats[player]->getModifiedProficiency(PRO_LEADERSHIP)
+								+ std::max(0, 3 * statGetCHR(stats[player], players[player]->entity))) / 10);
+						}
+
+						if ( baseBonus + chanceBonus > 25 )
+						{
+							chanceBonus -= (baseBonus + chanceBonus) - 25;
+						}
+					}
+					else
+					{
+						baseBonus = 1;
+					}
+				}
+
+				std::string skillName = Player::SkillSheet_t::getSkillNameFromID(PRO_LEADERSHIP);
+				snprintf(buf, sizeof(buf), str.c_str(), baseBonus,
+					chanceBonus, skillName.c_str(), getItemStatShortName("CHR").c_str());
+			}
+			else if ( detailTag == "EFF_CONDUCTION" )
+			{
+				int limit = 3;
+				if ( item.type == CHAIN_HAUBERK_CONDUCTION )
+				{
+					limit = 3 + std::min(abs(item.beatitude), 2);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), limit);
+			}
+			else if ( detailTag == "EFF_PROJECTILE_REFLECT" )
+			{
+				int dmg = 4;
+				if ( item.type == BLACKIRON_SHIELD_UNIQUE )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						dmg = 4 + 4 * std::min(3, abs(item.beatitude));
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), dmg);
 			}
 			else
 			{
@@ -6151,7 +6449,7 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 			if ( item.type == TOOL_WHIP )
 			{
 				int atk = (stats[player] ? statGetDEX(stats[player], players[player]->entity) : 0);
-				atk += (stats[player] ? statGetSTR(stats[player], players[player]->entity) : 0);
+				atk += ( stats[player] ? statGetSTR(stats[player], players[player]->entity) : 0);
 				atk = std::min(atk / 2, atk);
 				if ( compendiumTooltipIntro )
 				{
@@ -6161,14 +6459,20 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 			}
 			else if ( item.type == MAGICSTAFF_SCEPTER || (MAGICSTAFFS_USE_CHARGE && itemCategory(&item) == MAGICSTAFF) )
 			{
-				int atk1 = std::round((stats[player] ? statGetSTR(stats[player], players[player]->entity) : 0) * 0.25);
-				int atk2 = std::round((stats[player] ? statGetINT(stats[player], players[player]->entity) : 0) * 0.75);
+				int atk1 = std::round(((!compendiumTooltipIntro && stats[player]) ? statGetSTR(stats[player], players[player]->entity) : 0) * 0.25);
+				int atk2 = std::round(((!compendiumTooltipIntro && stats[player]) ? statGetINT(stats[player], players[player]->entity) : 0) * 0.75);
 				int atk = atk1 + atk2;
 				snprintf(buf, sizeof(buf), str.c_str(), (int)(atk * 100 * Entity::PlayerAttackMeleeStatFactor));
 			}
 			else if ( item.type == RAPIER )
 			{
-				int atk = (stats[player] ? statGetDEX(stats[player], players[player]->entity) : 0);
+				int atk = ((!compendiumTooltipIntro && stats[player]) ? statGetDEX(stats[player], players[player]->entity) : 0);
+				snprintf(buf, sizeof(buf), str.c_str(), (int)(atk * 100 * Entity::PlayerAttackMeleeStatFactor));
+			}
+			else if ( item.type == ANELACE_SWORD )
+			{
+				int atk = ((!compendiumTooltipIntro && stats[player]) ? statGetSTR(stats[player], players[player]->entity) : 0);
+				atk *= 0.5;
 				snprintf(buf, sizeof(buf), str.c_str(), (int)(atk * 100 * Entity::PlayerAttackMeleeStatFactor));
 			}
 			else if ( proficiency == PRO_RANGED )

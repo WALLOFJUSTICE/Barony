@@ -5053,8 +5053,13 @@ void actDeathGhost(Entity* my)
 			GHOSTCAM_SPAWN_ANIM++;
 			if ( GHOSTCAM_SPAWN_ANIM == 1 )
 			{
-				playSoundEntityLocal(my, 167, 128);
-				createParticleDropRising(my, 174, 1.0);
+				static Uint32 lastSfxTick[MAXPLAYERS] = {};
+				if ( (ticks - lastSfxTick[playernum]) > TICKS_PER_SECOND )
+				{
+					lastSfxTick[playernum] = ticks;
+					playSoundEntityLocal(my, 167, 128);
+					createParticleDropRising(my, 174, 1.0);
+				}
 			}
 			if ( GHOSTCAM_SPAWN_ANIM == spawnAnimationHalfway )
 			{
@@ -6594,7 +6599,7 @@ bool Player::PlayerMovement_t::isPlayerSwimming()
 
 bool Player::PlayerMovement_t::handleQuickTurn(bool useRefreshRateDelta)
 {
-	if ( !players[player.playernum]->entity || !bDoingQuickTurn )
+	if ( !players[player.playernum]->entity || !bDoingQuickTurn || player.mechanics.hudDashTime != 0 )
 	{
 		quickTurnRotation = 0.0;
 		bDoingQuickTurn = false;
@@ -6799,7 +6804,7 @@ void Player::PlayerMovement_t::handlePlayerCameraUpdate(bool useRefreshRateDelta
 	}
 
 	real_t turnMult = 1.0;
-	if ( stats[playernum]->getEffectActive(EFF_LETHARGY) )
+	if ( stats[playernum]->getEffectActive(EFF_LETHARGY) || player.mechanics.hudDashTime > 0 )
 	{
 		turnMult *= 0.25;
 	}
@@ -6856,7 +6861,7 @@ void Player::PlayerMovement_t::handlePlayerCameraUpdate(bool useRefreshRateDelta
 	}
 	else if ( stats[player.playernum]->getEffectActive(EFF_SPIN) || (stats[player.playernum]->getEffectActive(EFF_LIFT) & (1 << 7)) )
 	{
-		my->yaw += .15 * refreshRateDelta;
+		my->yaw += .1 * refreshRateDelta;
 	}
 	else if ( handleQuickTurn(useRefreshRateDelta) )
 	{
@@ -7377,6 +7382,30 @@ int Player::PlayerMovement_t::getCharacterModifiedWeight(int* customWeight, bool
 	}
 
 	real_t modifier = 1.0;
+	if ( stats[player.playernum]->breastplate && stats[player.playernum]->breastplate->type == IRON_BREASTPIECE_FEATHER )
+	{
+		if ( stats[player.playernum]->breastplate->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player.playernum]) )
+		{
+			int reduction = 20 + std::min(3, abs(stats[player.playernum]->breastplate->beatitude)) * 5;
+			modifier *= (100 - reduction) / 100.0;
+		}
+		else
+		{
+			modifier += 1;
+		}
+	}
+	if ( stats[player.playernum]->shoes && stats[player.playernum]->shoes->type == STEEL_BOOTS_FEATHER )
+	{
+		if ( stats[player.playernum]->shoes->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player.playernum]) )
+		{
+			int reduction = 10 + std::min(3, abs(stats[player.playernum]->shoes->beatitude)) * 3;
+			modifier *= (100 - reduction) / 100.0;
+		}
+		else
+		{
+			modifier += 1;
+		}
+	}
 	if ( stats[player.playernum]->getEffectActive(EFF_SPARSITY) > 0 )
 	{
 		modifier *= (100 - std::min(100, std::max(0, (int)stats[player.playernum]->getEffectActive(EFF_SPARSITY)))) / 100.0;
@@ -7529,6 +7558,12 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 		speedFactor *= 1.0 - 0.1 * std::min(5, (stats[player.playernum]->getEffectActive(EFF_MAXIMISE) & 0xF));
 	}
 
+	if ( stats[player.playernum]->shield && stats[player.playernum]->shield->type == SCUTUM && stats[player.playernum]->defending )
+	{
+		real_t reduction = std::min(1.0, std::max(0.0, 0.0 + 0.15 * stats[player.playernum]->getModifiedProficiency(PRO_SHIELD) / 100.0));
+		speedFactor *= reduction;
+	}
+
 	for ( node_t* node = stats[player.playernum]->inventory.first; node != NULL; node = node->next )
 	{
 		Item* item = (Item*)node->element;
@@ -7618,7 +7653,9 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 	}
 
 	bool cleats = false;
-	if ( stats[PLAYER_NUM]->shoes && stats[PLAYER_NUM]->shoes->type == CLEAT_BOOTS
+	bool scutum = false;
+	if ( ((stats[PLAYER_NUM]->shoes && stats[PLAYER_NUM]->shoes->type == CLEAT_BOOTS)
+		|| (stats[PLAYER_NUM]->shield && stats[PLAYER_NUM]->shield->type == SCUTUM && stats[PLAYER_NUM]->defending))
 		&& players[PLAYER_NUM]->entity && players[PLAYER_NUM]->entity->effectShapeshift == NOTHING )
 	{
 		cleats = true;
@@ -7626,6 +7663,7 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 		{
 			movementDrag = 0.85;
 		}
+		scutum = (stats[PLAYER_NUM]->shield && stats[PLAYER_NUM]->shield->type == SCUTUM && stats[PLAYER_NUM]->defending);
 	}
 
 	static std::map<int, real_t> dragToSpeedFactor =
@@ -7794,7 +7832,7 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 			}
 			messagePlayer(0, MESSAGE_DEBUG, "New: %.3f | Old: %.3f | (%+.3f)", speedFactor, speedFactorOld, 100.0 * ((speedFactor / speedFactorOld) - 1.0));
 		}
-		if ( stats[PLAYER_NUM]->getEffectActive(EFF_DASH) )
+		if ( stats[PLAYER_NUM]->getEffectActive(EFF_DASH) || players[PLAYER_NUM]->mechanics.hudDashTime > 0 )
 		{
 			PLAYER_VELX += my->monsterKnockbackVelocity * cos(my->monsterKnockbackTangentDir) * refreshRateDelta;
 			PLAYER_VELY += my->monsterKnockbackVelocity * sin(my->monsterKnockbackTangentDir) * refreshRateDelta;
@@ -7811,8 +7849,8 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 		}
 		else if ( stats[PLAYER_NUM]->getEffectActive(EFF_KNOCKBACK) )
 		{
-			PLAYER_VELX += my->monsterKnockbackVelocity * cos(my->monsterKnockbackTangentDir) * refreshRateDelta;
-			PLAYER_VELY += my->monsterKnockbackVelocity * sin(my->monsterKnockbackTangentDir) * refreshRateDelta;
+			PLAYER_VELX += my->monsterKnockbackVelocity * cos(my->monsterKnockbackTangentDir) * refreshRateDelta * (cleats ? 0.25 : 1.0);
+			PLAYER_VELY += my->monsterKnockbackVelocity * sin(my->monsterKnockbackTangentDir) * refreshRateDelta * (cleats ? 0.25 : 1.0);
 			real_t rate = 0.95;
 			if ( movementDrag > 0.8 )
 			{
@@ -7862,10 +7900,29 @@ void Player::PlayerMovement_t::handlePlayerMovement(bool useRefreshRateDelta)
 		speedFactor *= refreshRateDelta;
 
 		real_t defendPenalty = (stats[PLAYER_NUM]->defending || stats[PLAYER_NUM]->sneaking == 1) ? 1.0 : 0.0;
-		if ( stats[PLAYER_NUM]->sneaking == 1 && !stats[PLAYER_NUM]->defending && stats[PLAYER_NUM]->type == GREMLIN )
+		if ( stats[PLAYER_NUM]->sneaking == 1 && !stats[PLAYER_NUM]->defending )
 		{
-			defendPenalty = 0.5;
+			if ( stats[PLAYER_NUM]->type == GREMLIN )
+			{
+				defendPenalty = 0.5;
+			}
+
+			if ( stats[PLAYER_NUM]->cloak
+				&& (stats[PLAYER_NUM]->cloak->type == CLOAK_DENDRITE
+					|| stats[PLAYER_NUM]->cloak->type == CLOAK_DENDRITE_SPIRITS
+					|| stats[PLAYER_NUM]->cloak->type == CLOAK_DENDRITE_STEALTH) )
+			{
+				if ( stats[PLAYER_NUM]->cloak->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[PLAYER_NUM]) )
+				{
+				}
+				else
+				{
+					// cursed
+					defendPenalty += 5 * abs(stats[PLAYER_NUM]->cloak->beatitude);
+				}
+			}
 		}
+
 		if ( stats[PLAYER_NUM]->defending && !stats[PLAYER_NUM]->sneaking 
 			&& stats[PLAYER_NUM]->shield && itemTypeIsFoci(stats[PLAYER_NUM]->shield->type) )
 		{
@@ -8011,7 +8068,12 @@ void Player::PlayerMovement_t::handlePlayerCameraPosition(bool useRefreshRateDel
 			cameraSetpointZ -= 0.5; // float a little higher.
 		}
 
-		if ( playerRace == CREATURE_IMP && my->z == -4.5 )
+		if ( stats[PLAYER_NUM]->getEffectActive(EFF_CAMOUFLAGED) && my->isInvisible() )
+		{
+			cameraSetpointZ += 3.0;
+			players[player.playernum]->worldUI.modifiedTooltipDrawHeight = 3.0;
+		}
+		else if ( playerRace == CREATURE_IMP && my->z == -4.5 )
 		{
 			cameraSetpointZ += 1;
 		}
@@ -10633,7 +10695,7 @@ void actPlayer(Entity* my)
 	Entity* additionalLimb = nullptr;
 	Entity* torso = nullptr;
 	node_t* node;
-	int i, bodypart;
+	int bodypart;
 	double dist = 0;
 	bool wearingring = false;
 	bool levitating = false;
@@ -11384,6 +11446,55 @@ void actPlayer(Entity* my)
 			}
 		}
 
+		if ( PLAYER_ALIVETIME >= 50 && multiplayer != CLIENT )
+		{
+			int found = -1;
+			bool messageAll = false;
+			if ( stats[PLAYER_NUM]->helmet && (stats[PLAYER_NUM]->helmet->type == HAT_FELT || stats[PLAYER_NUM]->helmet->type == HAT_FELT_DUNCE) )
+			{
+				if ( players[PLAYER_NUM]->mechanics.feltHatTingle <= 1 )
+				{
+					messageAll = players[PLAYER_NUM]->mechanics.feltHatTingle == 0 ? true : false;
+					players[PLAYER_NUM]->mechanics.feltHatTingle = 2;
+					for ( node = map.creatures->first; node != nullptr; node = node->next ) //Herx is in the creature list, so only search that.
+					{
+						Entity* entity = (Entity*)node->element;
+						if ( entity )
+						{
+							if ( entity->getRace() == SHOPKEEPER )
+							{
+								found = PLAYER_NUM;
+								break;
+							}
+						}
+					}
+				}
+			}
+			else
+			{
+				if ( players[PLAYER_NUM]->mechanics.feltHatTingle == 2 )
+				{
+					players[PLAYER_NUM]->mechanics.feltHatTingle = 1;
+				}
+			}
+
+			if ( found >= 0 )
+			{
+				playSoundEntity(players[found]->entity, 242 + local_rng.rand() % 2, 64);
+				for ( int i = 0; i < MAXPLAYERS; ++i )
+				{
+					if ( i == found )
+					{
+						messagePlayerColor(i, MESSAGE_WORLD, makeColorRGB(255, 255, 0), Language::get(7476));
+					}
+					else if ( messageAll )
+					{
+						messagePlayerColor(i, MESSAGE_WORLD, makeColorRGB(255, 255, 0), Language::get(7475), stats[found]->name);
+					}
+				}
+			}
+		}
+
 		if ( PLAYER_NUM == clientnum ) // specifically the host - in splitscreen we only process this once for all players.
 		{
 			if ( PLAYER_ALIVETIME == 300 && gameModeManager.currentMode == GameModeManager_t::GameModes::GAME_MODE_DEFAULT )
@@ -11393,6 +11504,7 @@ void actPlayer(Entity* my)
 				//auto screenshot_path = setSaveGameFileName(multiplayer == SINGLE, SaveFileType::SCREENSHOT);
 				//takeScreenshot(screenshot_path.c_str());
 			}
+
 			if ( !strcmp(map.name, "Boss") )
 			{
 				if ( !my->skill[29] && PLAYER_ALIVETIME > 5 ) // herx's sprite isn't init on the first entity tick, so wait a little.
@@ -11654,6 +11766,11 @@ void actPlayer(Entity* my)
 
 		if ( players[PLAYER_NUM]->isLocalPlayer() )
 		{
+			if ( players[PLAYER_NUM]->mechanics.hudDashTime > 0 )
+			{
+				--players[PLAYER_NUM]->mechanics.hudDashTime;
+			}
+
 			// sharur the talking mace
 			if ( stats[PLAYER_NUM]->weapon )
 			{
@@ -12460,6 +12577,79 @@ void actPlayer(Entity* my)
 		freezeLimbMovements = true;
 	}
 
+	bool shrubbed = false;
+	if ( players[PLAYER_NUM]->isLocalPlayer() || multiplayer == SERVER )
+	{
+		int x = std::min(std::max<unsigned int>(1, my->x / 16), map.width - 2);
+		int y = std::min(std::max<unsigned int>(1, my->y / 16), map.height - 2);
+
+		shrubbed = stats[PLAYER_NUM]->cloak && stats[PLAYER_NUM]->cloak->type == CLOAK_DENDRITE_STEALTH
+			&& playerRace != RAT
+			&& playerRace != SPIDER
+			&& playerRace != CREATURE_IMP
+			&& playerRace != SPIDER
+			&& stats[PLAYER_NUM]->sneaking && !stats[PLAYER_NUM]->defending
+			&& !players[PLAYER_NUM]->movement.isPlayerSwimming()
+			&& map.tiles[y * MAPLAYERS + x * MAPLAYERS * map.height]
+			&& PLAYER_ATTACK == 0;
+
+		if ( multiplayer != CLIENT )
+		{
+			if ( shrubbed && !stats[PLAYER_NUM]->getEffectActive(EFF_CAMOUFLAGED) )
+			{
+				if ( abs(PLAYER_VELX) > 0.05 || abs(PLAYER_VELY) > 0.05 )
+				{
+					players[PLAYER_NUM]->mechanics.camouflageBrokenTicks = std::max((Uint32)TICKS_PER_SECOND, players[PLAYER_NUM]->mechanics.camouflageBrokenTicks);
+				}
+			}
+
+			if ( players[PLAYER_NUM]->mechanics.camouflageBrokenTicks > 0 )
+			{
+				--players[PLAYER_NUM]->mechanics.camouflageBrokenTicks;
+			}
+			if ( shrubbed 
+				&& players[PLAYER_NUM]->mechanics.sneakTicks > 0 && (::ticks - players[PLAYER_NUM]->mechanics.sneakTicks >= 2 * TICKS_PER_SECOND)
+				&& players[PLAYER_NUM]->mechanics.camouflageBrokenTicks == 0 )
+			{
+				if ( !stats[PLAYER_NUM]->getEffectActive(EFF_CAMOUFLAGED) )
+				{
+					my->setEffect(EFF_CAMOUFLAGED, true, 0, false);
+					messagePlayerColor(PLAYER_NUM, MESSAGE_STATUS, makeColorRGB(0, 255, 0), Language::get(7472));
+					//spawnPoof(my->x, my->y, 0, 1.0, true);
+					createParticleFociDark(my, SPELL_NONE, true);
+					playSoundEntity(my, 912, 128);
+
+					for ( node_t* node = map.creatures->first; node != nullptr; node = node->next )
+					{
+						Entity* entity2 = (Entity*)node->element;
+						if ( !entity2 ) { continue; }
+						if ( entity2->behavior == &actMonster )
+						{
+							if ( ((Uint32)entity2->monsterTarget == my->getUID()) )
+							{
+								entity2->monsterReleaseAttackTarget(false);
+							}
+						}
+					}
+				}
+			}
+			else
+			{
+				if ( stats[PLAYER_NUM]->getEffectActive(EFF_CAMOUFLAGED) )
+				{
+					my->setEffect(EFF_CAMOUFLAGED, false, 0, false);
+					spawnPoof(my->x, my->y, 0, 1.0, true);
+					playSoundEntity(my, 512, 128);
+				}
+			}
+		}
+
+		if ( !stats[PLAYER_NUM]->getEffectActive(EFF_CAMOUFLAGED) || !my->isInvisible() )
+		{
+			shrubbed = false;
+		}
+	}
+
 	// invisibility
 	if ( !intro )
 	{
@@ -12472,14 +12662,21 @@ void actPlayer(Entity* my)
 					my->flags[INVISIBLE] = true;
 					serverUpdateEntityFlag(my, INVISIBLE);
 				}
-				if ( !my->flags[INVISIBLE_DITHER] )
+
+				bool dither = true;
+				if ( shrubbed )
 				{
-					my->flags[INVISIBLE_DITHER] = true;
+					dither = false;
+				}
+				if ( my->flags[INVISIBLE_DITHER] != dither )
+				{
+					my->flags[INVISIBLE_DITHER] = dither;
 					serverUpdateEntityFlag(my, INVISIBLE_DITHER);
 				}
 				my->flags[BLOCKSIGHT] = false;
 				if ( multiplayer != CLIENT )
 				{
+					int i = 0;
 					for ( i = 0, node = my->children.first; node != NULL; node = node->next, ++i )
 					{
 						if ( i == 0 )
@@ -12494,7 +12691,7 @@ void actPlayer(Entity* my)
 						if ( !entity->flags[INVISIBLE] )
 						{
 							entity->flags[INVISIBLE] = true;
-							entity->flags[INVISIBLE_DITHER] = true;
+							entity->flags[INVISIBLE_DITHER] = dither;
 							serverUpdateEntityBodypart(my, i);
 						}
 					}
@@ -12515,6 +12712,7 @@ void actPlayer(Entity* my)
 				my->flags[BLOCKSIGHT] = true;
 				if ( multiplayer != CLIENT )
 				{
+					int i = 0;
 					for (i = 0, node = my->children.first; node != NULL; node = node->next, i++)
 					{
 						if ( i == 0 )
@@ -13960,7 +14158,7 @@ void actPlayer(Entity* my)
 
 	if (multiplayer != CLIENT)
 	{
-		for (i = 0; i < MAXPLAYERS; i++)
+		for ( int i = 0; i < MAXPLAYERS; i++)
 		{
 			if ( (i == 0 && selectedEntity[0] == my) 
 				|| (client_selected[i] == my)
@@ -14076,6 +14274,18 @@ void actPlayer(Entity* my)
 					range_bonus += fociCastRange;
 				}
 				break;
+			case 11:
+				light_type = "magic_foci_idle_dark";
+				if ( stats[PLAYER_NUM]->defending ) {
+					range_bonus += -1;
+				}
+				break;
+			case 12:
+				light_type = "magic_foci_idle_light";
+				if ( stats[PLAYER_NUM]->defending ) {
+					range_bonus += -1;
+				}
+				break;
             }
         } else { // multiplayer != CLIENT
             if (stats[PLAYER_NUM]->shield && showEquipment && isHumanoid) {
@@ -14145,6 +14355,20 @@ void actPlayer(Entity* my)
 					light_type = "magic_foci_idle_light";
 					if ( stats[PLAYER_NUM]->defending ) {
 						range_bonus += fociCastRange;
+					}
+				}
+				else if ( stats[PLAYER_NUM]->shield->type == BLACKIRON_SHIELD_UNIQUE )
+				{
+					light_type = "magic_foci_idle_dark";
+					if ( stats[PLAYER_NUM]->defending ) {
+						range_bonus += -1;
+					}
+				}
+				else if ( stats[PLAYER_NUM]->shield->type == SILVER_SHIELD_LIGHT )
+				{
+					light_type = "magic_foci_idle_light";
+					if ( stats[PLAYER_NUM]->defending ) {
+						range_bonus += -1;
 					}
 				}
                 else if (players[PLAYER_NUM]->isLocalPlayer()) {
@@ -14364,6 +14588,7 @@ void actPlayer(Entity* my)
 				{
 					// remove body parts
 					node_t* nextnode;
+					int i = 0;
 					for ( node = my->children.first, i = 0; node != NULL; node = nextnode, i++ )
 					{
 						nextnode = node->next;
@@ -15395,7 +15620,7 @@ void actPlayer(Entity* my)
 				players[PLAYER_NUM]->compendiumProgress.playerEquipSlotTime[(int)(itemslots[slot]->type)]++;
 			}
 		}
-		for ( node_t* node = stats[PLAYER_NUM]->FOLLOWERS.first; node != nullptr; node = node->next, ++i )
+		for ( node_t* node = stats[PLAYER_NUM]->FOLLOWERS.first; node != nullptr; node = node->next )
 		{
 			Entity* follower = nullptr;
 			if ( (Uint32*)node->element )
@@ -15910,6 +16135,12 @@ void actPlayer(Entity* my)
 									if ( tempNode )
 									{
 										Entity* foot = (Entity*)tempNode->element;
+										Entity* cloak = nullptr;
+										if ( node_t* tempNode2 = list_Node(&my->children, 8) )
+										{
+											cloak = (Entity*)tempNode2->element;
+										}
+
 										if ( playerRace == TROLL )
 										{
 											playSoundEntityLocal(my, my->getMonsterFootstepSound(MONSTER_FOOTSTEP_STOMP, foot->sprite), 32);
@@ -15917,6 +16148,18 @@ void actPlayer(Entity* my)
 										else if ( playerRace == SPIDER || playerRace == RAT || playerRace == CREATURE_IMP )
 										{
 											// no sound.
+										}
+										else if ( cloak && cloak->sprite == 2720 && !cloak->flags[INVISIBLE] )
+										{
+											// shrub
+											if ( local_rng.rand() % 20 == 0 )
+											{
+												playSoundEntityLocal(my, 752 + local_rng.rand() % 2, 64);
+											}
+											else
+											{
+												playSoundEntityLocal(my, 754 + local_rng.rand() % 2, 64);
+											}
 										}
 										else
 										{
@@ -15938,6 +16181,11 @@ void actPlayer(Entity* my)
 									if ( tempNode )
 									{
 										Entity* foot = (Entity*)tempNode->element;
+										Entity* cloak = nullptr;
+										if ( node_t* tempNode2 = list_Node(&my->children, 8) )
+										{
+											cloak = (Entity*)tempNode2->element;
+										}
 										if ( playerRace == TROLL )
 										{
 											playSoundEntityLocal(my, my->getMonsterFootstepSound(MONSTER_FOOTSTEP_STOMP, foot->sprite), 32);
@@ -15945,6 +16193,11 @@ void actPlayer(Entity* my)
 										else if ( playerRace == SPIDER || playerRace == RAT || playerRace == CREATURE_IMP )
 										{
 											// no sound.
+										}
+										else if ( cloak && cloak->sprite == 2720 && !cloak->flags[INVISIBLE] )
+										{
+											// shrub
+											playSoundEntityLocal(my, 754 + local_rng.rand() % 2, 64);
 										}
 										else
 										{
@@ -16592,7 +16845,9 @@ void actPlayer(Entity* my)
 						if ( (torsoModel >= items[SHAWL].index && torsoModel < items[SHAWL].index + items[SHAWL].variations)
 							|| (torsoModel >= items[SHAWL].indexShort && torsoModel < items[SHAWL].indexShort + items[SHAWL].variations)
 							|| (torsoModel >= items[IRON_PAULDRONS].index && torsoModel < items[IRON_PAULDRONS].index + items[IRON_PAULDRONS].variations)
-							|| (torsoModel >= items[IRON_PAULDRONS].indexShort && torsoModel < items[IRON_PAULDRONS].indexShort + items[IRON_PAULDRONS].variations) )
+							|| (torsoModel >= items[IRON_PAULDRONS].indexShort && torsoModel < items[IRON_PAULDRONS].indexShort + items[IRON_PAULDRONS].variations)
+							|| (torsoModel >= items[IRON_PAULDRONS_GLADIATOR].index && torsoModel < items[IRON_PAULDRONS_GLADIATOR].index + items[IRON_PAULDRONS_GLADIATOR].variations)
+							|| (torsoModel >= items[IRON_PAULDRONS_GLADIATOR].indexShort && torsoModel < items[IRON_PAULDRONS_GLADIATOR].indexShort + items[IRON_PAULDRONS_GLADIATOR].variations) )
 						{
 							torsoCovering = torsoModel;
 							entity->setDefaultPlayerModel(PLAYER_NUM, playerRace, LIMB_HUMANOID_TORSO, my->sprite);
@@ -17109,7 +17364,7 @@ void actPlayer(Entity* my)
 						if ( my->isInvisible() && stats[PLAYER_NUM]->weapon )
 						{
 							entity->flags[INVISIBLE] = true;
-							entity->flags[INVISIBLE_DITHER] = true;
+							entity->flags[INVISIBLE_DITHER] = shrubbed ? false : true;
 						}
 					}
 
@@ -17194,7 +17449,7 @@ void actPlayer(Entity* my)
 						if ( my->isInvisible() && stats[PLAYER_NUM]->shield )
 						{
 							entity->flags[INVISIBLE] = true;
-							entity->flags[INVISIBLE_DITHER] = true;
+							entity->flags[INVISIBLE_DITHER] = shrubbed ? false : true;
 						}
 					}
 					if ( multiplayer == SERVER )
@@ -17254,7 +17509,13 @@ void actPlayer(Entity* my)
 						entity->sprite = itemModel(stats[PLAYER_NUM]->cloak);
 					}
 
-					if ( my->isInvisible() && stats[PLAYER_NUM]->cloak )
+					if ( shrubbed )
+					{
+						entity->sprite = 2720;
+						entity->flags[INVISIBLE] = false;
+						entity->flags[INVISIBLE_DITHER] = false;
+					}
+					else if ( my->isInvisible() && stats[PLAYER_NUM]->cloak )
 					{
 						entity->flags[INVISIBLE] = true;
 						entity->flags[INVISIBLE_DITHER] = true;
@@ -17333,6 +17594,22 @@ void actPlayer(Entity* my)
 				entity->y -= sin(my->yaw);
 				entity->yaw += PI / 2;
 				my->setHumanoidLimbOffset(entity, playerRace, LIMB_HUMANOID_CLOAK);
+
+				if ( entity->sprite == 2720 )
+				{
+					entity->scalex = 1.01 + 0.004 * sin(PI * (::ticks % 200) / 100.0);
+					entity->scaley = 1.01 + 0.004 * sin(PI * (::ticks % 200) / 100.0);
+
+					entity->x = my->x;
+					entity->y = my->y;
+					entity->roll *= 0.25;
+					entity->roll -= sin((normaliseAngle2PI(my->pitch))) * PI / 32;
+					entity->focalx = 0;
+					entity->focaly = 0;
+					entity->focalz = 0;
+					entity->z = 8;
+					shrubbed = true;
+				}
 				break;
 				// helm
 			case 9:
@@ -17363,7 +17640,7 @@ void actPlayer(Entity* my)
 							if ( my->isInvisible() )
 							{
 								entity->flags[INVISIBLE] = true;
-								entity->flags[INVISIBLE_DITHER] = true;
+								entity->flags[INVISIBLE_DITHER] = shrubbed ? false : true;
 							}
 						}
 						else if ( playerRace == DRYAD && stats[PLAYER_NUM]->getEffectActive(EFF_GROWTH) >= 2 )
@@ -17380,7 +17657,7 @@ void actPlayer(Entity* my)
 							if ( my->isInvisible() )
 							{
 								entity->flags[INVISIBLE] = true;
-								entity->flags[INVISIBLE_DITHER] = true;
+								entity->flags[INVISIBLE_DITHER] = shrubbed ? false : true;
 							}
 						}
 						else
@@ -17396,7 +17673,7 @@ void actPlayer(Entity* my)
 					if ( my->isInvisible() && stats[PLAYER_NUM]->helmet )
 					{
 						entity->flags[INVISIBLE] = true;
-						entity->flags[INVISIBLE_DITHER] = true;
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : true;
 					}
 
 					if ( multiplayer == SERVER )
@@ -17614,7 +17891,7 @@ void actPlayer(Entity* my)
 					if ( my->isInvisible() && stats[PLAYER_NUM]->mask )
 					{
 						entity->flags[INVISIBLE] = true;
-						entity->flags[INVISIBLE_DITHER] = true;
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : true;
 					}
 
 					if ( stats[PLAYER_NUM]->mask != NULL )
@@ -17797,7 +18074,7 @@ void actPlayer(Entity* my)
 						entity->pitch = 0.15;
 
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 
 						entity->sprite = 2041;
 						switch ( my->sprite )
@@ -17901,7 +18178,7 @@ void actPlayer(Entity* my)
 						entity->z += limbs[playerRace][12][2];
 
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 
 						entity->sprite = (my->sprite == 1963 || my->sprite == 1992) ? 1979 : 1980;
 
@@ -17966,7 +18243,7 @@ void actPlayer(Entity* my)
 						entity->z += limbs[playerRace][12][2];
 
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 
 						entity->sprite = 2006;
 
@@ -18024,7 +18301,7 @@ void actPlayer(Entity* my)
 					else if ( playerRace == INSECTOID || playerRace == CREATURE_IMP )
 					{
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 						if ( playerRace == INSECTOID )
 						{
 							if ( stats[PLAYER_NUM]->sex == FEMALE )
@@ -18146,7 +18423,7 @@ void actPlayer(Entity* my)
 						entity->z += limbs[playerRace][14][2];
 
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 
 						entity->sprite = (my->sprite == 1963 || my->sprite == 1992) ? 1981 : 1982;
 
@@ -18170,7 +18447,7 @@ void actPlayer(Entity* my)
 						entity->z += limbs[playerRace][14][2];
 
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 
 						entity->sprite = 2007;
 
@@ -18184,7 +18461,7 @@ void actPlayer(Entity* my)
 					else if ( playerRace == INSECTOID || playerRace == CREATURE_IMP )
 					{
 						entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-						entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+						entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 						if ( playerRace == INSECTOID )
 						{
 							if ( stats[PLAYER_NUM]->sex == FEMALE )
@@ -18240,7 +18517,7 @@ void actPlayer(Entity* my)
 						{
 							entity->sprite = torsoCovering;
 							entity->flags[INVISIBLE] = my->flags[INVISIBLE];
-							entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+							entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 						}
 						else
 						{
@@ -18429,7 +18706,7 @@ void actPlayer(Entity* my)
 						if ( shieldSpriteAllowedImpForm(entity->sprite) )
 						{
 							entity->flags[INVISIBLE] = my->flags[INVISIBLE]; // show spellbooks
-							entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+							entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 						}
 					}
 					else if ( playerRace == CREATURE_IMP && bodypart == 6 )
@@ -18437,7 +18714,7 @@ void actPlayer(Entity* my)
 						if ( weaponSpriteAllowedImpForm(entity->sprite) && !(PLAYER_ATTACK == MONSTER_POSE_MAGIC_WINDUP2) )
 						{
 							entity->flags[INVISIBLE] = my->flags[INVISIBLE]; // show magicstaffs
-							entity->flags[INVISIBLE_DITHER] = entity->flags[INVISIBLE];
+							entity->flags[INVISIBLE_DITHER] = shrubbed ? false : entity->flags[INVISIBLE];
 						}
 						if ( multiplayer != CLIENT && !stats[PLAYER_NUM]->weapon )
 						{
@@ -18508,8 +18785,6 @@ void Entity::playerShakeGrowthHelmet()
 // client function
 void actPlayerLimb(Entity* my)
 {
-	int i;
-
 	Entity* parent = uidToEntity(my->parent);
 
 	if ( multiplayer == CLIENT )
@@ -18539,7 +18814,7 @@ void actPlayerLimb(Entity* my)
 
 	if ( parent && multiplayer != CLIENT )
 	{
-		for ( i = 0; i < MAXPLAYERS; i++ )
+		for ( int i = 0; i < MAXPLAYERS; i++ )
 		{
 			if ( inrange[i] )
 			{
@@ -18693,6 +18968,16 @@ void actPlayerLimb(Entity* my)
 		|| my->sprite == items[TOOL_FOCI_LIGHT_SANCTUARY].index )
 	{
 		players[my->skill[2]]->entity->skill[1] = 10;
+		my->skill[4] = 1; // lets us know that this is indeed the off-hand item (shield)
+	}
+	else if ( my->sprite == items[BLACKIRON_SHIELD_UNIQUE].index )
+	{
+		players[my->skill[2]]->entity->skill[1] = 11;
+		my->skill[4] = 1; // lets us know that this is indeed the off-hand item (shield)
+	}
+	else if ( my->sprite == items[SILVER_SHIELD_LIGHT].index )
+	{
+		players[my->skill[2]]->entity->skill[1] = 12;
 		my->skill[4] = 1; // lets us know that this is indeed the off-hand item (shield)
 	}
 	else {

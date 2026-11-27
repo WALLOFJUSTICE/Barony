@@ -1148,7 +1148,8 @@ real_t getBonusFromCasterOfSpellElement(Entity* caster, Stat* casterStats, spell
 				}
 			}
 		}
-		if ( casterStats->weapon && items[casterStats->weapon->type].category == MAGICSTAFF )
+		if ( casterStats->weapon 
+			&& (items[casterStats->weapon->type].category == MAGICSTAFF) )
 		{
 			if ( items[casterStats->weapon->type].hasAttribute("EFF_SKILL_MAGICSTAFF") )
 			{
@@ -1188,6 +1189,13 @@ real_t getBonusFromCasterOfSpellElement(Entity* caster, Stat* casterStats, spell
 					hatBonus *= 2;
 				}
 				bonus += hatBonus;
+			}
+			else if ( casterStats->helmet->type == SILVER_HELM_CHAMPION )
+			{
+				if ( spellSkillID == PRO_THAUMATURGY )
+				{
+					bonus += Entity::getDamageTableEquipmentMod(*casterStats, *casterStats->helmet, 0.25, 0.25);
+				}
 			}
 			else if ( casterStats->helmet->type == HAT_HEADDRESS )
 			{
@@ -1233,6 +1241,25 @@ real_t getBonusFromCasterOfSpellElement(Entity* caster, Stat* casterStats, spell
 		{
 			bonus += 0.25 * effectStrength;
 		}*/
+		if ( spellID == SPELL_LIGHTNING || spellID == SPELL_LIGHTNING_BOLT || spellID == SPELL_LIGHTNING_NEXUS
+			|| spellID == SPELL_FOCI_ARCS
+			|| spellID == SPELL_FOCI_STATIC_ARCS
+			|| spellID == SPELL_ARC_LIGHTNING )
+		{
+			real_t lightningMultiplier = 0.0;
+			if ( casterStats->gloves && casterStats->gloves->type == CHAIN_GLOVES_GROUNDING )
+			{
+				if ( casterStats->gloves->beatitude >= 0 || shouldInvertEquipmentBeatitude(casterStats) )
+				{
+					lightningMultiplier += (std::min(0.8, 0.35 + 0.15 * abs(casterStats->gloves->beatitude)));
+				}
+				else
+				{
+					lightningMultiplier -= 0.5 + 0.5 * abs(casterStats->gloves->beatitude); // cursed
+				}
+			}
+			bonus += lightningMultiplier;
+		}
 
 		if ( casterStats->type == SALAMANDER )
 		{

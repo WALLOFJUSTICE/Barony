@@ -1398,7 +1398,7 @@
 			"name_unidentified": "grease ball"
 		},
 		"branch_staff": {
-			"name_identified": "branch staff",
+			"name_identified": "branch staff of poison",
 			"name_unidentified": "branch staff"
 		},
 		"branch_bow": {
@@ -1714,8 +1714,8 @@
 			"name_unidentified": "lance"
 		},
 		"steel_falshion": {
-			"name_identified": "steel falshion",
-			"name_unidentified": "steel falshion"
+			"name_identified": "steel falchion",
+			"name_unidentified": "steel falchion"
 		},
 		"steel_greataxe": {
 			"name_identified": "steel greataxe",
@@ -2196,6 +2196,126 @@
 		"tool_compact_magic_scrap": {
             "name_identified": "condensed magic scrap",
             "name_unidentified": "condensed magic scrap"
+        },
+		"artifact_orb_white": {
+            "name_identified": "white mystic orb",
+            "name_unidentified": "white mystic orb"
+        },
+        "artifact_orb_black": {
+            "name_identified": "black mystic orb",
+            "name_unidentified": "black mystic orb"
+        },
+		"leather_breastpiece_evasion": {
+			"name_identified": "leather breastpiece of evasion",
+            "name_unidentified": "leather breastpiece"
+		},
+		"iron_breastpiece_feather": {
+			"name_identified": "iron breastpiece of feather",
+            "name_unidentified": "iron breastpiece"
+		},
+		"steel_breastpiece_deflection": {
+			"name_identified": "steel breastpiece of deflection",
+            "name_unidentified": "steel breastpiece"
+		},
+		"bone_breastpiece_spikes": {
+			"name_identified": "bone breastpiece of spikes",
+            "name_unidentified": "bone breastpiece"
+		},
+		"bone_bracers_razors": {
+			"name_identified": "bone bracers of razors",
+            "name_unidentified": "bone bracers"
+		},
+		"blackiron_breastpiece_action": {
+			"name_identified": "blackiron breastpiece of free action",
+            "name_unidentified": "blackiron breastpiece"
+		},
+		"blackiron_shield_unique": {
+			"name_identified": "blackiron shield of returning night",
+            "name_unidentified": "blackiron shield"
+		},
+		"blackiron_helm_unique": {
+			"name_identified": "blackiron helm of ???",
+            "name_unidentified": "blackiron helm"
+		},
+		"silver_breastpiece_purity": {
+			"name_identified": "silver breastpiece of nobility",
+            "name_unidentified": "silver breastpiece"
+		},
+		"silver_shield_light": {
+			"name_identified": "silver shield of eternal light",
+            "name_unidentified": "silver shield"
+		},
+		"silver_helm_champion": {
+			"name_identified": "silver helm of champions",
+            "name_unidentified": "silver helm"
+		},
+		"quilted_cap_thinking": {
+			"name_identified": "quilted cap of thinking",
+            "name_unidentified": "quilted cap"
+		},
+		"quilted_gloves_insulation": {
+			"name_identified": "quilted gloves of insulation",
+            "name_unidentified": "quilted gloves"
+		},
+		"quilted_gambeson_pacify": {
+			"name_identified": "quilted gambeson of pacification",
+            "name_unidentified": "quilted gambeson"
+		},
+		"quilted_boots_charging": {
+			"name_identified": "quilted boots of charging",
+            "name_unidentified": "quilted boots"
+		},
+		"chain_coif_purity": {
+			"name_identified": "chain coif of purity",
+            "name_unidentified": "chain coif"
+		},
+		"chain_gloves_grounding": {
+			"name_identified": "chain gloves of grounding",
+            "name_unidentified": "chain gloves"
+		},
+		"chain_hauberk_conduction": {
+			"name_identified": "chain hauberk of conduction",
+            "name_unidentified": "chain hauberk"
+		},
+		"iron_pauldrons_gladiator": {
+			"name_identified": "gladiator's pauldrons",
+            "name_unidentified": "iron pauldrons"
+		},
+		"cloak_dendrite_stealth": {
+			"name_identified": "dendrite cloak of camouflage",
+            "name_unidentified": "dendrite cloak"
+		},
+		"cloak_dendrite_spirits": {
+			"name_identified": "dendrite cloak of spirits",
+            "name_unidentified": "dendrite cloak"
+		},
+		"branch_staff_infected": {
+			"name_identified": "infected branch staff",
+            "name_unidentified": "branch staff"
+		},
+		"blackiron_dart_frenzy": {
+			"name_identified": "blackiron dart of frenzy",
+            "name_unidentified": "blackiron dart"
+		},
+		"blackiron_mace_dizzying": {
+			"name_identified": "blackiron mace of dizzying",
+            "name_unidentified": "blackiron mace"
+		},
+		"blackiron_axe_static": {
+			"name_identified": "blackiron axe of ???",
+            "name_unidentified": "blackiron axe"
+		},
+		"branch_staff_static": {
+			"name_identified": "branch staff of static",
+			"name_unidentified": "branch staff"
+		},
+		"branch_staff_push": {
+			"name_identified": "branch staff of wind",
+			"name_unidentified": "branch staff"
+		},
+		"hat_felt_dunce": {
+            "name_identified": "felt hat of unintelligence",
+            "name_unidentified": "felt hat"
         }
     },
 	"spell_names": {
@@ -2849,6 +2969,15 @@
 		},
 		"spell_stare_beam": {
 			"name": "Eternals Gaze"
+		},
+		"spell_poison_touch": {
+			"name": "Poison Touch"
+		},
+		"spell_static_touch": {
+			"name": "Static Touch"
+		},
+		"spell_wind_touch": {
+			"name": "Wind Touch"
 		}
     }
 }
