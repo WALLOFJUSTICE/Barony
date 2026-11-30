@@ -2620,6 +2620,7 @@ void actThrown(Entity* my)
 				{
 					bool alertTarget = hit.entity->monsterAlertBeforeHit(parent);
 					bool targetHealed = false;
+					bool alertAllies = true;
 
 					if ( disableAlertBlindStatus )
 					{
@@ -2627,6 +2628,15 @@ void actThrown(Entity* my)
 						if ( hitstats->getEffectActive(EFF_BLIND) || hitstats->getEffectActive(EFF_DUSTED) )
 						{
 							hit.entity->monsterReleaseAttackTarget();
+						}
+					}
+
+					if ( parent && parent->behavior == &actMonster && parent->getRace() == SALAMANDER && hitstats->type == SALAMANDER )
+					{
+						if ( parent->checkFriend(hit.entity) )
+						{
+							alertTarget = false;
+							alertAllies = false;
 						}
 					}
 
@@ -2648,7 +2658,6 @@ void actThrown(Entity* my)
 						}
 					}
 
-					bool alertAllies = true;
 					if ( parent->behavior == &actPlayer || parent->monsterAllyIndex != -1 )
 					{
 						if ( hit.entity->behavior == &actPlayer || (hit.entity->behavior == &actMonster && hit.entity->monsterAllyIndex != -1) )

@@ -13994,6 +13994,14 @@ fireagain:
 				{
 					bool alertTarget = hit.entity->monsterAlertBeforeHit(this);
 
+					if ( behavior == &actMonster && myStats->type == SALAMANDER && hitstats->type == SALAMANDER )
+					{
+						if ( checkFriend(hit.entity) )
+						{
+							alertTarget = false;
+						}
+					}
+
 					// alert the monster!
 					if ( hit.entity->monsterState != MONSTER_STATE_ATTACK && (hitstats->type < LICH || hitstats->type >= SHOPKEEPER) )
 					{
