@@ -1424,6 +1424,10 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 						{
 							continue;
 						}
+						if ( entity->monsterCanTradeWith(my->isEntityPlayer()) )
+						{
+							continue;
+						}
 						if ( my->effectShapeshift == 0 &&
 							((myStats->mask && (myStats->mask->type == MASK_MASQUERADE || myStats->mask->type == MASK_MOUTH_ROSE)
 								&& (yourStats->type == INCUBUS || yourStats->type == SUCCUBUS))
@@ -1463,7 +1467,7 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 						}
 					}
 				}
-				else if ( my->behavior == &actPlayer )
+				else if ( my->behavior == &actPlayer || my->monsterAllyGetPlayerLeader() )
 				{
 					if ( my->checkFriend(entity) )
 					{
@@ -1584,7 +1588,8 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 			{
 				// fixes bug where clients can't move through humans
 				if ( entity->isPlayerHeadSprite() ||
-					entity->sprite == 217 )   // human heads (217 is shopkeep)
+					entity->sprite == 217
+					|| entity->sprite == 2723)   // human heads (217 is shopkeep)
 				{
 					continue;
 				}

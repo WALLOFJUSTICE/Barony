@@ -365,6 +365,7 @@ public:
 	Uint32 mailboxEntityUid = 0;
 	void mailboxClaimItem();
 	bool mailboxSendItem();
+	void mailboxProcessReward(Uint32 mailbox, ItemType type, int bless, Uint32 appearance);
 
 	Uint32 eternalShrineEntityUid = 0;
 	bool isItemEternalShrineUsable(const Item* item);
@@ -1219,17 +1220,20 @@ public:
 			MAIL_ACTION_NONE,
 			MAIL_ACTION_OK,
 			MAIL_ACTION_INVALID_ITEM,
-			MAIL_ACTION_UNIDENTIFIED
+			MAIL_ACTION_UNIDENTIFIED,
+			MAIL_ACTION_OUTBOX_FULL
 		};
 		MailActions_t itemActionType = MAIL_ACTION_NONE;
-		/*enum AlchemyView_t : int
+		real_t animInvalidAction = 0.0;
+		Uint32 animInvalidActionTicks = 0;
+		enum InvalidActionFeedback_t : int
 		{
-			ALCHEMY_VIEW_BREW,
-			ALCHEMY_VIEW_RECIPES,
-			ALCHEMY_VIEW_COOK,
-			ALCHEMY_VIEW_RECIPES_COOK
-		};*/
-		//AlchemyView_t currentView = ALCHEMY_VIEW_BREW;
+			INVALID_ACTION_NONE,
+			INVALID_ACTION_SHAKE_PROMPT
+		};
+		InvalidActionFeedback_t invalidActionType = INVALID_ACTION_NONE;
+		bool claimCallback = false;
+		bool sendCallback = false;
 		Frame* mailFrame = nullptr;
 		real_t animx = 0.0;
 		real_t animTooltip = 0.0;

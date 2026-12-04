@@ -743,11 +743,11 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 	{
 		spellBookBonusPercent += castSpellProps->powerBonusPercent;
 	}
-	if ( stat && stat->type == SHOPKEEPER )
+	if ( stat && (stat->type == SHOPKEEPER || (caster->monsterCanTradeWith(-1) && stat->getAttribute("special_npc") == "wandering shopkeep")) )
 	{
-		if ( currentlevel >= 10 )
+		if ( currentlevel >= 5 )
 		{
-			spellBookBonusPercent += (1 + (currentlevel - 10) / 5) * 25;
+			spellBookBonusPercent += (1 + (currentlevel - 5) / 5) * 25;
 		}
 	}
 	int spellBookBeatitude = 0;
@@ -3026,7 +3026,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 							{
 								if ( ent->behavior == &actItem )
 								{
-									if ( ent->skill[10] >= KEY_STONE && ent->skill[10] <= KEY_MACHINE )
+									if ( (ent->skill[10] >= KEY_STONE && ent->skill[10] <= KEY_MACHINE) || ent->skill[10] == KEY_VOID )
 									{
 										// good items
 									}
@@ -3067,7 +3067,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 										{
 											if ( Item* item = (Item*)node->element )
 											{
-												if ( item->type >= KEY_STONE && item->type <= KEY_MACHINE )
+												if ( (item->type >= KEY_STONE && item->type <= KEY_MACHINE) || item->type == KEY_VOID )
 												{
 													anyItem = true;
 													break;
@@ -3128,7 +3128,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 									{
 										if ( Item* item = (Item*)node->element )
 										{
-											if ( item->type >= KEY_STONE && item->type <= KEY_MACHINE )
+											if ( (item->type >= KEY_STONE && item->type <= KEY_MACHINE) || item->type == KEY_VOID )
 											{
 												anyItem = true;
 												break;
@@ -5558,6 +5558,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						spellTimer->actmagicSpellbookBonus = spellBookBonusPercent;
 					}
 					spellTimer->actmagicFromSpellbook = usingSpellbook ? 1 : 0;
+					spellTimer->actmagicCastByMagicstaff = using_magicstaff ? 1 : 0;
 					int lifetime_tick = 0;
 					auto& timerEffects = particleTimerEffects[spellTimer->getUID()];
 
@@ -5573,7 +5574,14 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 							data.sfx = 799;
 						}
 						data.seconds = 1 / (real_t)numSprites;
-						data.dist = 0.25 + (0.75 * i / (real_t)numSprites);
+						if ( using_magicstaff && castSpellProps->targetUID != 0 )
+						{
+							data.dist = 0.0 + (1.0 * i / (real_t)numSprites);
+						}
+						else
+						{
+							data.dist = 0.25 + (0.75 * i / (real_t)numSprites);
+						}
 						real_t angle = (i / ((real_t)numSprites / 2)) * PI + ((roll) / ((real_t)numSprites / 2)) * PI;
 						data.xOffset = 8.0 * sin(angle);
 						data.xOffset += 2.0 * (local_rng.rand() % 16) / 16.0;
@@ -5590,6 +5598,17 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						dist /= 4.0;
 						minDist = 0.0;
 					}
+
+					if ( using_magicstaff && castSpellProps->targetUID != 0 )
+					{
+						if ( Entity* autohitEntity = uidToEntity(castSpellProps->targetUID) )
+						{
+							minDist = 0.0;
+							dist = sqrt(pow(castSpellProps->target_x - castSpellProps->caster_x, 2)
+								+ pow(castSpellProps->target_y - castSpellProps->caster_y, 2));
+						}
+					}
+
 					while ( lifetime_tick <= lifetime )
 					{
 						++index;

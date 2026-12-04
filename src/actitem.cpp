@@ -936,6 +936,14 @@ void actItem(Entity* my)
 			my->light = addLight(my->x / 16, my->y / 16, "jewel_yellow");
 		}
 		break;
+	case 2728: // void key
+	{
+		if ( !my->light && !my->flags[INVISIBLE] )
+		{
+			my->light = addLight(my->x / 16, my->y / 16, "orb_black");
+		}
+		break;
+	}
 	default:
 		break;
 	}
@@ -1050,6 +1058,35 @@ void actItem(Entity* my)
 					my->flags[NOUPDATE] = false;
 				}
 			}
+		}
+		else
+		{
+			levitating = true;
+			my->itemNotMoving = 0;
+			my->itemNotMovingClient = 0;
+			my->flags[UPDATENEEDED] = true;
+			my->flags[NOUPDATE] = false;
+		}
+	}
+	else if ( my->sprite == items[KEY_VOID].index && !my->flags[INVISIBLE] )
+	{
+		if ( my->ticks % 25 == 0 || my->ticks % 40 == 0 )
+		{
+			if ( Entity* fx = spawnMagicParticleCustom(my, 2374, 0.25, 1.0) )
+			{
+				fx->vel_z = -0.5;
+				fx->yaw = (local_rng.rand() % 360) * PI / 180.0;
+				fx->x = my->x + 3.0 * cos(fx->yaw);
+				fx->y = my->y + 3.0 * sin(fx->yaw);
+				fx->z = 7.5;
+				fx->focalz = 0.25;
+			}
+		}
+		if ( multiplayer != CLIENT )
+		{
+			levitating = true;
+			my->flags[UPDATENEEDED] = true;
+			my->flags[NOUPDATE] = false;
 		}
 		else
 		{

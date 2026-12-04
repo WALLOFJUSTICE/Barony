@@ -2543,6 +2543,20 @@ public:
 		Uint32 donationRevealedOnFloor = 0;
 		int bountiesClaimed = 0;
 		bool hungerFlagWasOn = false;
+
+		enum class FloorEvents
+		{
+			FLOOR_EVENT_SHOP,
+			FLOOR_EVENT_BOUNTY
+		};
+		std::vector<std::pair<int, int>> floorEvents;
+		void addFloorEvent(FloorEvents type, int level, int data);
+		std::vector<Uint32> mailItems;
+		std::vector<Uint32> mailQueued;
+		int mailClaimed = 0;
+		int mailSent = 0;
+		static void initMailRewards();
+		void processMailOnLevelChange();
 		std::set<Uint32> eternalShrineDonationRevealedOnFloor;
 		static std::map<Uint32, std::pair<std::vector<Uint32>, Uint32>> clawTargets;
 		bool donationClaimed = false;

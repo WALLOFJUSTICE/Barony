@@ -1919,7 +1919,7 @@ namespace ConsoleCommands {
 			playSoundEntity(players[clientnum]->entity, 153, 64);
 
 			//Spawn monster
-			Entity* monster = summonMonster(SHOPKEEPER,
+			Entity* monster = summonMonster(type == 11 ? GNOME : SHOPKEEPER,
 				Player::getPlayerInteractEntity(clientnum)->x + 32 * cos(Player::getPlayerInteractEntity(clientnum)->yaw), 
 				Player::getPlayerInteractEntity(clientnum)->y + 32 * sin(Player::getPlayerInteractEntity(clientnum)->yaw));
 			if ( monster )
@@ -1927,7 +1927,15 @@ namespace ConsoleCommands {
 				messagePlayer(clientnum, MESSAGE_MISC, Language::get(302), getMonsterLocalizedName(SHOPKEEPER).c_str());
 				if ( auto stat = monster->getStats() )
 				{
-					stat->MISC_FLAGS[STAT_FLAG_NPC] = 1 + std::max(0, std::min(9, type));
+					if ( type == 11 )
+					{
+						stat->setAttribute("special_npc", "wandering shopkeep");
+					}
+					else
+					{
+						stat->MISC_FLAGS[STAT_FLAG_NPC] = 1 + std::max(0, std::min(9, type));
+					}
+
 				}
 			}
 			else
@@ -1936,6 +1944,53 @@ namespace ConsoleCommands {
 			}
 		}
 	});
+
+	static ConsoleCommand ccmd_summonbounty("/summonbounty", "summon a bounty hunter (cheat)", []CCMD{
+		if ( !(svFlags & SV_FLAG_CHEATS) )
+		{
+			messagePlayer(clientnum, MESSAGE_MISC, Language::get(277));
+			return;
+		}
+		if ( multiplayer == CLIENT )
+		{
+			messagePlayer(clientnum, MESSAGE_MISC, Language::get(284));
+		}
+		else if ( players[clientnum] && Player::getPlayerInteractEntity(clientnum) )
+		{
+			int qty = 2 + (currentlevel >= 15 ? 1 : 0);
+			Entity* parent = nullptr;
+			for ( int c = 0; c < qty; c++ )
+			{
+				Entity* entity = summonMonster(HUMAN, 
+					Player::getPlayerInteractEntity(clientnum)->x + 32 * cos(Player::getPlayerInteractEntity(clientnum)->yaw),
+					Player::getPlayerInteractEntity(clientnum)->y + 32 * sin(Player::getPlayerInteractEntity(clientnum)->yaw));
+				if ( entity )
+				{
+					entity->parent = parent ? parent->getUID() : 0;
+					if ( !parent )
+					{
+						parent = entity;
+					}
+					if ( Stat* followerStats = entity->getStats() )
+					{
+						followerStats->leader_uid = entity->parent;
+						followerStats->setAttribute("special_npc", "bounty hunter");
+						if ( c == 0 )
+						{
+							followerStats->setAttribute("bounty_type", "melee");
+						}
+						else if ( c == 1 )
+						{
+							followerStats->setAttribute("bounty_type", "ranged");
+						}
+						followerStats->setAttribute("spawn_no_sleep", "1");
+					}
+					entity->seedEntityRNG(local_rng.getU32());
+				}
+			}
+		}
+	});
+
 	static ConsoleCommand ccmd_summon("/summon", "summon a monster (cheat)", []CCMD{
 		if (!(svFlags & SV_FLAG_CHEATS))
 		{
@@ -7496,6 +7551,35 @@ namespace ConsoleCommands {
 
 		gameLevels.readFromFile();
 		messagePlayer(clientnum, MESSAGE_MISC, "Reloaded levels.json");
+	});
+
+	static ConsoleCommand ccmd_gimmemail("/gimmemail", "give some mail (cheat)", []CCMD{
+		if ( !(svFlags & SV_FLAG_CHEATS) )
+		{
+			messagePlayer(clientnum, MESSAGE_MISC, Language::get(277));
+			return;
+		}
+		
+		if ( multiplayer == CLIENT )
+		{
+			messagePlayer(clientnum, MESSAGE_MISC, Language::get(284));
+			return;
+		}
+
+		int player = clientnum;
+		if ( argc >= 2 )
+		{
+			player = (int)atoi(argv[1]);
+		}
+
+		if ( player >= 0 && player < MAXPLAYERS )
+		{
+			players[player]->mechanics.mailItems.push_back(1 + local_rng.rand() % 100);
+
+			dropItem(newItem(static_cast<ItemType>(TOOL_PARCEL), EXCELLENT, 0, 3, 16000, true, &stats[clientnum]->inventory), 0, true, true);
+			dropItem(newItem(static_cast<ItemType>(TOOL_PARCEL), EXCELLENT, 0, 3, 24500, true, &stats[clientnum]->inventory), 0, true, true);
+			dropItem(newItem(static_cast<ItemType>(TOOL_PARCEL), EXCELLENT, 0, 3, 24600, true, &stats[clientnum]->inventory), 0, true, true);
+		}
 	});
 
 	static ConsoleCommand ccmd_item_armor_curve_test("/item_armor_curve_test", "", []CCMD{

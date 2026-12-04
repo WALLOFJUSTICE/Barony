@@ -19,6 +19,7 @@
 #include "scores.hpp"
 #include "mod_tools.hpp"
 #include "collision.hpp"
+#include "scrolls.hpp"
 
 //Circuits do not overlap. They connect to all their neighbors, allowing for circuits to interfere with eachother.
 static ConsoleVariable<bool> cvar_wire_debug("/wire_debug", false);
@@ -1874,7 +1875,7 @@ void Entity::actWallLock()
 								if ( wallLockPower == 1 )
 								{
 									// already been lockpicked
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(6383 + wallLockMaterial));
+									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 									playSoundEntity(this, 152, 64);
 								}
 								else if ( wallLockPlayerInteracting == players[i]->entity->getUID() )
@@ -1893,12 +1894,12 @@ void Entity::actWallLock()
 								else if ( wallLockPlayerInteracting != 0 )
 								{
 									// someone else is using that
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(6383 + wallLockMaterial));
+									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 								}
 								else
 								{
 									// no matching key
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6379), Language::get(6383 + wallLockMaterial));
+									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6379), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 									playSoundEntity(this, 152, 64);
 								}
 							}
@@ -1907,7 +1908,7 @@ void Entity::actWallLock()
 								if ( wallLockPower == 1 )
 								{
 									// already been lockpicked
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(6383 + wallLockMaterial));
+									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 									playSoundEntity(this, 152, 64);
 								}
 								else if ( wallLockPlayerInteracting != 0 )
@@ -1915,7 +1916,7 @@ void Entity::actWallLock()
 									// someone else is using that
 									if ( wallLockPlayerInteracting != players[i]->entity->getUID() )
 									{
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(6383 + wallLockMaterial));
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 									}
 								}
 								else
@@ -1949,11 +1950,18 @@ void Entity::actWallLock()
 										wallLockState = LOCK_KEY_START;
 										serverUpdateEntitySkill(this, 0);
 
+										if ( !strncmp(map.filename, "backrooms", 9) )
+										{
+											if ( wallLockMaterial == 8 ) // void
+											{
+												serverUpdatePlayerGameplayStats(0, STATISTICS_BACKROOMS_KEYS, 1);
+											}
+										}
 									}
 									else
 									{
 										// no matching key
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6379), Language::get(6383 + wallLockMaterial));
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6379), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 										playSoundEntity(this, 152, 64);
 									}
 								}
@@ -1968,21 +1976,21 @@ void Entity::actWallLock()
 									if ( wallLockTurnable != 0 )
 									{
 										playSoundEntity(this, 57, 64);
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6374), Language::get(6383 + wallLockMaterial));
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6374), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 										wallLockState = LOCK_KEY_INACTIVE_START;
 										serverUpdateEntitySkill(this, 0);
 										break;
 									}
 									else
 									{
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6376), Language::get(6383 + wallLockMaterial));
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6376), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 										playSoundEntity(this, 92, 64);
 										break;
 									}
 								}
 								else if ( wallLockState == LOCK_KEY_INACTIVE )
 								{
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6375), Language::get(6383 + wallLockMaterial));
+									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6375), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 									playSoundEntity(this, 56, 64);
 									wallLockState = LOCK_KEY_ACTIVE_START;
 									serverUpdateEntitySkill(this, 0);
@@ -1991,7 +1999,7 @@ void Entity::actWallLock()
 							}
 							else
 							{
-								messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(6383 + wallLockMaterial));
+								messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 							}
 						}
 					}
@@ -3882,7 +3890,7 @@ void actAutomatClaw(Entity* my)
 	{
 		if ( (my->automatClawX == 17 && my->automatClawY == 6)
 			|| (my->automatClawX == 16 && my->automatClawY == 8)
-			|| (my->automatClawX == 17 && my->automatClawY == 1)
+			|| (my->automatClawX == 6 && my->automatClawY == 1)
 			|| (my->automatClawX >= 4 && my->automatClawX <= 10
 				&& my->automatClawY >= 19 && my->automatClawY <= 23)
 			|| (my->automatClawX >= 4 && my->automatClawX <= 10
@@ -3904,7 +3912,7 @@ void actAutomatClaw(Entity* my)
 			{
 				colliderType = editorEntityData.getColliderIndexFromName("crystalgolem_inactive");
 			}
-			else if ( (my->automatClawX == 17 && my->automatClawY == 1) )
+			else if ( (my->automatClawX == 6 && my->automatClawY == 1) )
 			{
 				colliderType = editorEntityData.getColliderIndexFromName("crystalgolem2_inactive");
 			}
@@ -3921,6 +3929,11 @@ void actAutomatClaw(Entity* my)
 							int x = static_cast<int>(entity->x / 16);
 							int y = static_cast<int>(entity->y / 16);
 							if ( x >= 15 && x <= 19 && y >= 1 && y <= 8 )
+							{
+								clawTargets[my->getUID()].first.push_back(entity->getUID());
+							}
+							else if ( x == my->automatClawX && y == my->automatClawY
+								&& entity->colliderDamageTypes == editorEntityData.getColliderIndexFromName("crystalgolem2_inactive") )
 							{
 								clawTargets[my->getUID()].first.push_back(entity->getUID());
 							}
@@ -4216,4 +4229,326 @@ void actAutomatClaw(Entity* my)
 		//	}
 		//}
 	}
+}
+
+#define FLOOR_EVENT_SPAWNER_ACTIVE my->skill[0]
+#define FLOOR_EVENT_SPAWNER_TYPE my->skill[1]
+#define FLOOR_EVENT_SPAWNER_INFO my->skill[3]
+#define FLOOR_EVENT_SPAWNER_INDEX my->skill[4]
+void actFloorEventSpawner(Entity* my)
+{
+	if ( multiplayer == CLIENT )
+	{
+		return;
+	}
+
+	BaronyRNG& rng = my->entity_rng ? *my->entity_rng : local_rng;
+
+	if ( my->ticks == 1 && FLOOR_EVENT_SPAWNER_INDEX == 0 )
+	{
+		if ( currentlevel >= 6 )
+		{
+			int level = currentlevel;
+			BaronyRNG wanted_rng;
+			wanted_rng.seedBytes(&uniqueGameKey, sizeof(uniqueGameKey));
+
+			int prevFloor = 1;
+			while ( level >= LENGTH_OF_LEVEL_REGION )
+			{
+				prevFloor = wanted_rng.rand() % 2 ? 1 : 4;
+				level -= LENGTH_OF_LEVEL_REGION;
+			}
+
+			int whichFloor = wanted_rng.rand() % 2 ? 1 : 4;
+			if ( currentlevel % LENGTH_OF_LEVEL_REGION == whichFloor )
+			{
+				for ( int i = 0; i < MAXPLAYERS; ++i )
+				{
+					if ( client_disconnected[i] )
+					{
+						continue;
+					}
+					if ( ShopkeeperPlayerHostility.getWantedLevel(i) >= ShopkeeperPlayerHostility_t::WANTED_FOR_KILL )
+					{
+						players[i]->mechanics.addFloorEvent(Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_BOUNTY, currentlevel, 0);
+						break;
+					}
+				}
+			}
+		}
+
+		// floor events
+		std::vector<std::pair<int, std::pair<int, int>>> possibleEvents;
+		std::vector<unsigned int> chances;
+		std::set<int> doneEvents;
+		std::set<int> allEvents;
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( client_disconnected[i] )
+			{
+				continue;
+			}
+
+			for ( auto it = players[i]->mechanics.floorEvents.begin(); it != players[i]->mechanics.floorEvents.end(); ++it )
+			{
+				int floor = (it->second >> 8) & 0xFF;
+				if ( currentlevel >= floor )
+				{
+					possibleEvents.push_back(std::make_pair(i, *it));
+					allEvents.insert(it->first);
+					chances.push_back(1);
+				}
+			}
+		}
+
+		int index = -1;
+		bool anychances = false;
+		for ( auto& pair : possibleEvents )
+		{
+			++index;
+			if ( pair.second.first == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_SHOP )
+			{
+				if ( allEvents.find((int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_BOUNTY) != allEvents.end() )
+				{
+					chances[index] = 0;
+				}
+			}
+			if ( chances[index] > 0 )
+			{
+				anychances = true;
+			}
+		}
+
+		while ( anychances )
+		{
+			int pick = rng.discrete(chances.data(), chances.size());
+			auto& ev = possibleEvents[pick];
+
+			int player = ev.first;
+			int floor = (ev.second.second >> 8) & 0xFF;
+			auto event = ev.second.first;
+
+			if ( event == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_SHOP
+				|| event == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_BOUNTY )
+			{
+				int appearance = ev.second.second & 0xFF;
+
+				std::vector<Entity*> spawners;
+				std::vector<unsigned int> chances;
+				for ( auto node = map.entities->first; node; node = node->next )
+				{
+					if ( Entity* entity = (Entity*)node->element )
+					{
+						if ( entity->behavior == &actFloorEventSpawner && entity->skill[0] == 0 )
+						{
+							spawners.push_back(entity);
+							chances.push_back((int)(std::max(1, (int)(entityDist(entity, players[player]->entity) / 16)) * 16));
+						}
+					}
+				}
+				if ( spawners.size() )
+				{
+					auto& rng = spawners.front()->entity_rng ? *spawners.front()->entity_rng : local_rng;
+					int pick = rng.discrete(chances.data(), chances.size());
+
+					if ( Entity* spawner = spawners[pick] )
+					{
+						spawner->skill[0] = 1;
+						spawner->skill[1] = event;
+						if ( event == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_SHOP )
+						{
+							spawner->skill[3] = appearance;
+						}
+						else if ( event == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_BOUNTY )
+						{
+							spawner->skill[3] = player;
+						}
+						doneEvents.insert((int)event);
+						for ( auto it = players[player]->mechanics.floorEvents.begin(); it != players[player]->mechanics.floorEvents.end(); ++it )
+						{
+							if ( it->first == ev.second.first && it->second == ev.second.second )
+							{
+								players[player]->mechanics.floorEvents.erase(it);
+								break;
+							}
+						}
+					}
+				}
+			}
+
+			anychances = false;
+			int index = -1;
+			for ( auto& pair : possibleEvents )
+			{
+				++index;
+				if ( chances[index] > 0 )
+				{
+					if ( doneEvents.find(event) != doneEvents.end() )
+					{
+						chances[index] = 0;
+					}
+				}
+				if ( chances[index] > 0 )
+				{
+					anychances = true;
+				}
+			}
+		}
+	}
+
+	if ( FLOOR_EVENT_SPAWNER_ACTIVE != 1 )
+	{
+		return;
+	}
+
+	if ( FLOOR_EVENT_SPAWNER_TYPE == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_BOUNTY )
+	{
+		if ( my->ticks != 2 * TICKS_PER_SECOND ) { return; }
+
+		int qty = 2 + (currentlevel >= 15 ? 1 : 0);
+		Entity* parent = nullptr;
+		for ( int c = 0; c < qty; c++ )
+		{
+			Entity* entity = summonMonster(HUMAN, my->x, my->y);
+			if ( entity )
+			{
+				createParticleFociDark(entity, SPELL_NONE, true, true);
+				playSoundEntity(entity, 902, 128);
+				if ( !parent )
+				{
+					parent = entity;
+					entity->parent = 0;
+				}
+				else
+				{
+					entity->parent = parent->getUID();
+				}
+				if ( Stat* followerStats = entity->getStats() )
+				{
+					followerStats->leader_uid = entity->parent;
+					followerStats->setAttribute("special_npc", "bounty hunter");
+					followerStats->setAttributeInt("bounty_player", FLOOR_EVENT_SPAWNER_INFO + 1);
+					if ( c == 0 )
+					{
+						followerStats->setAttribute("bounty_type", "melee");
+					}
+					else if ( c == 1 )
+					{
+						followerStats->setAttribute("bounty_type", "ranged");
+					}
+					followerStats->setAttribute("spawn_no_sleep", "1");
+					followerStats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+					serverUpdateEntityStatFlag(entity, 20);
+				}
+				entity->seedEntityRNG(rng.getU32());
+			}
+		}
+	}
+	else if ( FLOOR_EVENT_SPAWNER_TYPE == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_SHOP )
+	{
+		if ( my->ticks != 100 ) { return; }
+
+		if ( Entity* monster = summonMonster(GNOME, my->x, my->y, false) )
+		{
+			monster->seedEntityRNG(rng.getU32());
+			createParticleFociDark(monster, SPELL_NONE, true, true);
+			playSoundEntity(monster, 902, 128);
+			if ( Stat* stats = monster->getStats() )
+			{
+				int shopType = (FLOOR_EVENT_SPAWNER_INFO % NUM_SCROLL_COUPON_OPTIONS) / 3;
+				int discount = 1 + (FLOOR_EVENT_SPAWNER_INFO % NUM_SCROLL_COUPON_OPTIONS) % 3;
+				stats->setAttributeInt("store_type", shopType);
+				stats->setAttributeInt("store_discount", discount * 10);
+				stats->setAttribute("special_npc", "wandering shopkeep");
+				stats->setAttribute("spawn_no_sleep", "1");
+				stats->EDITOR_ITEMS[ITEM_SLOT_WEAPON] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_SHIELD] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_ARMOR] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_HELM] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_GLOVES] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_BOOTS] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_RING] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_CLOAK] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_AMULET] = 0;
+				stats->EDITOR_ITEMS[ITEM_SLOT_MASK] = 0;
+
+				strcpy(stats->name, MonsterData_t::getSpecialNPCName(*stats).c_str());
+				monster->sprite = MonsterData_t::getSpecialNPCBaseModel(*stats);
+
+				stats->sex = MALE;
+				stats->stat_appearance = local_rng.rand();
+				stats->inventory.first = NULL;
+				stats->inventory.last = NULL;
+				stats->HP = 300;
+				stats->MAXHP = 300;
+				stats->MP = 200;
+				stats->MAXMP = 200;
+				stats->OLDHP = stats->HP;
+				stats->STR = 20;
+				stats->DEX = 7;
+				stats->CON = 20;
+				stats->INT = 7;
+				stats->PER = 25;
+				stats->CHR = -10;
+				stats->RANDOM_CHR = 3;
+				stats->EXP = 0;
+				stats->LVL = 20;
+				stats->GOLD = 300;
+				stats->RANDOM_GOLD = 200;
+				stats->HUNGER = 900;
+				stats->setProficiencyUnsafe(PRO_SORCERY, 50);
+				stats->setProficiencyUnsafe(PRO_MYSTICISM, 50);
+				stats->setProficiencyUnsafe(PRO_TRADING, 75);
+				stats->setProficiencyUnsafe(PRO_APPRAISAL, 75);
+
+				if ( stats->helmet == nullptr )
+				{
+					stats->helmet = newItem(HAT_HOOD_ASSASSIN, EXCELLENT, 0, 1, 0, false, nullptr);
+					stats->helmet->isDroppable = false;
+				}
+				if ( stats->cloak == nullptr )
+				{
+					stats->cloak = newItem(CLOAK_BLACK, EXCELLENT, 0, 1, 0, false, nullptr);
+					stats->cloak->isDroppable = false;
+				}
+				if ( stats->breastplate == nullptr )
+				{
+					stats->breastplate = newItem(BANDIT_BREASTPIECE, EXCELLENT, 0, 1, 2, false, nullptr);
+					stats->breastplate->isDroppable = false;
+				}
+				if ( stats->weapon == nullptr )
+				{
+					stats->weapon = newItem(SPELLBOOK_LIGHTNING, EXCELLENT, 0, 1, 0, false, nullptr);
+					stats->weapon->isDroppable = false;
+				}
+
+				int qty = 2 + (currentlevel >= 15 ? 1 : 0);
+				for ( int c = 0; c < qty; c++ )
+				{
+					Entity* entity = summonMonster(HUMAN, monster->x, monster->y);
+					if ( entity )
+					{
+						entity->parent = monster->getUID();
+						if ( Stat* followerStats = entity->getStats() )
+						{
+							followerStats->leader_uid = entity->parent;
+							followerStats->setAttribute("special_npc", "bounty hunter");
+							if ( c == 0 )
+							{
+								followerStats->setAttribute("bounty_type", "melee");
+							}
+							else if ( c == 1 )
+							{
+								followerStats->setAttribute("bounty_type", "ranged");
+							}
+							followerStats->setAttribute("spawn_no_sleep", "1");
+						}
+						entity->seedEntityRNG(rng.getU32());
+					}
+				}
+			}
+		}
+	}
+
+	FLOOR_EVENT_SPAWNER_ACTIVE = 2;
 }

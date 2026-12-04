@@ -22,12 +22,14 @@
 #include "player.hpp"
 #include "prng.hpp"
 #include "mod_tools.hpp"
+#include "shops.hpp"
 
 enum GnomeVariant
 {
 	GNOME_DEFAULT,
 	GNOME_THIEF_MELEE,
-	GNOME_THIEF_RANGED
+	GNOME_THIEF_RANGED,
+	GNOME_SHOP
 };
 
 void initGnome(Entity* my, Stat* myStats)
@@ -58,7 +60,7 @@ void initGnome(Entity* my, Stat* myStats)
 	{
 		MONSTER_SPOTSND = 220;
 		MONSTER_SPOTVAR = 5;
-		if ( gnome_type.find("gnome2") != std::string::npos )
+		if ( (gnome_type.find("gnome2") != std::string::npos) || my->sprite == 2723 )
 		{
 			MONSTER_IDLESND = 683;
 			MONSTER_SPOTSND = 693;
@@ -80,7 +82,11 @@ void initGnome(Entity* my, Stat* myStats)
 				myStats->leader_uid = 0;
 			}
 
-			if ( currentlevel >= 16 && rng.rand() % 5 >= 1 )
+			if ( myStats->getAttribute("special_npc") == "wandering shopkeep" )
+			{
+
+			}
+			else if ( currentlevel >= 16 && rng.rand() % 5 >= 1 )
 			{
 				// gnome thieves
 				if ( myStats->getAttribute("gnome_type") == "" )
@@ -169,7 +175,12 @@ void initGnome(Entity* my, Stat* myStats)
 			}
 
 			GnomeVariant gnomeVariant = GNOME_DEFAULT;
-			if ( myStats->getAttribute("gnome_type").find("_ranged") != std::string::npos )
+			if ( myStats->getAttribute("special_npc") == "wandering shopkeep" )
+			{
+				gnomeVariant = GNOME_SHOP;
+				myStats->sex = sex_t::MALE;
+			}
+			else if ( myStats->getAttribute("gnome_type").find("_ranged") != std::string::npos )
 			{
 				gnomeVariant = GNOME_THIEF_RANGED;
 			}
@@ -178,7 +189,7 @@ void initGnome(Entity* my, Stat* myStats)
 				gnomeVariant = GNOME_THIEF_MELEE;
 			}
 
-			if ( gnomeVariant != GNOME_DEFAULT )
+			if ( gnomeVariant != GNOME_DEFAULT && gnomeVariant != GNOME_SHOP )
 			{
 				myStats->HP = 80;
 				myStats->MAXHP = myStats->HP;
@@ -231,7 +242,58 @@ void initGnome(Entity* my, Stat* myStats)
 			my->setHardcoreStats(*myStats);
 
 			// generate the default inventory items for the monster, provided the editor sprite allowed enough default slots
-			if ( gnomeVariant == GNOME_DEFAULT )
+			if ( gnomeVariant == GNOME_SHOP )
+			{
+				int storeType = myStats->getAttributeInt("store_type");
+				int numitems = 10 + rng.rand() % 5;
+				my->createPathBoundariesNPC(2);
+				my->monsterStoreType = storeType;
+
+				int shoplevel = currentlevel;
+				int blessedShopkeeper = 1; // bless important pieces of gear like armor, jewelry, weapons..
+				if ( shoplevel >= 30 )
+				{
+					if ( rng.rand() % 3 == 0 )
+					{
+						blessedShopkeeper = 3;
+					}
+					else
+					{
+						blessedShopkeeper = 2;
+					}
+				}
+				else if ( shoplevel >= 25 )
+				{
+					if ( rng.rand() % 4 == 0 )
+					{
+						blessedShopkeeper = 3;
+					}
+					else
+					{
+						blessedShopkeeper = 2;
+					}
+				}
+				else if ( shoplevel >= 18 )
+				{
+					if ( rng.rand() % 3 == 0 )
+					{
+						blessedShopkeeper = 2;
+					}
+				}
+
+				generateShopStock(my, myStats, my->monsterStoreType, numitems, shoplevel, blessedShopkeeper, 0, rng);
+				sortShopkeeperStock(my, myStats);
+				sortShopkeeperPotionAppearances(my, myStats);
+
+				for ( auto node = myStats->inventory.first; node; node = node->next )
+				{
+					if ( Item* item = (Item*)node->element )
+					{
+						item->isDroppable = false;
+					}
+				}
+			}
+			else if ( gnomeVariant == GNOME_DEFAULT )
 			{
 				switch ( defaultItems )
 				{
@@ -943,7 +1005,11 @@ void gnomeMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	GnomeVariant gnomeVariant = GNOME_DEFAULT;
 	if ( myStats )
 	{
-		if ( myStats->getAttribute("gnome_type").find("_ranged") != std::string::npos )
+		if ( my->sprite == 2723 )
+		{
+			gnomeVariant = GNOME_SHOP;
+		}
+		else if ( myStats->getAttribute("gnome_type").find("_ranged") != std::string::npos )
 		{
 			gnomeVariant = GNOME_THIEF_RANGED;
 		}
@@ -969,6 +1035,19 @@ void gnomeMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	// set invisibility //TODO: isInvisible()?
 	if ( multiplayer != CLIENT )
 	{
+		if ( myStats && myStats->getAttribute("special_npc") == "wandering shopkeep" )
+		{
+			if ( myStats->HP < ((2 * myStats->MAXHP) / 4) )
+			{
+				playSoundEntity(my, 77, 64);
+				createParticleErupt(my, 593);
+				serverSpawnMiscParticles(my, PARTICLE_EFFECT_ERUPT, 593);
+				my->removeMonsterDeathNodes();
+				list_RemoveNode(my->mynode);
+				return;
+			}
+		}
+
 		if ( myStats->ring != nullptr )
 			if ( myStats->ring->type == RING_INVISIBILITY )
 			{
@@ -1120,7 +1199,7 @@ void gnomeMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				{
 					if ( myStats->breastplate == nullptr || !itemModel(myStats->breastplate, true, my) )
 					{
-						if ( gnomeVariant == GNOME_THIEF_MELEE )
+						if ( gnomeVariant == GNOME_THIEF_MELEE || gnomeVariant == GNOME_SHOP )
 						{
 							entity->sprite = 1444;
 						}
@@ -1260,7 +1339,7 @@ void gnomeMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				{
 					if ( myStats->gloves == nullptr )
 					{
-						entity->sprite = (gnome_type == "gnome2" || gnome_type == "gnome2F") ? 1434 : 299;
+						entity->sprite = (gnome_type == "gnome2" || gnome_type == "gnome2F" || gnomeVariant == GNOME_SHOP) ? 1434 : 299;
 					}
 					else
 					{
@@ -1355,7 +1434,7 @@ void gnomeMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				{
 					if ( myStats->gloves == nullptr )
 					{
-						entity->sprite = (gnome_type == "gnome2" || gnome_type == "gnome2F") ? 1436 : 301;
+						entity->sprite = (gnome_type == "gnome2" || gnome_type == "gnome2F" || gnomeVariant == GNOME_SHOP) ? 1436 : 301;
 					}
 					else
 					{

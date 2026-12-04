@@ -4475,6 +4475,13 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									{
 										if ( Stat* entityStats = entity->getStats() )
 										{
+											if ( !parent->checkEnemy(entity) )
+											{
+												if ( parent->monsterTarget != entity->getUID() )
+												{
+													continue;
+												}
+											}
 											if ( parentStats->type == LICH && (entityStats->type == CREATURE_IMP || entityStats->type == DEMON) )
 											{
 												if ( !entity->monsterAllyGetPlayerLeader() )
@@ -4762,6 +4769,10 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									if ( hit.entity->behavior == &actMonster )
 									{
 										real_t tangent = atan2(hit.entity->y - my->y, hit.entity->x - my->x);
+										if ( parent && spell->magicstaff && spell->ID == SPELL_FOCI_WINDBLAST )
+										{
+											tangent = atan2(hit.entity->y - parent->y, hit.entity->x - parent->x);
+										}
 										hit.entity->vel_x = cos(tangent) * pushbackMultiplier;
 										hit.entity->vel_y = sin(tangent) * pushbackMultiplier;
 										hit.entity->monsterKnockbackVelocity = 0.01;
@@ -4957,6 +4968,11 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 
 										effectStrength = getStaticEffectIncrement(hitstats->getEffectActive(EFF_STATIC),
 											effectStrength, effectStrength, spell->ID);
+
+										if ( spell->magicstaff )
+										{
+											duration = maxDuration;
+										}
 									}
 									else
 									{
@@ -22325,6 +22341,7 @@ void actParticleTimer(Entity* my)
 								fx->actmagicSpellbookBonus = my->actmagicSpellbookBonus;
 							}
 							fx->actmagicFromSpellbook = my->actmagicFromSpellbook;
+							fx->actmagicCastByMagicstaff = my->actmagicCastByMagicstaff;
 							if ( data.sfx )
 							{
 								playSoundEntity(fx, data.sfx, 64);
@@ -22356,6 +22373,7 @@ void actParticleTimer(Entity* my)
 										fx->actmagicSpellbookBonus = my->actmagicSpellbookBonus;
 									}
 									fx->actmagicFromSpellbook = my->actmagicFromSpellbook;
+									fx->actmagicCastByMagicstaff = my->actmagicCastByMagicstaff;
 									fx->sizex = 6;
 									fx->sizey = 6;
 									Uint32 nextTickEffect = std::numeric_limits<Uint32>::max();
@@ -22403,6 +22421,7 @@ void actParticleTimer(Entity* my)
 								fx->actmagicSpellbookBonus = my->actmagicSpellbookBonus;
 							}
 							fx->actmagicFromSpellbook = my->actmagicFromSpellbook;
+							fx->actmagicCastByMagicstaff = my->actmagicCastByMagicstaff;
 							if ( flickerLights )
 							{
 								fx->light = addLight(fx->x / 16, fx->y / 16, "explosion");
@@ -22476,6 +22495,13 @@ void actParticleTimer(Entity* my)
 							fx->sizey = 6;
 							fx->parent = my->getUID();
 							fx->actmagicNoParticle = 1;
+
+							if ( my->actmagicSpellbookBonus > 0 )
+							{
+								fx->actmagicSpellbookBonus = my->actmagicSpellbookBonus;
+							}
+							fx->actmagicFromSpellbook = my->actmagicFromSpellbook;
+							fx->actmagicCastByMagicstaff = my->actmagicCastByMagicstaff;
 						}
 						else if ( data.effectType == ParticleTimerEffect_t::EFFECT_TEST_2 )
 						{

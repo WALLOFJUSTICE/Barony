@@ -386,6 +386,7 @@ void actWaterSplashParticle(Entity* my);
 void actAutomatClawCircuit(Entity* my);
 void actAutomatClaw(Entity* my);
 void actAutomatClawItem(Entity* my);
+void actFloorEventSpawner(Entity* my);
 
 void startMessages();
 bool frameRateLimit(Uint32 maxFrameRate, bool resetAccumulator = true, bool sleep = false);

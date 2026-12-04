@@ -9525,6 +9525,9 @@ bind_failed:
 					case KilledBy::STATIC_ELECTRICITY:
 						cause_of_death = Language::get(7468);
 						break;
+					case KilledBy::BOUNTY_HUNTED:
+						cause_of_death = Language::get(7544);
+						break;
 					default: 
 					{
 						cause_of_death = Language::get(5794 + (int)score->stats->killer);
@@ -27994,6 +27997,9 @@ failed:
 			break;
 		case KilledBy::STATIC_ELECTRICITY:
 			cause_of_death = Language::get(7468);
+			break;
+		case KilledBy::BOUNTY_HUNTED:
+			cause_of_death = Language::get(7544);
 			break;
         default: {
             cause_of_death = Language::get(5794 + (int)stats[player]->killer);

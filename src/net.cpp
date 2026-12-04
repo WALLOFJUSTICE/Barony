@@ -1998,6 +1998,13 @@ void clientActions(Entity* entity)
 			entity->behavior = &actSwitchWithTimer;
 			break;
 		case 601:
+		case 1702:
+		case 1703:
+		case 1704:
+		case 1705:
+		case 1706:
+		case 2724:
+		case 2725:
 			entity->behavior = &actPedestalBase;
 			break;
 		case 602:
@@ -2072,6 +2079,7 @@ void clientActions(Entity* entity)
 		case 1590:
 		case 1591:
 		case 1592:
+		case 2726:
 			// wall lock keys
 			entity->behavior = &actEmpty;
 			entity->flags[NOUPDATE] = true;
@@ -2091,6 +2099,7 @@ void clientActions(Entity* entity)
 			entity->flags[NOUPDATE] = true;
 			break;
 		case 1913:
+		case 2730:
 			entity->behavior = &actLeafPile;
 			break;
 		case 2548:
@@ -5611,7 +5620,8 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 
 		shopkeeper[clientnum] = (Uint32)SDLNet_Read32(&net_packet->data[4]);
 		shopkeepertype[clientnum] = net_packet->data[8];
-		strcpy( shopkeepername_client[clientnum], (char*)(&net_packet->data[9]) );
+		shopkeeperdiscount[clientnum] = net_packet->data[9];
+		strcpy( shopkeepername_client[clientnum], (char*)(&net_packet->data[10]) );
 		shopkeepername[clientnum] = shopkeepername_client[clientnum];
 		shoptimer[clientnum] = ticks - 1;
 		shopspeech[clientnum] = Language::get(194 + local_rng.rand() % 3);
@@ -5638,6 +5648,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		Uint8 requireTradingSkill = (Uint8)((net_packet->data[15] >> 4) & 0xF);
 		int x = (Sint8)net_packet->data[16];
 		int y = (Sint8)net_packet->data[17];
+		Uint8 itemStoreDiscount = net_packet->data[18];
 		if ( Item* item = newItem(type, status, beatitude, count, appearance, identified, shopInv[clientnum]) )
 		{
 			item->x = x;
@@ -5645,6 +5656,7 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 			item->playerSoldItemToShop = buybackItem;
 			item->itemSpecialShopConsumable = extraConsumable;
 			item->itemRequireTradingSkillInShop = requireTradingSkill;
+			item->itemStoreDiscount = itemStoreDiscount;
 		}
 	}},
 
@@ -7471,11 +7483,44 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 	{ 'MBXO', []() {
 		// server order to open mailbox gui
 		Uint32 uid = SDLNet_Read32(&net_packet->data[4]);
+		Uint32 mail1 = SDLNet_Read32(&net_packet->data[8]);
+		Uint32 mail2 = SDLNet_Read32(&net_packet->data[12]);
+		Uint32 mail3 = SDLNet_Read32(&net_packet->data[16]);
+		players[clientnum]->mechanics.mailItems.clear();
+		if ( mail1 != 0 )
+		{
+			players[clientnum]->mechanics.mailItems.push_back(mail1);
+		}
+		if ( mail2 != 0 )
+		{
+			players[clientnum]->mechanics.mailItems.push_back(mail2);
+		}
+		if ( mail3 != 0 )
+		{
+			players[clientnum]->mechanics.mailItems.push_back(mail3);
+		}
+		players[clientnum]->mechanics.mailQueued.clear();
 		if ( auto entity = uidToEntity(uid) )
 		{
 			if ( entity->behavior == &::actMailbox )
 			{
 				GenericGUI[clientnum].openGUI(GUI_TYPE_MAILBOX, entity);
+			}
+		}
+	} },
+
+	// server order to confirm claim
+	{ 'MBXG', []() {
+		Uint32 mail = SDLNet_Read32(&net_packet->data[4]);
+		players[clientnum]->mechanics.mailQueued.clear();
+		if ( players[clientnum]->mechanics.mailItems.size() )
+		{
+			if ( mail == players[clientnum]->mechanics.mailItems.front() )
+			{
+				players[clientnum]->mechanics.mailQueued.push_back(mail);
+				GenericGUI[clientnum].mailboxGUI.mailReceiveItem.type = TOOL_PARCEL;
+				GenericGUI[clientnum].mailboxGUI.mailReceiveItem.appearance = mail;
+				GenericGUI[clientnum].mailboxClaimItem();
 			}
 		}
 	} },
@@ -8705,6 +8750,13 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 
 				entity->wallLockState = Entity::WallLockStates::LOCK_KEY_START;
 				serverUpdateEntitySkill(entity, 0);
+				if ( !strncmp(map.filename, "backrooms", 9) )
+				{
+					if ( entity->wallLockMaterial == 8 ) // void
+					{
+						serverUpdatePlayerGameplayStats(0, STATISTICS_BACKROOMS_KEYS, 1);
+					}
+				}
 			}
 			else if ( entity->wallLockState == Entity::WallLockStates::LOCK_NO_KEY && net_packet->data[9] == 0 )
 			{
@@ -9111,6 +9163,7 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		{
 			item->playerSoldItemToShop = true;
 		}
+		item->itemStoreDiscount = net_packet->data[30];
 		item->x = (Sint8)net_packet->data[18];
 		item->y = (Sint8)net_packet->data[19];
 		node_t* nextnode;
@@ -10515,11 +10568,81 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 			Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
 			if ( Entity* mailbox = uidToEntity(uid) )
 			{
-				if ( achievementObserver.playerUids[player] == (Uint32)mailbox->skill[6] )
+				if ( achievementObserver.playerUids[player] == (Uint32)mailbox->mailboxInteracting )
 				{
-					mailbox->skill[6] = 0;
+					mailbox->mailboxInteracting = 0;
 					serverUpdateEntitySkill(mailbox, 6);
 				}
+			}
+		}
+	} },
+
+	// client sent item
+	{ 'MBXI', []() {
+		int player = net_packet->data[4];
+		if ( player >= 1 && player < MAXPLAYERS )
+		{
+			Sint32 itemType = SDLNet_Read32(&net_packet->data[5]);
+			if ( itemType >= 0 && itemType < NUMITEMS )
+			{
+				Sint16 bless = SDLNet_Read16(&net_packet->data[9]);
+				Uint32 appearance = SDLNet_Read32(&net_packet->data[11]);
+				Uint32 mailboxEntityUid = SDLNet_Read32(&net_packet->data[15]);
+
+				Entity* mailbox = uidToEntity(mailboxEntityUid);
+				playSoundEntity(mailbox ? mailbox : players[player]->entity, 939, 128);
+
+				GenericGUI[player].mailboxProcessReward(mailboxEntityUid, (ItemType)itemType, bless, appearance);
+			}
+		}
+	} },
+
+	// client claimed mail
+	{ 'MBXG', []() {
+		int player = net_packet->data[4];
+		if ( player >= 1 && player < MAXPLAYERS )
+		{
+			Uint32 appearance = SDLNet_Read32(&net_packet->data[5]);
+			Uint32 mailboxUid = SDLNet_Read32(&net_packet->data[9]);
+			bool found = false;
+			auto& mailItems = players[player]->mechanics.mailItems;
+			auto& mailQueued = players[player]->mechanics.mailQueued;
+			for ( auto it = mailItems.begin(); it != mailItems.end(); )
+			{
+				if ( *it == appearance )
+				{
+					found = true;
+					it = mailItems.erase(it);
+				}
+				else
+				{
+					++it;
+				}
+			}
+			for ( auto it = mailQueued.begin(); it != mailQueued.end(); )
+			{
+				if ( *it == appearance )
+				{
+					found = true;
+					it = mailQueued.erase(it);
+				}
+				else
+				{
+					++it;
+				}
+			}
+			if ( found )
+			{
+				// confirm receipt of claim
+				strcpy((char*)net_packet->data, "MBXG");
+				SDLNet_Write32(appearance, &net_packet->data[4]);
+				net_packet->address.host = net_clients[player - 1].host;
+				net_packet->address.port = net_clients[player - 1].port;
+				net_packet->len = 8;
+				sendPacketSafe(net_sock, -1, net_packet, player - 1);
+
+				Entity* mailbox = uidToEntity(mailboxUid);
+				playSoundEntity(mailbox ? mailbox : players[player]->entity, 940, 128);
 			}
 		}
 	} },
@@ -10920,7 +11043,20 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 				}
 			}
 		}
-	} }
+	} },
+
+	{ 'COUP', []() {
+		Uint32 appearance = SDLNet_Read32(&net_packet->data[4]);
+		const int client = std::min(net_packet->data[8], (Uint8)(MAXPLAYERS - 1));
+		item_ScrollCouponMessage(appearance, client);
+	} },
+
+	// use parcel
+	{ 'PARC', []() {
+		const int client = std::min(net_packet->data[8], (Uint8)(MAXPLAYERS - 1));
+		Uint32 appearance = SDLNet_Read32(&net_packet->data[4]);
+		item_ToolParcelOpen(appearance, client);
+	} },
 };
 
 void serverHandlePacket()

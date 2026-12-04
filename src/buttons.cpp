@@ -2499,6 +2499,7 @@ void buttonSpriteProperties(button_t* my)
 				snprintf(spriteProperties[3], 3, "%d", static_cast<int>(selectedEntity[0]->portalCustomLevelsToJump));
 				snprintf(spriteProperties[5], 2, "%d", static_cast<int>(selectedEntity[0]->portalCustomRequiresPower));
 				snprintf(spriteProperties[6], 2, "%d", static_cast<int>((selectedEntity[0]->portalNotSecret ? 0 : 1)));
+				snprintf(spriteProperties[7], 2, "%d", static_cast<int>(selectedEntity[0]->portalCustomDir));
 
 				char buf[64] = "";
 				int totalChars = 0;
@@ -2534,8 +2535,8 @@ void buttonSpriteProperties(button_t* my)
 				newwindow = 22;
 				subx1 = xres / 2 - 260;
 				subx2 = xres / 2 + 260;
-				suby1 = yres / 2 - 140;
-				suby2 = yres / 2 + 140;
+				suby1 = yres / 2 - 160;
+				suby2 = yres / 2 + 160;
 				strcpy(subtext, "Custom Exit Properties:");
 				break;
 			}
@@ -4023,6 +4024,7 @@ void buttonSpritePropertiesConfirm(button_t* my)
 				selectedEntity[0]->portalCustomRequiresPower = (Sint32)atoi(spriteProperties[5]);
 				int isSecret = (Sint32)atoi(spriteProperties[6]);
 				selectedEntity[0]->portalNotSecret = isSecret ? 0 : 1;
+				selectedEntity[0]->portalCustomDir = (Sint32)atoi(spriteProperties[7]);
 
 				int totalChars = 0;
 				char checkChr = 'a';

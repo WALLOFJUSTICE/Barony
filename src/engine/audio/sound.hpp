@@ -13,6 +13,7 @@
 
 #define FMOD_AUDIO_GUID_FMT "%.8x%.16llx"
 static const int SOUND_DATA_VOLUME_LOWER = 1;
+static const int SOUND_DATA_AMBIENT_NOCULL = 2;
 extern real_t musicVolumeSetpoint;
 #include <stdio.h>
 #ifdef USE_FMOD

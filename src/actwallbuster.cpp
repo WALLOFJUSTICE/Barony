@@ -44,7 +44,16 @@ void actWallBuster(Entity* my)
 		Uint16 y = std::min<Uint16>(std::max<int>(0.0, my->y / 16), map.height - 1);
 		map.tiles[OBSTACLELAYER + y * MAPLAYERS + x * MAPLAYERS * map.height] = 0;
 		map.tiles[(MAPLAYERS - 1) + y * MAPLAYERS + x * MAPLAYERS * map.height] = 0;
-		spawnExplosion(my->x, my->y, my->z - 8, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_TRAP);
+		if ( !strncmp(map.filename, "backrooms", 9) )
+		{
+			playSoundEntity(my, 893, 64, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_TRAP);
+			playSoundEntity(my, 166, 64, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_TRAP);
+			createParticleFociDark(my, SPELL_NONE, true, true);
+		}
+		else
+		{
+			spawnExplosion(my->x, my->y, my->z - 8, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_TRAP);
+		}
 		if ( multiplayer == SERVER )
 		{
 			for ( c = 1; c < MAXPLAYERS; c++ )

@@ -30460,7 +30460,8 @@ void Player::Inventory_t::activateItemContextMenuOption(Item* item, ItemContextM
 				useItem(item, player);
 			}
 		}
-		else if ( item->type >= KEY_STONE && item->type <= KEY_MACHINE && prompt == PROMPT_INSPECT )
+		else if ( ((item->type >= KEY_STONE && item->type <= KEY_MACHINE) || item->type == KEY_VOID)
+			&& prompt == PROMPT_INSPECT )
 		{
 			messagePlayer(player, MESSAGE_HINT, Language::get(7042));
 		}
@@ -43752,7 +43753,7 @@ bool SkillUpAnimation_t::soundIndexUsedForNotification(const int index)
 	{
 		return true;
 	}
-	else if ( index == *cvar_skill_newspell_sfx || *cvar_skill_newspell_sfx_asc )
+	else if ( index == *cvar_skill_newspell_sfx || index == *cvar_skill_newspell_sfx_asc )
 	{
 		return true;
 	}

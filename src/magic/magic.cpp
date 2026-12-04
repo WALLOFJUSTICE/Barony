@@ -1812,6 +1812,9 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 			|| targetStats->type == HAUNTED_ARMOR
 			|| targetStats->type == MONSTER_ADORCISED_WEAPON
 			|| targetStats->type == STAREMASTER
+			|| (targetStats->type == CRYSTALGOLEM && (targetStats->getAttribute("special_npc") == "sherman_pilot"))
+			|| (targetStats->type == KOBOLD && (targetStats->getAttribute("special_npc") == "sherman"))
+			|| (targetStats->type == HUMAN && (targetStats->getAttribute("special_npc") == "bounty hunter"))
 			|| (targetStats->type == VAMPIRE && (targetStats->getAttribute("special_npc") == "bram kindly"))
 			|| (targetStats->type == INCUBUS && (targetStats->getAttribute("special_npc") == "johann"))
 			|| (targetStats->type == INCUBUS && !strncmp(targetStats->name, "inner demon", strlen("inner demon")))
@@ -2058,6 +2061,7 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 			summonedStats->EDITOR_ITEMS[ITEM_SLOT_RING] = 0;
 			summonedStats->EDITOR_ITEMS[ITEM_SLOT_CLOAK] = 0;
 			summonedStats->EDITOR_ITEMS[ITEM_SLOT_AMULET] = 0;
+			summonedStats->EDITOR_ITEMS[ITEM_SLOT_MASK] = 0;
 		}
 
 		for ( int x = ITEM_SLOT_INV_1; x <= ITEM_SLOT_INV_6; x = x + ITEM_SLOT_NUMPROPERTIES )
@@ -4655,7 +4659,7 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 						&& caster->getMonsterTypeFromSprite() == EARTH_ELEMENTAL )
 					{
 						caster->flags[PASSABLE] = false; // let monsters aggro
-						if ( caster->monsterAllyGetPlayerLeader() && targetStats->type == SHOPKEEPER )
+						if ( caster->monsterAllyGetPlayerLeader() && (targetStats->type == SHOPKEEPER || hitentity->monsterCanTradeWith(-1)) )
 						{
 							// stops elemental cheese and sets hostility since can't aggro back with passable after spawn
 							ShopkeeperPlayerHostility.onShopkeeperHit(hitentity, targetStats, caster->monsterAllyGetPlayerLeader());
@@ -5743,6 +5747,161 @@ bool spellEffectConflicted(Entity* caster, Entity* ent)
 	//}
 
 	//return false;
+}
+
+Entity* spellCreateGenericArcEffect(Entity* parent, Entity* hitentity, int spellID, int baseDamage)
+{
+	if ( !hitentity ) { return nullptr; }
+
+	std::vector<Entity*> targets;
+	std::vector<unsigned int> targets_chances;
+
+	int radius = 48;
+
+	for ( node_t* node = map.creatures->first; node; node = node->next )
+	{
+		if ( Entity* entity = (Entity*)node->element )
+		{
+			if ( entityDist(hitentity, entity) > radius + 4.0 )
+			{
+				continue;
+			}
+			if ( entity == parent || entity == hitentity )
+			{
+				continue;
+			}
+			if ( parent && parent->behavior == &actMonster )
+			{
+				if ( parent == entity || parent->checkFriend(entity) )
+				{
+					continue;
+				}
+			}
+			if ( parent && parent->behavior == &actPlayer )
+			{
+				//if ( !(svFlags & SV_FLAG_FRIENDLYFIRE) )
+				{
+					if ( parent->checkFriend(entity) && parent->friendlyFireProtection(entity) )
+					{
+						continue;
+					}
+				}
+			}
+			if ( !entity->monsterIsTargetable() ) { continue; }
+
+			real_t tangent = atan2(entity->y - hitentity->y, entity->x - hitentity->x);
+			Entity* ohitEntity = hit.entity;
+			bool oldPassable = entity->flags[PASSABLE];
+			entity->flags[PASSABLE] = false;
+			real_t d = lineTraceTarget(hitentity, hitentity->x, hitentity->y, tangent, radius, LINETRACE_TELEKINESIS, false, entity);
+			entity->flags[PASSABLE] = oldPassable;
+			if ( hit.entity == entity /*&& hit.entity != ohitEntity*/ )
+			{
+				targets.push_back(entity);
+				targets_chances.push_back(1);
+			}
+			hit.entity = ohitEntity;
+		}
+	}
+
+	Entity* autohitEntity = nullptr;
+	if ( targets.size() && targets_chances.size() == targets.size() )
+	{
+		int pick = local_rng.discrete(targets_chances.data(), targets_chances.size());
+		autohitEntity = targets[pick];
+
+		targets.erase(targets.begin() + pick);
+		targets_chances.erase(targets_chances.begin() + pick);
+	}
+
+
+	{
+		real_t tangent = local_rng.rand() % 360 * PI / 180;
+		if ( parent )
+		{
+			tangent = parent->yaw + (-65 + local_rng.rand() % 130) * PI / 180;
+		}
+		if ( autohitEntity )
+		{
+			tangent = atan2(autohitEntity->y - hitentity->y, autohitEntity->x - hitentity->x);
+		}
+
+		int damage = baseDamage;
+		tangent = normaliseAngle2PI(tangent);
+
+		if ( spellID == SPELL_FOCI_WINDBLAST || spellID == SPELL_FOCI_STATIC_ARCS
+			|| spellID == SPELL_FOCI_ARCS
+			|| spellID == SPELL_LIGHTNING )
+		{
+			if ( Entity* gib = spawnFociGib(hitentity->x, hitentity->y, 1.0, tangent, 0.0, parent ? parent->getUID() : 0, 
+				spellID == SPELL_FOCI_WINDBLAST ? 2446 : 2153, local_rng.rand(), autohitEntity) )
+			{
+				node_t* node = list_AddNodeFirst(&gib->children);
+				node->element = copySpell(getSpellFromID(spellID));
+				((spell_t*)node->element)->caster = parent ? parent->getUID() : 0;
+				((spell_t*)node->element)->magicstaff = true;
+				if ( node_t* elementNode = ((spell_t*)node->element)->elements.first )
+				{
+					if ( auto element = (spellElement_t*)elementNode->element )
+					{
+						if ( elementNode = element->elements.first )
+						{
+							element = (spellElement_t*)elementNode->element;
+							if ( element )
+							{
+								element->setDamage(damage);
+								element->setDamageMult(0.5);
+							}
+						}
+					}
+				}
+				node->deconstructor = &spellDeconstructor;
+				node->size = sizeof(spell_t);
+
+				if ( hitentity )
+				{
+					/*if ( hitentity->getReflection() )
+					{
+						gib->collisionIgnoreTargets.insert(hitentity->getUID());
+						auto hitprops = getParticleEmitterHitProps(gib->getUID(), hitentity);
+						if ( hitprops )
+						{
+							hitprops->hits++;
+						}
+					}*/
+				}
+				return gib;
+			}
+		}
+		else if ( spellID == SPELL_DISRUPT_EARTH )
+		{
+			CastSpellProps_t props;
+			props.caster_x = hitentity->x;
+			props.caster_y = hitentity->y;
+			props.targetUID = hitentity->getUID();
+			props.powerBonusPercent = baseDamage;
+			if ( autohitEntity )
+			{
+				props.target_x = autohitEntity->x;
+				props.target_y = autohitEntity->y;
+			}
+			else
+			{
+				if ( parent )
+				{
+					tangent = parent->yaw + (-90 + local_rng.rand() % 180) * PI / 180;
+				}
+				props.target_x = props.caster_x + radius * cos(tangent);
+				props.target_y = props.caster_y + radius * sin(tangent);
+			}
+			if ( parent )
+			{
+				castSpell(parent->getUID(), getSpellFromID(spellID), true, false, false, &props);
+			}
+		}
+	}
+
+	return nullptr;
 }
 
 Entity* spellOnStaticApply(Entity* parent, Entity* hitentity, int spellID)

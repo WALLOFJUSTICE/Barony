@@ -351,6 +351,8 @@ void crystalgolemDie(Entity* my)
 					{
 						monsterStats->setAttribute("special_npc", "sherman");
 						strcpy(monsterStats->name, MonsterData_t::getSpecialNPCName(*monsterStats).c_str());
+						monsterStats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_RECRUITABLE;
+						serverUpdateEntityStatFlag(monster, 20);
 					}
 					else
 					{
@@ -463,6 +465,18 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 		if ( myStats->getAttribute("special_npc") == "sherman_pilot"
 			|| myStats->getAttribute("special_npc") == "golem_pilot" )
 		{
+			if ( myStats->getAttribute("special_npc") == "sherman_pilot" )
+			{
+				if ( !my->monsterAllyGetPlayerLeader() )
+				{
+					if ( myStats->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_RECRUITABLE )
+					{
+						myStats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_RECRUITABLE;
+						serverUpdateEntityStatFlag(my, 20);
+					}
+				}
+			}
+
 			if ( myStats->getAttributeInt("pilot_melee") > 0  )
 			{
 				myStats->modifyAttributeInt("pilot_melee", -1);
@@ -478,6 +492,23 @@ void crystalgolemMoveBodyparts(Entity* my, Stat* myStats, double dist)
 					myStats->setAttributeInt("pilot_melee", std::max(1, myStats->getAttributeInt("pilot_melee")));
 				}
 				myStats->setAttributeInt("pilot_melee", std::max(0, myStats->getAttributeInt("pilot_melee")));
+			}
+		}
+
+		if ( my->ticks == 50 )
+		{
+			if ( !strcmp(map.filename, "automat.lmp")
+				&& myStats->getAttribute("special_npc") == "sherman_pilot" )
+			{
+				int roll = local_rng.rand() % 3;
+				for ( int c = 0; c < MAXPLAYERS; ++c )
+				{
+					if ( !client_disconnected[c] )
+					{
+						players[c]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
+							Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_BROADCAST, Language::get(7552 + roll));
+					}
+				}
 			}
 		}
 	}

@@ -22,6 +22,7 @@ extern Uint32 shopkeeper[MAXPLAYERS];
 extern Uint32 shoptimer[MAXPLAYERS];
 extern std::string shopspeech[MAXPLAYERS];
 extern int shopkeepertype[MAXPLAYERS];
+extern int shopkeeperdiscount[MAXPLAYERS];
 extern std::string shopkeepername[MAXPLAYERS];
 extern char shopkeepername_client[MAXPLAYERS][64];
 extern std::map<Uint32, int> hamletShopkeeperSkillLimit[MAXPLAYERS];

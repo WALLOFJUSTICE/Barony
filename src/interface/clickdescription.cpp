@@ -327,11 +327,13 @@ void clickDescription(int player, Entity* entity)
 					}
 				}
 				else if ( entity->behavior == &::actWallLock
-					|| (entity->sprite >= 1585 && entity->sprite <= 1592) )
+					|| (entity->sprite >= 1585 && entity->sprite <= 1592)
+					|| (entity->sprite == 2726) )
 				{
 					int wallLockState = entity->wallLockState;
 					int wallLockMaterial = entity->wallLockMaterial;
-					if ( entity->sprite >= 1585 && entity->sprite <= 1592 )
+					if ( (entity->sprite >= 1585 && entity->sprite <= 1592)
+						|| (entity->sprite == 2726) )
 					{
 						if ( Entity* parent = uidToEntity(entity->parent) )
 						{
@@ -342,11 +344,11 @@ void clickDescription(int player, Entity* entity)
 
 					if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
 					{
-						messagePlayer(player, MESSAGE_INSPECTION, Language::get(6394), Language::get(6383 + wallLockMaterial));
+						messagePlayer(player, MESSAGE_INSPECTION, Language::get(6394), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 					}
 					else
 					{
-							messagePlayer(player, MESSAGE_INSPECTION, Language::get(6395), Language::get(6383 + wallLockMaterial));
+						messagePlayer(player, MESSAGE_INSPECTION, Language::get(6395), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 					}
 				}
 				else if ( entity->behavior == &::actWallButton

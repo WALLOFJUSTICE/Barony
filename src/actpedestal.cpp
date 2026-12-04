@@ -86,6 +86,7 @@ int pedestalHasOrbToSprite(int hasOrb)
 }
 
 #define ORB_TYPE_ANY 7
+#define ORB_TYPE_BLACK_WHITE 8
 
 void Entity::actPedestalBase()
 {
@@ -280,7 +281,9 @@ void Entity::actPedestalBase()
 		switchUpdateNeighbors();
 	}
 
-	if ( pedestalHasOrb == pedestalOrbType || (pedestalOrbType == ORB_TYPE_ANY && pedestalHasOrb) )
+	if ( pedestalHasOrb == pedestalOrbType 
+		|| (pedestalOrbType == ORB_TYPE_BLACK_WHITE && (pedestalHasOrb == 5 || pedestalHasOrb == 6))
+		|| (pedestalOrbType == ORB_TYPE_ANY && pedestalHasOrb) )
 	{
 		bool applyAura = false;
 		// power on/off the circuit if it hasn't updated
@@ -380,7 +383,9 @@ void Entity::actPedestalBase()
 				{
 					if ( orbEntity && pedestalHasOrb > 0 )
 					{
-						if ( ((pedestalHasOrb == pedestalOrbType) || pedestalOrbType == ORB_TYPE_ANY) && pedestalLockOrb == 1 )
+						if ( ((pedestalHasOrb == pedestalOrbType) 
+							|| (pedestalOrbType == ORB_TYPE_BLACK_WHITE && (pedestalHasOrb == 5 || pedestalHasOrb == 6))
+							|| pedestalOrbType == ORB_TYPE_ANY) && pedestalLockOrb == 1 )
 						{
 							// if orb locked, then can't retreive.
 							messagePlayer(i, MESSAGE_INTERACTION, Language::get(2367));
@@ -389,7 +394,9 @@ void Entity::actPedestalBase()
 						{
 							Item* itemOrb = newItem(static_cast<ItemType>(pedestalOrbTypeToItemType(pedestalHasOrb)), EXCELLENT, 0, 1, local_rng.rand(), true, nullptr);
 							itemPickup(i, itemOrb);
-							if ( ((pedestalHasOrb == pedestalOrbType) || pedestalOrbType == ORB_TYPE_ANY) )
+							if ( ((pedestalHasOrb == pedestalOrbType) 
+								|| (pedestalOrbType == ORB_TYPE_BLACK_WHITE && (pedestalHasOrb == 5 || pedestalHasOrb == 6))
+								|| pedestalOrbType == ORB_TYPE_ANY) )
 							{
 								// only update power when right orb is in place.
 								if ( !pedestalInvertedPower && pedestalPowerStatus == SWITCH_POWERED )
@@ -483,7 +490,9 @@ void Entity::actPedestalOrb()
 						{
 							if ( parent->pedestalHasOrb > 0 )
 							{
-								if ( ((parent->pedestalHasOrb == parent->pedestalOrbType) || parent->pedestalOrbType == ORB_TYPE_ANY) && parent->pedestalLockOrb == 1 )
+								if ( ((parent->pedestalHasOrb == parent->pedestalOrbType) 
+									|| (parent->pedestalOrbType == ORB_TYPE_BLACK_WHITE && (parent->pedestalHasOrb == 5 || parent->pedestalHasOrb == 6))
+									|| parent->pedestalOrbType == ORB_TYPE_ANY) && parent->pedestalLockOrb == 1 )
 								{
 									// if orb locked, then can't retreive.
 									messagePlayer(i, MESSAGE_INTERACTION, Language::get(2367));
@@ -492,7 +501,9 @@ void Entity::actPedestalOrb()
 								{
 									Item* itemOrb = newItem(static_cast<ItemType>(pedestalOrbTypeToItemType(parent->pedestalHasOrb)), EXCELLENT, 0, 1, local_rng.rand(), true, nullptr);
 									itemPickup(i, itemOrb);
-									if ( ((parent->pedestalHasOrb == parent->pedestalOrbType) || parent->pedestalOrbType == ORB_TYPE_ANY) )
+									if ( ((parent->pedestalHasOrb == parent->pedestalOrbType) 
+										|| (parent->pedestalOrbType == ORB_TYPE_BLACK_WHITE && (parent->pedestalHasOrb == 5 || parent->pedestalHasOrb == 6))
+										|| parent->pedestalOrbType == ORB_TYPE_ANY) )
 									{
 										// only update power when right orb is in place.
 										if ( !parent->pedestalInvertedPower && parent->pedestalPowerStatus == SWITCH_POWERED )
@@ -519,7 +530,10 @@ void Entity::actPedestalOrb()
 			}
 		}
 
-		bool orbMatching = parent->pedestalHasOrb > 0 && ((parent->pedestalHasOrb == parent->pedestalOrbType) || parent->pedestalOrbType == ORB_TYPE_ANY);
+		bool orbMatching = parent->pedestalHasOrb > 0 
+			&& ((parent->pedestalHasOrb == parent->pedestalOrbType) 
+				|| (parent->pedestalOrbType == ORB_TYPE_BLACK_WHITE && (parent->pedestalHasOrb == 5 || parent->pedestalHasOrb == 6))
+				|| parent->pedestalOrbType == ORB_TYPE_ANY);
 
 		if ( !orbMatching )
 		{
@@ -661,7 +675,9 @@ void Entity::pedestalOrbInit()
 		z = -2;
 		sizex = 2;
 		sizey = 2;
-		if ( parent->pedestalHasOrb > 0 && ((parent->pedestalHasOrb == parent->pedestalOrbType) || (parent->pedestalOrbType == ORB_TYPE_ANY)) )
+		if ( parent->pedestalHasOrb > 0 && ((parent->pedestalHasOrb == parent->pedestalOrbType) 
+			|| (parent->pedestalOrbType == ORB_TYPE_BLACK_WHITE && (parent->pedestalHasOrb == 5 || parent->pedestalHasOrb == 6))
+			|| (parent->pedestalOrbType == ORB_TYPE_ANY)) )
 		{
 			flags[UNCLICKABLE] = false;
 			flags[INVISIBLE] = false;

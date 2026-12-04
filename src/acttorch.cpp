@@ -466,6 +466,16 @@ void Entity::actLightSource()
 			LIGHTSOURCE_FLICKER = 2 + local_rng.rand() % 7;
 		}
 
+		if ( !strncmp(map.filename, "backrooms", 9) )
+		{
+			int cycle = (::ticks % (10 * TICKS_PER_SECOND)) / 10;
+			if ( (this->getUID() % 50) == cycle )
+			{
+				LIGHTSOURCE_LIGHT = 0;
+				removeLightField();
+			}
+		}
+
 		if ( multiplayer != CLIENT )
 		{
 			bool toggle = false;

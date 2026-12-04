@@ -1376,10 +1376,19 @@ char itemNameStrings[NUM_ITEM_STRINGS][32] =
 	"branch_staff_infected",
 	"blackiron_dart_frenzy",
 	"blackiron_mace_dizzying",
-	"blackiron_axe_static",
+	"blackiron_axe_unique",
 	"branch_staff_static",
 	"branch_staff_push",
 	"hat_felt_dunce",
+	"tool_parcel",
+	"scroll_coupon",
+	"blackiron_sword_unique",
+	"blackiron_trident_unique",
+	"silver_axe_unique",
+	"silver_glaive_unique",
+	"silver_mace_unique",
+	"silver_sword_unique",
+	"key_void",
 	""
 };
 
@@ -1699,9 +1708,15 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"branch_staff_infected",
 		"blackiron_dart_frenzy",
 		"blackiron_mace_dizzying",
-		"blackiron_axe_static",
+		"blackiron_axe_unique",
 		"branch_staff_static",
 		"branch_staff_push",
+		"blackiron_sword_unique",
+		"blackiron_trident_unique",
+		"silver_axe_unique",
+		"silver_glaive_unique",
+		"silver_mace_unique",
+		"silver_sword_unique",
 		""
 	},
 	{
@@ -3356,6 +3371,7 @@ void setSpriteAttributes(Entity* entityNew, Entity* entityToCopy, Entity* entity
 			entityNew->portalCustomLevelsToJump = entityToCopy->portalCustomLevelsToJump;
 			entityNew->portalNotSecret = entityToCopy->portalNotSecret;
 			entityNew->portalCustomRequiresPower = entityToCopy->portalCustomRequiresPower;
+			entityNew->portalCustomDir = entityToCopy->portalCustomDir;
 			for ( int i = 11; i <= 18; ++i )
 			{
 				entityNew->skill[i] = entityToCopy->skill[i];
@@ -3370,6 +3386,7 @@ void setSpriteAttributes(Entity* entityNew, Entity* entityToCopy, Entity* entity
 			entityNew->portalCustomLevelsToJump = 1;
 			entityNew->portalNotSecret = 1;
 			entityNew->portalCustomRequiresPower = 0;
+			entityNew->portalCustomDir = 0;
 			for ( int i = 11; i <= 18; ++i )
 			{
 				entityNew->skill[i] = 0;

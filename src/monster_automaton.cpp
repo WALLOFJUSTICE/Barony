@@ -73,6 +73,13 @@ void initAutomaton(Entity* my, Stat* myStats)
 	        {
 	            my->sprite = 1007;
 	        }
+
+			auto levelData = gameLevels.getCurrentMap(currentlevel, secretleveltype);
+			if ( levelData.id == "gatehouse" )
+			{
+				myStats->setAttribute("automaton_gatehouse", "1");
+			}
+
 			if ( !trader )
 			{
 				if ( my->monsterStoreType == 1 )
@@ -194,9 +201,9 @@ void initAutomaton(Entity* my, Stat* myStats)
 
 			my->setHardcoreStats(*myStats);
 
-			if ( myStats->getAttribute("automaton_automat") != "" )
+			if ( myStats->getAttribute("automaton_automat") != "" || myStats->getAttribute("automaton_gatehouse") != "" )
 			{
-				myStats->HP += 75;
+				myStats->HP += 125;
 				myStats->MAXHP = myStats->HP;
 				myStats->OLDHP = myStats->HP;
 
@@ -341,6 +348,64 @@ void initAutomaton(Entity* my, Stat* myStats)
 							break;
 						default:
 							break;
+					}
+				}
+			}
+
+			if ( myStats->getAttribute("automaton_gatehouse") != "" )
+			{
+				std::vector<Item*> slots;
+				if ( myStats->weapon )
+				{
+					slots.push_back(myStats->weapon);
+				}
+				if ( myStats->shield )
+				{
+					slots.push_back(myStats->shield);
+				}
+				if ( myStats->helmet )
+				{
+					slots.push_back(myStats->helmet);
+				}
+				if ( myStats->breastplate )
+				{
+					slots.push_back(myStats->breastplate);
+				}
+				if ( myStats->gloves )
+				{
+					slots.push_back(myStats->gloves);
+				}
+				if ( myStats->shoes )
+				{
+					slots.push_back(myStats->shoes);
+				}
+				if ( myStats->mask )
+				{
+					slots.push_back(myStats->mask);
+				}
+
+				int index = -1;
+				int dropSlot = -1;
+				if ( slots.size() )
+				{
+					dropSlot = rng.rand() % slots.size();
+					for ( auto slot : slots )
+					{
+						++index;
+						if ( index == dropSlot )
+						{
+						}
+						else
+						{
+							if ( rng.rand() % 10 == 0 )
+							{
+								// allowed
+							}
+							else
+							{
+								slot->isDroppable = false;
+							}
+						}
 					}
 				}
 			}
@@ -684,7 +749,8 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 
 		// sleeping
 		if ( myStats->getEffectActive(EFF_ASLEEP) 
-			&& (my->monsterSpecialState != AUTOMATON_MALFUNCTION_START && my->monsterSpecialState != AUTOMATON_MALFUNCTION_RUN) )
+			&& (my->monsterSpecialState != AUTOMATON_MALFUNCTION_START 
+				&& my->monsterSpecialState != AUTOMATON_MALFUNCTION_RUN) )
 		{
 			my->z = 2;
 			my->pitch = PI / 4;
@@ -696,32 +762,77 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 			{
 				my->z = -.5;
 				my->pitch = 0;
-				if ( !(myStats->amulet && myStats->amulet->type == AMULET_LIFESAVING && myStats->amulet->beatitude >= 0) )
+
+
+				if ( my->monsterSpecialState != AUTOMATON_MALFUNCTION_EXPLODER )
 				{
-					if ( myStats->getAttribute("automaton_automat") == "" )
+					if ( !(myStats->amulet && myStats->amulet->type == AMULET_LIFESAVING && myStats->amulet->beatitude >= 0) )
 					{
-						if ( (myStats->HP < 25 && !myStats->getEffectActive(EFF_CONFUSED))
-							|| (myStats->HP < 50 && !strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")))
-							)
+						if ( myStats->getAttribute("automaton_automat") == "" && myStats->getAttribute("automaton_gatehouse") == "" )
 						{
-							// threshold for boom boom
-							if ( local_rng.rand() % 4 > 0 ) // 3/4
+							if ( (myStats->HP < 25 && !myStats->getEffectActive(EFF_CONFUSED))
+								|| (myStats->HP < 50 && !strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")))
+								)
 							{
-								my->monsterSpecialState = AUTOMATON_MALFUNCTION_START;
+								// threshold for boom boom
+								if ( local_rng.rand() % 4 > 0 ) // 3/4
+								{
+									my->monsterSpecialState = AUTOMATON_MALFUNCTION_START;
+									my->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_AUTOMATON_MALFUNCTION;
+									serverUpdateEntitySkill(my, 33);
+
+									myStats->setEffectActive(EFF_PARALYZED, 1);
+									myStats->EFFECTS_TIMERS[EFF_PARALYZED] = -1;
+								}
+								else
+								{
+									if ( strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")) )
+									{
+										my->setEffect(EFF_CONFUSED, Uint8(MAXPLAYERS + 1), -1, true, true, true, true);
+									}
+									myStats->setEffectActive(EFF_PARALYZED, 1);
+									myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 25;
+									playSoundEntity(my, 263, 128);
+									spawnMagicEffectParticles(my->x, my->y, my->z, 170);
+								}
+							}
+						}
+						else
+						{
+							if ( myStats->HP < 50 )
+							{
+								my->monsterSpecialState = AUTOMATON_MALFUNCTION_EXPLODER;
 								my->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_AUTOMATON_MALFUNCTION;
+								myStats->setAttributeInt("automaton_exploder", my->monsterSpecialTimer);
+								my->sprite = 2731;
+								my->setEffect(EFF_DELAY_PAIN, (Uint8)1, my->monsterSpecialTimer, false);
 								serverUpdateEntitySkill(my, 33);
 
-								myStats->setEffectActive(EFF_PARALYZED, 1);
-								myStats->EFFECTS_TIMERS[EFF_PARALYZED] = -1;
-							}
-							else
-							{
-								if ( strncmp(myStats->name, "corrupted automaton", strlen("corrupted automaton")) )
+								if ( myStats->mask )
 								{
-									my->setEffect(EFF_CONFUSED, Uint8(MAXPLAYERS + 1), -1, true, true, true, true);
+									if ( !dropItemMonster(myStats->mask, my, myStats) )
+									{
+										int bodypart = 0;
+										for ( bodypart = 0, node = my->children.first; node != NULL; node = node->next, bodypart++ )
+										{
+											if ( bodypart == LIMB_HUMANOID_MASK )
+											{
+												Entity* limb = (Entity*)node->element;
+												if ( !limb->flags[INVISIBLE] )
+												{
+													Entity* gib = spawnGib(limb, limb->sprite);
+													gib->skill[5] = 1;
+													gib->sprite = limb->sprite;
+													gib->x = limb->x;
+													gib->y = limb->y;
+													gib->z = limb->z;
+													serverSpawnGibForClient(gib);
+													playSoundEntity(my, 76, 32);
+												}
+											}
+										}
+									}
 								}
-								myStats->setEffectActive(EFF_PARALYZED, 1);
-								myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 25;
 								playSoundEntity(my, 263, 128);
 								spawnMagicEffectParticles(my->x, my->y, my->z, 170);
 							}
@@ -776,6 +887,54 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 			}
 		}
 	}
+	else if ( my->monsterSpecialState == AUTOMATON_MALFUNCTION_EXPLODER || my->sprite == 2731 )
+	{
+		my->removeLightField();
+		my->light = addLight(my->x / 16, my->y / 16, "orb_red");
+
+		int interval = 20;
+		if ( my->ticks % interval == 0 )
+		{
+			Entity* fx = createParticleAestheticOrbit(my, 2335, TICKS_PER_SECOND / 2, PARTICLE_EFFECT_STATIC_ORBIT);
+			fx->z = 7.5 - 2.0 * ((ticks / interval) % 3);
+			fx->scalex = 1.0;
+			fx->scaley = 1.0;
+			fx->scalez = 1.0;
+			fx->actmagicOrbitDist = 20;
+			fx->yaw += ((ticks / interval) % 3) * 2 * PI / 3;
+			fx->actmagicNoLight = 0;
+		}
+
+		if ( multiplayer != CLIENT )
+		{
+			int val = myStats->modifyAttributeInt("automaton_exploder", -1);
+			if ( val == 125 )
+			{
+				playSoundEntity(my, 321, 128);
+			}
+
+			if ( my->monsterSpecialTimer <= 0 || val <= 0 )
+			{
+				my->setEffect(EFF_DELAY_PAIN, false, 0, false);
+				my->setHP(-999);
+
+				int damage = myStats->LVL + 20;
+				Entity* caster = uidToEntity(myStats->leader_uid);
+				damage += getSpellDamageFromID(SPELL_FIREBLAST, nullptr, nullptr, nullptr);
+				real_t radius = 32.0;
+				createSpellExplosionArea(SPELL_FIREBLAST, caster, my->x, my->y, 0.0, radius, damage, my);
+
+				if ( Entity* spellTimer = createParticleIgnite(my) )
+				{
+					spellTimer->particleTimerCountdownAction = PARTICLE_TIMER_ACTION_IGNITE_NOFOLLOW;
+					spellTimer->particleTimerVariable4 = SPELL_NOVA_FLAME;
+					spellTimer->parent = caster ? caster->getUID() : 0;
+					serverSpawnMiscParticlesAtLocation(my->x, my->y, 0, PARTICLE_EFFECT_IGNITE_NOFOLLOW, 0);
+				}
+				spawnMagicEffectParticles(my->x, my->y, my->z, 2207);
+			}
+		}
+	}
 
 	if ( ticks % (2 * TICKS_PER_SECOND) == 0 && local_rng.rand() % 5 > 0 )
 	{
@@ -814,7 +973,8 @@ void automatonMoveBodyparts(Entity* my, Stat* myStats, double dist)
 		entity = (Entity*)node->element;
 		entity->x = my->x;
 		entity->y = my->y;
-		if ( my->monsterSpecialState != AUTOMATON_MALFUNCTION_START && my->monsterSpecialState != AUTOMATON_MALFUNCTION_RUN )
+		if ( my->monsterSpecialState != AUTOMATON_MALFUNCTION_START 
+			&& my->monsterSpecialState != AUTOMATON_MALFUNCTION_RUN )
 		{
 			entity->z = my->z;
 		}

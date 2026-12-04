@@ -39,7 +39,7 @@ FMOD::ChannelGroup* getChannelGroupForSoundIndex(Uint32 snd)
 	{
 		return soundEnvironment_group;
 	}
-	if ( snd == 149 || snd == 133 )
+	if ( snd == 149 || snd == 133 || snd == 707 || snd == 708 )
 	{
 		return soundAmbient_group;
 	}
@@ -166,7 +166,6 @@ static ConsoleVariable<float> cvar_sfx_environment_distmin("/sfx_environment_dis
 static ConsoleVariable<float> cvar_sfx_ambient_distmin("/sfx_ambient_distmin", 0.0);
 static ConsoleVariable<float> cvar_sfx_trap_distmin("/sfx_trap_distmin", 0.0);
 static ConsoleVariable<float> cvar_sfx_trap_magic_distmin("/sfx_trap_magic_distmin", 1.0);
-
 FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex)
 {
 	if (no_sound)
@@ -220,26 +219,39 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, Soun
 
 	if ( soundAmbient_group && (channelGroupOverride == soundAmbient_group) )
 	{
-		int numChannels = 0;
-		soundAmbient_group->getNumChannels(&numChannels);
-		for ( int i = 0; i < numChannels; ++i )
+		if ( snd != 707 && snd != 708 )
 		{
-			FMOD::Channel* c;
-			if ( soundAmbient_group->getChannel(i, &c) == FMOD_RESULT::FMOD_OK )
+			int numChannels = 0;
+			soundAmbient_group->getNumChannels(&numChannels);
+			for ( int i = 0; i < numChannels; ++i )
 			{
-				float audibility = 0.f;
-				c->getAudibility(&audibility);
-				float volume = 0.f;
-				c->getVolume(&volume);
-				FMOD_VECTOR playingPosition;
-				c->get3DAttributes(&playingPosition, nullptr);
-				//printlog("Channel index: %d, audibility: %f, vol: %f, pos x: %.2f | y: %.2f", i, audibility, volume, playingPosition.z, playingPosition.x);
-				if ( abs(volume - (vol / 255.f)) < 0.05 )
+				FMOD::Channel* c;
+				if ( soundAmbient_group->getChannel(i, &c) == FMOD_RESULT::FMOD_OK )
 				{
-					if ( (pow(playingPosition.x - position.x, 2) + pow(playingPosition.z - position.z, 2)) <= 2.25 )
+					void* userData = nullptr;
+					c->getUserData(&userData);
+					if ( userData )
 					{
-						//printlog("Culling sound due to proximity, pos x: %.2f | y: %.2f", position.z, position.x);
-						return nullptr;
+						const int* value = (const int*)userData;
+						if ( value && *value == SOUND_DATA_AMBIENT_NOCULL )
+						{
+							continue;
+						}
+					}
+					//float audibility = 0.f;
+					//c->getAudibility(&audibility);
+					float volume = 0.f;
+					c->getVolume(&volume);
+					FMOD_VECTOR playingPosition;
+					c->get3DAttributes(&playingPosition, nullptr);
+					//printlog("Channel index: %d, audibility: %f, vol: %f, pos x: %.2f | y: %.2f", i, audibility, volume, playingPosition.z, playingPosition.x);
+					if ( abs(volume - (vol / 255.f)) < 0.05 )
+					{
+						if ( (pow(playingPosition.x - position.x, 2) + pow(playingPosition.z - position.z, 2)) <= 2.25 )
+						{
+							//printlog("Culling sound due to proximity, pos x: %.2f | y: %.2f", position.z, position.x);
+							return nullptr;
+						}
 					}
 				}
 			}
@@ -255,8 +267,8 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, Soun
 			FMOD::Channel* c;
 			if ( soundEnvironment_group->getChannel(i, &c) == FMOD_RESULT::FMOD_OK )
 			{
-				float audibility = 0.f;
-				c->getAudibility(&audibility);
+				//float audibility = 0.f;
+				//c->getAudibility(&audibility);
 				float volume = 0.f;
 				c->getVolume(&volume);
 				FMOD_VECTOR playingPosition;
@@ -348,6 +360,10 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, Soun
 				float f1, f2;
 				channel->get3DMinMaxDistance(&f1, &f2);
 				channel->set3DMinMaxDistance(*cvar_sfx_ambient_distmin, f2);
+			}
+			if ( snd == 707 || snd == 708 )
+			{
+				channel->setUserData((void*)&SOUND_DATA_AMBIENT_NOCULL);
 			}
 		}
 		else if ( channelGroupOverride == soundTrap_group )

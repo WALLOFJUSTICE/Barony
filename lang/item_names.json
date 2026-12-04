@@ -2301,8 +2301,8 @@
 			"name_identified": "blackiron mace of dizzying",
             "name_unidentified": "blackiron mace"
 		},
-		"blackiron_axe_static": {
-			"name_identified": "blackiron axe of ???",
+		"blackiron_axe_unique": {
+			"name_identified": "blackiron axe of disruption",
             "name_unidentified": "blackiron axe"
 		},
 		"branch_staff_static": {
@@ -2316,7 +2316,43 @@
 		"hat_felt_dunce": {
             "name_identified": "felt hat of unintelligence",
             "name_unidentified": "felt hat"
-        }
+        },
+		"tool_parcel": {
+            "name_identified": "parcel",
+            "name_unidentified": "parcel"
+        },
+		"scroll_coupon": {
+            "name_identified": "clipped coupon",
+            "name_unidentified": "stamped scroll"
+        },
+		"blackiron_sword_unique": {
+			"name_identified": "blackiron sword of wind",
+            "name_unidentified": "blackiron sword"
+		},
+		"blackiron_trident_unique": {
+			"name_identified": "blackiron trident of arcs",
+            "name_unidentified": "blackiron trident"
+		},
+		"silver_axe_unique": {
+			"name_identified": "silver axe of ???",
+			"name_unidentified": "silver axe"
+		},
+		"silver_glaive_unique": {
+			"name_identified": "silver glaive of ???",
+			"name_unidentified": "silver glaive"
+		},
+		"silver_mace_unique": {
+			"name_identified": "silver mace of ???",
+			"name_unidentified": "silver mace"
+		},
+		"silver_sword_unique": {
+			"name_identified": "silver sword of ???",
+			"name_unidentified": "silver sword"
+		},
+		"key_void": {
+			"name_identified": "void key",
+			"name_unidentified": "void key"
+		}
     },
 	"spell_names": {
         "spell_forcebolt": {

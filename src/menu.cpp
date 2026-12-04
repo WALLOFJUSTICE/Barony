@@ -49,6 +49,7 @@
 #include "mod_tools.hpp"
 #include "interface/ui.hpp"
 #include "lobbies.hpp"
+#include "scrolls.hpp"
 #include <sstream>
 
 #include "ui/Text.hpp"
@@ -8878,6 +8879,7 @@ void doNewGame(bool makeHighscore) {
 		mimic_generator.init();
 		treasure_room_generator.init();
 		summon_trap_storage.reset();
+		Player::PlayerMechanics_t::initMailRewards();
 	}
 
 	Compendium_t::Events_t::clientReceiveData.clear();
@@ -9602,6 +9604,25 @@ void doNewGame(bool makeHighscore) {
 	        enchantedFeatherScrollsShuffled.push_back(shuffle[index]);
 	        shuffle.erase(shuffle.begin() + index);
 	    }
+	}
+
+	{
+		couponScrollsShuffled.clear();
+		couponScrollsShuffled.reserve(NUM_SCROLL_COUPON_OPTIONS);
+		std::vector<int> shuffle;
+		BaronyRNG coupon_rng;
+		coupon_rng.seedBytes(&uniqueGameKey, sizeof(uniqueGameKey));
+		int dummy = 0;
+		for ( int i = 0; i < NUM_SCROLL_COUPON_OPTIONS; ++i )
+		{
+			shuffle.push_back(i);
+			dummy = coupon_rng.rand(); // spin some rngs
+		}
+		while ( !shuffle.empty() ) {
+			int index = coupon_rng.getU8() % shuffle.size();
+			couponScrollsShuffled.push_back(shuffle[index]);
+			shuffle.erase(shuffle.begin() + index);
+		}
 	}
 	/*for ( auto it = enchantedFeatherScrollsShuffled.begin(); it != enchantedFeatherScrollsShuffled.end(); ++it )
 	{

@@ -448,6 +448,7 @@ public:
 	Sint32& portalCustomLevelText7; //skill[17]
 	Sint32& portalCustomLevelText8; //skill[18]
 	Sint32& portalLevelTrack = skill[19];
+	Sint32& portalCustomDir = skill[20];
 
 	//--PUBLIC TELEPORTER SKILLS--
 	Sint32& teleporterX; //skill[0]
@@ -782,6 +783,8 @@ public:
 	Sint32& automatClawStartX = skill[8];
 	Sint32& automatClawStartY = skill[9];
 	Sint32& automatClawAestheticLight = skill[10];
+
+	Sint32& mailboxInteracting = skill[6];
 	
 	enum SawTrapType : int
 	{
@@ -1253,6 +1256,11 @@ public:
 			return; // don't change weapons while feared.
 		}
 
+		if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+		{
+			bountyHunterChooseWeapon(target, dist);
+		}
+
 		switch ( myStats->type )
 		{
 			case GOATMAN:
@@ -1348,6 +1356,7 @@ public:
 	void salamanderChooseWeapon(const Entity* target, double dist);
 	void adorcisedWeaponChooseWeapon(const Entity* target, double dist);
 	void flameElementalChooseWeapon(const Entity* target, double dist);
+	void bountyHunterChooseWeapon(const Entity* target, double dist);
 	void skeletonSummonSetEquipment(Stat* myStats, int rank);
 	static void tinkerBotSetStats(Stat* myStats, int rank);
 	static void mimicSetStats(Stat* myStats);
@@ -1619,7 +1628,7 @@ void actTextSource(Entity* my);
 //checks if a sprite falls in certain sprite ranges
 
 static const int NUM_ITEM_STRINGS = ITEM_ENUM_MAX + 3;
-static const int NUM_ITEM_STRINGS_BY_TYPE = 260;
+static const int NUM_ITEM_STRINGS_BY_TYPE = 266;
 
 // furniture types.
 static const int FURNITURE_TABLE = 0;
@@ -1694,6 +1703,7 @@ bool eternalShrineProcessAnvilItem(const int player, Uint32 shrineUid, int shrin
 bool eternalShrineProcessAscensionItem(const int player, Uint32 shrineUid, int shrineType, Item* item, std::set<int>& learnedSpells);
 bool eternalShrineProcessSupplication(const int player, Uint32 shrineUid, int shrineType);
 bool eternalShrineProcessMusic(const int player, Uint32 shrineUid, int shrineType);
+bool applyShrineEffect(std::string effect_str, Entity* target, Entity* shrine, int tier, int* outLangEntry);
 
 int pedestalHasOrbToSprite(int hasOrb);
 int pedestalOrbTypeToItemType(int orbType);

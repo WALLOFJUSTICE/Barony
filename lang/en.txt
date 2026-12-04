@@ -3077,7 +3077,7 @@ last of your magic is drained!#
 2741 The %s
  I tried to get into the Crystal Caves, but a barrier stopped me.#
 2742 The %s
- Perhaps the Magicians’ Guild erected that barrier.#
+ Perhaps the Magicians' Guild erected that barrier.#
 2743 The %s
  I'm from a distant city and a member of the Hunters' Guild.#
 2744 The %s
@@ -3165,7 +3165,7 @@ last of your magic is drained!#
 2793 The %s
  I heard rumors about a new letter from Merlin, but I never saw it.#
 2794 The %s
- You know, Merlin was never an official member of the Magicians’ Guild.#
+ You know, Merlin was never an official member of the Magicians' Guild.#
 2795 The %s
  Some people just need their independence. I respect that.#
 2796 The %s
@@ -3247,13 +3247,22 @@ last of your magic is drained!#
 
 2840 type:seq#
 2841 %s 
- Beep boop 1.#
+ Don't attack me and we got no problems, pal. We got a deal?#
 2842 %s 
- Beep boop 2.#
+ If I had to guess, you're not here at the Archmagisters' request.#
 2843 %s 
- Beep boop 3.#
+ I work for 'em, but we ain't friends.#
 2844 %s 
+ Once the automatons can replace us, Kobolds are as good as dead. I'm not inclined to wait and see.#
+2845 %s 
+ We're short on parts down here. If you have scrap or orbs, use 'em for golem parts to supe up my ride here.#
+2846 %s 
+ I'll help you disassemble those two smug antisocialites.#
+2847 %s 
+ After that, we go our separate ways.#
+2848 %s 
  ...#
+2849 #
 
 2860 type:rand#
 2861 %s Response 1.#
@@ -7260,11 +7269,11 @@ to replay this challenge!
 6980 You see a workbench.#
 6981 workbench#
 6982 The workbench is currently in use by someone else.#
-6983 Mailbox#
-6984 Use mailbox#
-6985 You see a mailbox.#
-6986 mailbox#
-6987 The mailbox is currently in use by someone else.#
+6983 Pillar Box#
+6984 Use pillar box#
+6985 You see a pillar box.#
+6986 pillar box#
+6987 The pillar box is currently in use by someone else.#
 6988 Claim#
 6989 Deserters and Disciples DLC
 has been unlocked!#
@@ -7460,7 +7469,7 @@ has been unlocked!#
 7168 You feel judged.#
 7169 INDECIPHERABLE#
 7170 The favor of the Eternals descends upon you!#
-7171 Scroll of liturgy negative text effect.#
+7171 You feel judged.#
 7172 Scroll of minstrels text effect.#
 7173 The scroll invigorates your %s!#
 7174 Offer#
@@ -7794,8 +7803,8 @@ to accept invitation.#
 7459 Impossible Ascension#
 7460 Ascension learned#
 7461 inert automaton#
-7462 inert golem#
-7463 inert golem mk II#
+7462 golem frame#
+7463 golem frame mk II#
 7464 kobold pilot#
 7465 The static repairs your %s!#
 7466 The static fully charges your %s!#
@@ -7859,5 +7868,58 @@ INITIALIZING %s V1.3
 7506 ... ... ... ...#
 7507 LAUNCHING SCREEN SAVER...#
 7508 BUSY... PLEASE WAIT.#
+
+#mail
+7509 Send#
+7510 Claim#
+
+#misc scroll labels
+7511 INEDIBLE PREACH#
+7512 BICEP HEADLINER#
+7513 BREAD CINEPHILE#
+7514 HAIRPIECE BLEND#
+7515 INCREDIBLE HEAP#
+7516 BARD LINE CHEEP I#
+7517 PENCIL BEAD HIRE#
+7518 ICED HERBAL PINE#
+7519 RELIC BEHIND APE#
+7520 ERIC BEHELD PAIN#
+7521 RIP BEACHED NEIL#
+7522 BEEPER AND CHILI#
+7523 BALD EPIC HEREIN#
+7524 BEHELD NICE PAIR#
+7525 REPLICA BEE HIND#
+7526 LICH BEEN REPAID#
+7527 HALBERD IN PIECE#
+7528 CHEAPEN DELI RIB#
+7529 PERILED IN BEACH#
+7530 PI BEHIND CEREAL#
+7531 CHAPEL BENDER II#
+7532 RIPE NICHE BLADE#
+7533 PELICAN HID BEER#
+7534 EERIE BLAND CHIP#
+7535 PLACE BID IN HERE#
+7536 BI HANDLE RECIPE#
+7537 CHEAPER BLEND II#
+7538 This is a hand-written coupon:
+ "Mail-A-Deal Special Offer!
+ Enjoy %d%% off at Bruce's
+ %s!"#
+7539 bounty hunter#
+7540 %s %s! A prize on your head!#
+7541 %s %s! Farewell!#
+7542 You cannot run, %s %s!#
+7543 This ends here, %s %s!#
+7544 Head Hunting#
+7545 gets collected by a bounty hunter.#
+7546 You place the %s into the outbox.#
+7547 The outbox is full!#
+7548 Outbox full#
+7549 Some goods spill out of the parcel!#
+7550 void#
+7551 Cross threshold#
+7552 How's the weather down there?#
+7553 Top shelf!#
+7554 They're gonna look up to me now!#
 
 7999 END#

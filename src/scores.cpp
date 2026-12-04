@@ -27,6 +27,7 @@
 #include "mod_tools.hpp"
 #include "lobbies.hpp"
 #include "shops.hpp"
+#include "scrolls.hpp"
 #ifdef USE_PLAYFAB
 #include "playfab.hpp"
 #endif
@@ -5531,6 +5532,20 @@ void SaveGameInfo::computeHash(const int playernum, Uint32& hash)
 	hash += (Uint32)((Uint32)players[playernum].divine_favor << (shift % 32)); ++shift;
 	hash += (Uint32)((Uint32)players[playernum].bountiesClaimed << (shift % 32)); ++shift;
 	hash += (Uint32)((Uint32)players[playernum].xpBonusGained << (shift % 32)); ++shift;
+
+	for ( auto& val : players[playernum].mailItems )
+	{
+		hash += (Uint32)((Uint32)val << (shift % 32)); ++shift;
+	}
+	for ( auto& val : players[playernum].mailQueued )
+	{
+		hash += (Uint32)((Uint32)val << (shift % 32)); ++shift;
+	}
+	for ( auto& val : players[playernum].floorEvents )
+	{
+		hash += (Uint32)((Uint32)val.first << (shift % 32)); ++shift;
+		hash += (Uint32)((Uint32)val.second << (shift % 32)); ++shift;
+	}
 }
 
 void SaveGameInfo::Player::stat_t::item_t::computeHash(Uint32& hash, Uint32& shift)
@@ -5827,6 +5842,18 @@ int SaveGameInfo::populateFromSession(const int playernum)
 			for ( auto val : ::players[c]->mechanics.divineOfferingsHistory )
 			{
 				player.divineOfferingsHistory.push_back((int)val);
+			}
+			for ( auto val : ::players[c]->mechanics.mailItems )
+			{
+				player.mailItems.push_back((int)val);
+			}
+			for ( auto val : ::players[c]->mechanics.mailQueued )
+			{
+				player.mailQueued.push_back((int)val);
+			}
+			for ( auto& pair : ::players[c]->mechanics.floorEvents )
+			{
+				player.floorEvents.push_back(pair);
 			}
 
 			for ( auto& pair : ::players[c]->compendiumProgress.itemEvents )
@@ -6778,11 +6805,31 @@ int loadGame(int player, const SaveGameInfo& info) {
 	    }
 	}
 
+	{
+		couponScrollsShuffled.clear();
+		couponScrollsShuffled.reserve(NUM_SCROLL_COUPON_OPTIONS);
+		std::vector<int> shuffle;
+		BaronyRNG coupon_rng;
+		coupon_rng.seedBytes(&uniqueGameKey, sizeof(uniqueGameKey));
+		int dummy = 0;
+		for ( int i = 0; i < NUM_SCROLL_COUPON_OPTIONS; ++i )
+		{
+			shuffle.push_back(i);
+			dummy = coupon_rng.rand(); // spin some rngs
+		}
+		while ( !shuffle.empty() ) {
+			int index = coupon_rng.getU8() % shuffle.size();
+			couponScrollsShuffled.push_back(shuffle[index]);
+			shuffle.erase(shuffle.begin() + index);
+		}
+	}
+
 	// generate mimics
 	{
 		mimic_generator.init();
 		treasure_room_generator.init();
 		summon_trap_storage.reset();
+		Player::PlayerMechanics_t::initMailRewards();
 	}
 
 	// shopkeeper hostility
@@ -6853,6 +6900,9 @@ int loadGame(int player, const SaveGameInfo& info) {
 		mechanics.escalatingRngRolls.clear();
 		mechanics.escalatingSpellRngRolls.clear();
 		mechanics.divineOfferingsHistory.clear();
+		mechanics.mailItems.clear();
+		mechanics.mailQueued.clear();
+		mechanics.floorEvents.clear();
 		for ( auto& pair : info.players[player].itemDegradeRNG )
 		{
 			mechanics.itemDegradeRng[pair.first] = pair.second;
@@ -6885,6 +6935,10 @@ int loadGame(int player, const SaveGameInfo& info) {
 		{
 			mechanics.escalatingSpellRngRolls[pair.first] = pair.second;
 		}
+		for ( auto& pair : info.players[player].floorEvents )
+		{
+			mechanics.floorEvents.push_back(pair);
+		}
 		mechanics.sustainedSpellMPUsedSorcery = 0;
 		mechanics.sustainedSpellMPUsedMysticism = 0;
 		mechanics.sustainedSpellMPUsedThaumaturgy = 0;
@@ -6905,6 +6959,14 @@ int loadGame(int player, const SaveGameInfo& info) {
 			{
 				mechanics.divineOfferingsHistory.push_back((Player::PlayerMechanics_t::DivineEvent)val);
 			}
+		}
+		for ( auto val : info.players[player].mailItems )
+		{
+			mechanics.mailItems.push_back((Uint32)val);
+		}
+		for ( auto val : info.players[player].mailQueued )
+		{
+			mechanics.mailQueued.push_back((Uint32)val);
 		}
 		mechanics.bountiesClaimed = info.players[player].bountiesClaimed;
 		mechanics.xpBonusGained = info.players[player].xpBonusGained;

@@ -152,6 +152,7 @@ void drawMinimap(const int player, SDL_Rect rect, bool drawingSharedMap)
 			}
 		}
 		if ( entity->sprite == 161 || (entity->sprite >= 254 && entity->sprite < 258)
+			|| entity->sprite == 1594
 			|| entity->behavior == &actCustomPortal )   // ladder or portal models
 		{
 			if ( entity->flags[INVISIBLE] )
@@ -560,6 +561,7 @@ void drawMinimap(const int player, SDL_Rect rect, bool drawingSharedMap)
 	for ( auto entity : entityPointsOfInterest )
 	{
 		if ( entity->sprite == 161 || (entity->sprite >= 254 && entity->sprite < 258)
+			|| entity->sprite == 1594
 			|| entity->behavior == &actCustomPortal )   // ladder or portal models
 		{
 			if ( entity->x >= 0 && entity->y >= 0 && entity->x < map.width << 4 && entity->y < map.height << 4 )

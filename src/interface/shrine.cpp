@@ -42,7 +42,6 @@ enum InstrumentOrder {
 	HORN
 };
 
-bool applyShrineEffect(std::string effect_str, Entity* target, Entity* shrine, int tier, int* outLangEntry);
 bool applySupplicationEffect(std::string tier_str, Entity* target, Entity* shrine);
 
 std::vector<std::pair<std::string, ShrineEffects_t::ShrineEffectsPools>> ShrineEffects_t::shrineEffectsTable =
@@ -3883,7 +3882,7 @@ void actEternalShrine(Entity* my)
 							{
 								if ( auto spell = getSpellFromID(spellID) )
 								{
-									int divineFavorCost = 1 + (spell->difficulty) / 5;
+									int divineFavorCost = 2 + (spell->difficulty) / 20;
 									if ( resultOutcome.effect_string != "" && effect )
 									{
 										divineFavorCost = std::max(0, divineFavorCost - resultOutcome.tier);

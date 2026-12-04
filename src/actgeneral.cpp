@@ -1454,6 +1454,10 @@ void Entity::colliderOnDestroy()
 				}
 			}
 		}
+		else if ( find->second.name == "locker" || find->second.name == "garbage bin" )
+		{
+			spawnLeafPile(2730, this->x, this->y, false);
+		}
 		else if ( find->second.name == "keep_shrine" )
 		{
 			createParticleFociSorcery(this, SPELL_NONE, true, true);
@@ -1568,12 +1572,15 @@ void Entity::colliderOnDestroy()
 							{
 								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
 							}
+							stats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1;
+							monster->createPathBoundariesNPC();
 							serverUpdateEntityStatFlag(monster, 20);
 						}
 						else if ( stats->type == AUTOMATON )
 						{
 							stats->setAttribute("automaton_automat", "1");
 							stats->sex = sex_t::MALE;
+							stats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1;
 							if ( (colliderAutomatStatus & (1 << 9)) )
 							{
 								stats->setAttribute("special_npc", "automat trader");
@@ -1591,6 +1598,7 @@ void Entity::colliderOnDestroy()
 							{
 								stats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
 							}
+							monster->createPathBoundariesNPC();
 							serverUpdateEntityStatFlag(monster, 20);
 						}
 					}
@@ -2845,6 +2853,38 @@ void actFloorDecoration(Entity* my)
 		my->createWorldUITooltip();
 	}
 
+	if ( my->sprite == 1594 ) // backrooms door
+	{
+#ifdef USE_FMOD
+		if ( my->ticks == 1 )
+		{
+			my->stopEntitySound();
+			my->entity_sound = playSoundEntityLocal(my, 149, 64);
+		}
+		if ( my->entity_sound )
+		{
+			bool playing = false;
+			my->entity_sound->isPlaying(&playing);
+			if ( !playing )
+			{
+				my->entity_sound = nullptr;
+			}
+		}
+#else
+		auto& ambience = my->floorDecorationModel; // hack to reuse this for ambient timer
+		if ( my->ticks == 1 )
+		{
+			ambience = 0;
+		}
+		ambience--;
+		if ( ambience <= 0 )
+		{
+			ambience = TICKS_PER_SECOND * 30; // trap hum
+			playSoundEntityLocal(my, 149, 64);
+		}
+#endif
+	}
+
 	if ( multiplayer == CLIENT )
 	{
 		return;
@@ -2949,6 +2989,11 @@ void actFloorDecoration(Entity* my)
 					buf[totalChars] = '\0';
 				}
 				std::string output = buf;
+
+				if ( my->sprite == 1594 ) // backrooms door
+				{
+					playSoundEntity(my, 152, 64);
+				}
 
 				if ( buf[0] == '$' )
 				{
@@ -3211,6 +3256,12 @@ int TextSourceScript::textSourceProcessScriptTag(std::string& input, std::string
 				y2 = y1;
 			}
 
+			if ( findTag.compare("@getgamestat=") == 0 )
+			{
+				// not actually a map ref
+				return (x1 & 0xFF) + ((x2 & 0xFF) << 8) + ((y1 & 0xFF) << 16) + ((y2 & 0xFF) << 24);
+			}
+			
 			// offset for generated dungeons
 			x1 += src.mapGenerationRoomX;
 			x2 += src.mapGenerationRoomX;
@@ -4642,6 +4693,34 @@ void TextSourceScript::handleTextSourceScript(Entity& src, std::string input)
 				{
 					printlog("%s | %d", (*it).first.c_str(), (*it).second);
 				}*/
+			}
+		}
+		else if ( (*it).find("@getgamestat=") != std::string::npos )
+		{
+			std::string profTag = "@getgamestat=";
+			int result = textSourceProcessScriptTag(input, profTag, src);
+			if ( result != k_ScriptError )
+			{
+				int statistic = result & 0xFF;
+				//int x2 = (result >> 8) & 0xFF;
+				int val = (result >> 16) & 0xFF;
+				//int y2 = (result >> 24) & 0xFF;
+				bool success = false;
+				if ( statistic >= 0 && statistic < NUM_GAMEPLAY_STATISTICS )
+				{
+					if ( gameStatistics[statistic] >= val )
+					{
+						success = true;
+					}
+				}
+				if ( !success )
+				{
+					return;
+				}
+			}
+			else
+			{
+				return;
 			}
 		}
 		else if ( (*it).find("@ccmd=") != std::string::npos )

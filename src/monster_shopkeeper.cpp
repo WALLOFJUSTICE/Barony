@@ -158,6 +158,24 @@ std::vector<Item*> generateShopkeeperConsumables(Entity& my, Stat& myStats, int 
 	std::sort(shuffled.begin(), shuffled.end(), [](const Item* lhs, const Item* rhs) {
 		return lhs->itemRequireTradingSkillInShop < rhs->itemRequireTradingSkillInShop;
 	});
+
+	int shoplevel = currentlevel;
+	if ( gameModeManager.currentSession.challengeRun.isActive(GameModeManager_t::CurrentSession_t::ChallengeRun_t::CHEVENT_SHOPPING_SPREE) )
+	{
+		shoplevel = std::max(15, shoplevel);
+	}
+	int lastGeneratedItemType = -1;
+	int lastGeneratedItemSpellType = -1;
+	for ( auto item : shuffled )
+	{
+		if ( item->type >= 0 && item->type < NUMITEMS )
+		{
+			if ( itemCategory(item) == SPELLBOOK || itemCategory(item) == TOME_SPELL )
+			{
+				itemLevelCurvePostProcess(&my, item, rng, shoplevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+			}
+		}
+	}
 	return shuffled;
 }
 
@@ -1077,15 +1095,18 @@ void initShopkeeper(Entity* my, Stat* myStats)
 	{
 		auto& rng = my->entity_rng ? *my->entity_rng : local_rng;
 
-		my->createPathBoundariesNPC();
 
-		for ( int x = my->monsterPathBoundaryXStart - 16; x <= my->monsterPathBoundaryXEnd + 16; x += 16 )
+		if ( !(myStats && myStats->getAttribute("special_npc") == "wandering shopkeep") )
 		{
-			for ( int y = my->monsterPathBoundaryYStart - 16; y <= my->monsterPathBoundaryYEnd + 16; y += 16 )
+			my->createPathBoundariesNPC();
+			for ( int x = my->monsterPathBoundaryXStart - 16; x <= my->monsterPathBoundaryXEnd + 16; x += 16 )
 			{
-				if ( x / 16 >= 0 && x / 16 < map.width && y / 16 >= 0 && y / 16 < map.height )
+				for ( int y = my->monsterPathBoundaryYStart - 16; y <= my->monsterPathBoundaryYEnd + 16; y += 16 )
 				{
-					shoparea[y / 16 + (x / 16)*map.height] = true;
+					if ( x / 16 >= 0 && x / 16 < map.width && y / 16 >= 0 && y / 16 < map.height )
+					{
+						shoparea[y / 16 + (x / 16)*map.height] = true;
+					}
 				}
 			}
 		}
@@ -1097,7 +1118,37 @@ void initShopkeeper(Entity* my, Stat* myStats)
 				myStats->leader_uid = 0;
 			}
 
-			if ( !strcmp(myStats->name, "") )
+			if ( myStats->getAttribute("special_npc") == "wandering shopkeep" )
+			{
+				my->createPathBoundariesNPC(2);
+				strcpy(myStats->name, MonsterData_t::getSpecialNPCName(*myStats).c_str());
+
+				int qty = 2 + (currentlevel >= 15 ? 1 : 0);
+				for ( int c = 0; c < qty; c++ )
+				{
+					Entity* entity = summonMonster(HUMAN, my->x, my->y);
+					if ( entity )
+					{
+						entity->parent = my->getUID();
+						if ( Stat* followerStats = entity->getStats() )
+						{
+							followerStats->leader_uid = entity->parent;
+							followerStats->setAttribute("special_npc", "bounty hunter");
+							if ( c == 0 )
+							{
+								followerStats->setAttribute("bounty_type", "melee");
+							}
+							else if ( c == 1 )
+							{
+								followerStats->setAttribute("bounty_type", "ranged");
+							}
+							followerStats->setAttribute("spawn_no_sleep", "1");
+						}
+						entity->seedEntityRNG(rng.getU32());
+					}
+				}
+			}
+			else if ( !strcmp(myStats->name, "") )
 			{
 				strcpy(myStats->name, Language::get(158 + rng.rand() % 26));
 			}
@@ -1150,6 +1201,18 @@ void initShopkeeper(Entity* my, Stat* myStats)
 					break;
 				default:
 					break;
+			}
+
+			if ( myStats->getAttribute("special_npc") == "wandering shopkeep" )
+			{
+				if ( myStats->helmet == nullptr )
+				{
+					myStats->helmet = newItem(HAT_HOOD_ASSASSIN, EXCELLENT, 0, 1, rng.rand(), false, nullptr);
+				}
+				if ( myStats->cloak == nullptr )
+				{
+					myStats->cloak = newItem(CLOAK_BLACK, EXCELLENT, 0, 1, rng.rand(), false, nullptr);
+				}
 			}
 
 			//give weapon

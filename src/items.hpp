@@ -596,10 +596,19 @@ typedef enum ItemType
 	BRANCH_STAFF_INFECTED,
 	BLACKIRON_DART_FRENZY,
 	BLACKIRON_MACE_DIZZYING,
-	BLACKIRON_AXE_STATIC,
+	BLACKIRON_AXE_UNIQUE,
 	BRANCH_STAFF_STATIC,
 	BRANCH_STAFF_PUSH,
 	HAT_FELT_DUNCE,
+	TOOL_PARCEL,
+	SCROLL_COUPON,
+	BLACKIRON_SWORD_UNIQUE,
+	BLACKIRON_TRIDENT_UNIQUE,
+	SILVER_AXE_UNIQUE,
+	SILVER_GLAIVE_UNIQUE,
+	SILVER_MACE_UNIQUE,
+	SILVER_SWORD_UNIQUE,
+	KEY_VOID,
 	ITEM_ENUM_MAX
 } ItemType;
 const int NUMITEMS = ITEM_ENUM_MAX;
@@ -704,6 +713,7 @@ public:
 	bool notifyIcon = false; // if item draws exclamation as a 'new' untouched item
 	bool spellNotifyIcon = false; // if spell can level you up
 	Uint8 itemRequireTradingSkillInShop = 0; // if item hidden in shop view until player has trading req
+	Uint8 itemStoreDiscount = 0;
 	bool itemSpecialShopConsumable = false; // if item is extra non-standard inventory consumable
 
 	// weight, category and other generic info reported by function calls
@@ -884,6 +894,8 @@ bool item_PotionUnstableStorm(Item*& item, Entity* entity, Entity* usedBy, Entit
 bool item_PotionParalysis(Item*& item, Entity* entity, Entity* usedBy);
 Entity* item_PotionPolymorph(Item*& item, Entity* entity, Entity* usedBy);
 void item_ScrollMail(Item*& item, int player);
+void item_ScrollCoupon(Item*& item, int player);
+void item_ScrollCouponMessage(Uint32 appearance, int player);
 void item_ScrollIdentify(Item*& item, int player);
 void item_ScrollLight(Item*& item, int player);
 void item_ScrollBlank(Item*& item, int player);
@@ -914,6 +926,8 @@ void item_FoodTin(Item*& item, int player);
 void item_FoodAutomaton(Item*& item, int player);
 void item_Spellbook(Item*& item, int player);
 void item_ToolLootBag(Item*& item, int player);
+void item_ToolParcel(Item*& item, int player);
+void item_ToolParcelOpen(Uint32 appearance, int client);
 
 //General functions.
 Item* newItem(ItemType type, Status status, Sint16 beatitude, Sint16 count, Uint32 appearance, bool identified, list_t* inventory);
@@ -997,6 +1011,7 @@ extern const real_t potionDamageSkillMultipliers[6];
 extern const real_t thrownDamageSkillMultipliers[6];
 extern Uint32 enchantedFeatherScrollSeed;
 extern std::vector<int> enchantedFeatherScrollsShuffled;
+extern std::vector<int> couponScrollsShuffled;
 static const std::vector<int> enchantedFeatherScrollsFixedList =
 {
 	SCROLL_BLANK,

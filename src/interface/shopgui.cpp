@@ -811,10 +811,15 @@ void updateShopGUIChatter(const int player, const bool flipped)
 
 	Entity* shopkeeperEntity = uidToEntity(shopkeeper[player]);
 	bool automatVendor = shopkeeperEntity && shopkeeperEntity->sprite == 2721;
+	bool gnomeVendor = shopkeeperEntity && shopkeeperEntity->sprite == 2723;
 
 	if ( automatVendor )
 	{
 		shopkeeperImg->path = "images/ui/Shop/shopkeeper_automaton.png";
+	}
+	else if ( gnomeVendor )
+	{
+		shopkeeperImg->path = "images/ui/Shop/shopkeeper_gnome.png";
 	}
 	else if ( shopkeepertype[player] == 10 )
 	{

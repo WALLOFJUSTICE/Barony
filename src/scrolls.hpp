@@ -13,6 +13,7 @@
 
 #define NUMLABELS 25
 #define NUM_SCROLL_MAIL_OPTIONS 23
+#define NUM_SCROLL_COUPON_OPTIONS 27
 static char scroll_label[NUMLABELS][512] =
 {
 	"ZELGO MER",

@@ -183,7 +183,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // GNOME
     {
-        295, 1426, 1430, 2213, 2214
+        295, 1426, 1430, 2213, 2214, 2723
     },
 
     // DEMON
@@ -222,7 +222,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // SHOPKEEPER
     {
-        217,
+        217
     },
 
     // KOBOLD
@@ -280,7 +280,7 @@ static std::vector<Sint32> monsterSprites[NUMMONSTERS] = {
 
     // AUTOMATON
     {
-        467, 742, 770, 1007, 2721
+        467, 742, 770, 1007, 2721, 2731
     },
 
     // LICH_ICE
@@ -1032,6 +1032,7 @@ bool duckAreaQuck(Entity* my);
 void gryphonAnimate(Entity* my, Stat* myStats, double dist);
 void hauntedArmorMoveBodyparts(Entity* my, Stat* myStats, double dist);
 void hauntedArmorSelectSpell(Entity* my, Stat* myStats);
+void bountyHunterSelectSpell(Entity* my, Stat* myStats);
 void stareMasterAnimate(Entity* my, Stat* myStats, double dist);
 void dragonAnimate(Entity* my, Stat* myStats, double dist);
 
@@ -1256,6 +1257,7 @@ static const int AUTOMATON_RECYCLE_ANIMATION_WAITING = 0;
 static const int AUTOMATON_RECYCLE_ANIMATION_COMPLETE = 1;
 static const int AUTOMATON_MALFUNCTION_START = 2;
 static const int AUTOMATON_MALFUNCTION_RUN = 3;
+static const int AUTOMATON_MALFUNCTION_EXPLODER = 4;
 
 //--Insectoid--
 static const int INSECTOID_ACID = 1;
@@ -1390,6 +1392,9 @@ static const int STAREMASTER_MODE_BEAM = 2;
 static const int STAREMASTER_MODE_ALTERNATE = 3;
 static const int STAREMASTER_MODE_BLIND = 4;
 
+static const int BOUNTYHUNTER_SPECIAL_CAST = 777;
+static const int MONSTER_SPECIAL_COOLDOWN_BOUNTYHUNTER = 400;
+
 struct MonsterData_t
 {
 	struct MonsterDataEntry_t
@@ -1493,7 +1498,7 @@ public:
 	void reset();
 	void resetPlayerHostility(const int player, bool clearAll = false);
 	ShopkeeperPlayerHostility_t();
-	bool isPlayerEnemy(const int player);
+	bool isPlayerEnemy(const int player, Entity* shopkeeper = nullptr);
 	void setWantedLevel(PlayerRaceHostility_t& h, WantedLevel wantedLevel, Entity* shopkeeper, bool primaryPlayerCheck);
 	WantedLevel getWantedLevel(const int player);
 	void onShopkeeperDeath(Entity* my, Stat* myStats, Entity* attacker);

@@ -2401,7 +2401,12 @@ int loadMap(const char* filename2, map_t* destmap, list_t* entlist, list_t* crea
 
 	// read map version number
 	fp->read(valid_data, sizeof(char), strlen("BARONY LMPV2.0"));
-	if ( strncmp(valid_data, "BARONY LMPV3.5", strlen("BARONY LMPV2.0")) == 0 )
+	if ( strncmp(valid_data, "BARONY LMPV3.6", strlen("BARONY LMPV2.0")) == 0 )
+	{
+		// custom portal dir
+		editorVersion = 36;
+	}
+	else if ( strncmp(valid_data, "BARONY LMPV3.5", strlen("BARONY LMPV2.0")) == 0 )
 	{
 		// workbench/cauldron/mailbox attributes
 		editorVersion = 35;
@@ -3005,6 +3010,14 @@ int loadMap(const char* filename2, map_t* destmap, list_t* entlist, list_t* crea
 					{
 						fp->read(&entity->skill[i], sizeof(Sint32), 1);
 					}
+					if ( editorVersion >= 36 )
+					{
+						fp->read(&entity->portalCustomDir, sizeof(Sint32), 1);
+					}
+					else
+					{
+						entity->portalCustomDir = 0;
+					}
 					break;
 				case 19:
 					if ( editorVersion >= 25 )
@@ -3512,7 +3525,7 @@ int saveMap(const char* filename2)
 			return 1;
 		}
 
-		fp->write("BARONY LMPV3.5", sizeof(char), strlen("BARONY LMPV2.0")); // magic code
+		fp->write("BARONY LMPV3.6", sizeof(char), strlen("BARONY LMPV2.0")); // magic code
 		fp->write(map.name, sizeof(char), 32); // map filename
 		fp->write(map.author, sizeof(char), 32); // map author
 		fp->write(&map.width, sizeof(Uint32), 1); // map width
@@ -3696,6 +3709,7 @@ int saveMap(const char* filename2)
 					{
 						fp->write(&entity->skill[i], sizeof(Sint32), 1);
 					}
+					fp->write(&entity->portalCustomDir, sizeof(Sint32), 1);
 					break;
 				case 19:
 					fp->write(&entity->furnitureDir, sizeof(Sint32), 1);

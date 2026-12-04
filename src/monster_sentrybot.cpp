@@ -1180,7 +1180,8 @@ void gyroBotAnimate(Entity* my, Stat* myStats, double dist)
 								}
 								else if ( my->monsterAllyPickupItems == ALLY_GYRO_DETECT_ITEMS_VALUABLE
 									&& (itemOnGround->getGoldValue() >= 400
-										|| (itemOnGround->type >= KEY_STONE && itemOnGround->type <= KEY_MACHINE)) )
+										|| (itemOnGround->type >= KEY_STONE && itemOnGround->type <= KEY_MACHINE)
+										|| itemOnGround->type == KEY_VOID) )
 								{
 									if ( gyroBotFoundNewEntity(*ent) )
 									{

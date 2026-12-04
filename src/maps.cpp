@@ -4413,7 +4413,14 @@ int generateDungeon(char* levelset, Uint32 seed)
 		{
 			if ( entity->wallLockAutoGenKey != 0 )
 			{
-				generateKeyItems.push_back(std::make_pair(static_cast<ItemType>((int)KEY_STONE + entity->wallLockMaterial), x + y * 10000));
+				if ( entity->wallLockMaterial == 8 )
+				{
+					generateKeyItems.push_back(std::make_pair(static_cast<ItemType>(KEY_VOID), x + y * 10000));
+				}
+				else
+				{
+					generateKeyItems.push_back(std::make_pair(static_cast<ItemType>((int)KEY_STONE + entity->wallLockMaterial), x + y * 10000));
+				}
 			}
 		}
 		if ( entity->sprite == 119 && ceilingTilesAllowed ) // ceiling tile no block stuff
@@ -6530,7 +6537,7 @@ int generateDungeon(char* levelset, Uint32 seed)
 					}
 				}
 
-				int numFieldsGenerate = 5 + sawRng.rand() % 3;
+				int numFieldsGenerate = 4 + sawRng.rand() % 2;
 				int numBordersGenerate = 2;
 				while ( numFieldsGenerate > 0 || numBordersGenerate > 0 )
 				{
@@ -7677,6 +7684,78 @@ int generateDungeon(char* levelset, Uint32 seed)
 		}
 	}
 
+	if ( findBreakables != EditorEntityData_t::colliderRandomGenPool.end()
+		&& findBreakables->first == "?" )
+	{
+		int numLeaves = 10;
+		std::vector<int> goodSpots;
+		for ( int x = 0; x < map.width; ++x )
+		{
+			for ( int y = 0; y < map.height; ++y )
+			{
+				if ( possiblelocations[y + x * map.height] == true )
+				{
+					goodSpots.push_back(x + 10000 * y);
+				}
+			}
+		}
+
+		for ( int c = 0; c < (int)goodSpots.size()
+			&& (numLeaves > 0); ++c )
+		{
+			// choose a random location from those available
+			int pick = map_rng.rand() % goodSpots.size();
+			int x = goodSpots[pick] % 10000;
+			int y = goodSpots[pick] / 10000;
+
+			goodSpots.erase(goodSpots.begin() + pick);
+
+			int obstacles = 0;
+			int numWalls = 0;
+			for ( int x2 = -1; x2 <= 1; x2++ )
+			{
+				for ( int y2 = -1; y2 <= 1; y2++ )
+				{
+					if ( x2 == 0 && y2 == 0 ) { continue; }
+					int checkx = x + x2;
+					int checky = y + y2;
+					if ( checkx >= 0 && checkx < map.width )
+					{
+						if ( checky >= 0 && checky < map.height )
+						{
+							int index = (checky)*MAPLAYERS + (checkx)*MAPLAYERS * map.height;
+							if ( !map.tiles[index] || swimmingtiles[map.tiles[index]] || lavatiles[map.tiles[index]] )
+							{
+								++obstacles;
+							}
+							if ( map.tiles[OBSTACLELAYER + index] )
+							{
+								++numWalls;
+							}
+							if ( checkObstacle((checkx) * 16, (checky) * 16, NULL, NULL, false, true, false) )
+							{
+								++obstacles;
+							}
+						}
+					}
+				}
+			}
+
+			if ( obstacles <= 1 )
+			{
+				--numLeaves;
+				Entity* leaf = newEntity(254, 1, map.entities, nullptr);
+				leaf->x = x * 16.0;
+				leaf->y = y * 16.0;
+				if ( possiblelocations[y + x * map.height] )
+				{
+					possiblelocations[y + x * map.height] = false;
+					--numpossiblelocations;
+				}
+			}
+		}
+	}
+
 	bool* possibleLocationsBreakables = (bool*)malloc(sizeof(bool) * map.width * map.height);
 	memcpy(possibleLocationsBreakables, possiblelocations, map.width * map.height * sizeof(bool));
 	int numpossibleBreakableLocations = numpossiblelocations;
@@ -7955,6 +8034,10 @@ int generateDungeon(char* levelset, Uint32 seed)
 	if ( svFlags & SV_FLAG_CHEATS )
 	{
 		breakableMonsterLimit = std::max(*cvar_breakableMonsterLimit, breakableMonsterLimit);
+	}
+	if ( !strncmp(map.filename, "backrooms", 9) )
+	{
+		breakableGoodies = std::min(breakableGoodies, 1);
 	}
 	if ( findBreakables != EditorEntityData_t::colliderRandomGenPool.end() && findBreakables->second.size() > 0 && breakableGoodies > 0 )
 	{
@@ -8935,6 +9018,318 @@ int generateDungeon(char* levelset, Uint32 seed)
 		if ( *cvar_treasure_key_force > 0 && (svFlags & SV_FLAG_CHEATS) )
 		{
 			messagePlayer(clientnum, MESSAGE_HINT, "Keys generated: %d", numKeysGenerated);
+		}
+	}
+
+	if ( !strncmp(map.filename, "backrooms", 9) )
+	{
+		Entity* playerStart = nullptr;
+		std::vector<Entity*> exits;
+		Entity* startDecoration = nullptr;
+		Entity* startCollider = nullptr;
+		std::vector<unsigned int> chances;
+		for ( node_t* node = map.entities->first; node != nullptr; node = node->next )
+		{
+			entity2 = (Entity*)node->element;
+
+			if ( !playerStart )
+			{
+				if ( entity2->sprite == 1 )
+				{
+					playerStart = entity2;
+				}
+			}
+			if ( !startDecoration )
+			{
+				if ( entity2->sprite == 127 )
+				{
+					int entx = entity2->x / 16;
+					int enty = entity2->y / 16;
+					if ( entx >= startRoomInfo.x1 && entx <= startRoomInfo.x2
+						&& enty >= startRoomInfo.y1 && enty <= startRoomInfo.y2
+						&& entity2->floorDecorationModel == 1594 )
+					{
+						startDecoration = entity2;
+					}
+				}
+			}
+			if ( !startCollider )
+			{
+				if ( entity2->sprite == 179 )
+				{
+					int entx = entity2->x / 16;
+					int enty = entity2->y / 16;
+					if ( entx >= startRoomInfo.x1 && entx <= startRoomInfo.x2
+						&& enty >= startRoomInfo.y1 && enty <= startRoomInfo.y2
+						&& entity2->colliderDecorationModel == 0 )
+					{
+						startCollider = entity2;
+					}
+				}
+			}
+			if ( entity2->sprite == 161 )
+			{
+				int entx = entity2->x / 16;
+				int enty = entity2->y / 16;
+				if ( entx >= startRoomInfo.x1 && entx <= startRoomInfo.x2
+					&& enty >= startRoomInfo.y1 && enty <= startRoomInfo.y2 )
+				{
+					continue;
+				}
+				else if ( map.tileHasAttribute(entx, enty, 0, map_t::TILE_ATTRIBUTE_EXIT_ROOM)
+					|| map.tileHasAttribute(entx, enty, 0, map_t::TILE_ATTRIBUTE_TREASURE_ROOM) )
+				{
+					continue;
+				}
+				exits.push_back(entity2);
+				chances.push_back(1);
+			}
+		}
+
+		if ( chances.size() )
+		{
+			int numExits = exits.size();
+			bool checkedPath = false;
+			for ( int i = 0; i < exits.size(); ++i )
+			{
+				if ( playerStart )
+				{
+					list_t* path = generatePath(exits[i]->x / 16, exits[i]->y / 16, playerStart->x / 16, playerStart->y / 16,
+						exits[i], playerStart, GeneratePathTypes::GENERATE_PATH_CHECK_KEY_ACCESS, true);
+					if ( path == NULL )
+					{
+						continue; // no path
+					}
+					list_FreeAll(path);
+					free(path);
+
+					checkedPath = true;
+					chances[i] = 0;
+					break;
+				}
+			}
+
+			if ( checkedPath && exits.size() >= 2 && startDecoration && startCollider )
+			{
+				int toRemove = exits.size() / 2;
+				while ( toRemove )
+				{
+					--toRemove;
+					bool anychances = false;
+					for ( int i = 0; i < exits.size(); ++i )
+					{
+						if ( chances[i] )
+						{
+							anychances = true;
+						}
+					}
+
+					if ( !anychances ) { break; }
+
+					int pick = map_rng.discrete(chances.data(), chances.size());
+					chances[pick] = 0;
+					Entity* exit = exits[pick];
+					exit->sprite = 127; // decoration
+					for ( int i = 0; i < NUMENTITYSKILLS; ++i )
+					{
+						exit->skill[i] = 0;
+					}
+					real_t x = exit->x;
+					real_t y = exit->y;
+					setSpriteAttributes(exit, startDecoration, nullptr);
+					exit->x = x;
+					exit->y = y;
+					exit->floorDecorationRotation += 2;
+
+					Entity* collider = newEntity(179, 1, map.entities, nullptr);
+					setSpriteAttributes(collider, startCollider, nullptr);
+					collider->x = x;
+					collider->y = y;
+					auto sizex = collider->colliderSizeX;
+					collider->colliderSizeX = collider->colliderSizeY;
+					collider->colliderSizeY = sizex;
+				}
+			}
+		}
+	}
+
+	{
+		// floor event spawners
+		int numSpawners = 8;
+		if ( numSpawners > 0 )
+		{
+			Entity* playerStart = nullptr;
+			for ( node = map.entities->first; node != NULL; node = node->next )
+			{
+				entity2 = (Entity*)node->element;
+
+				if ( !playerStart )
+				{
+					if ( entity2->sprite == 1 )
+					{
+						playerStart = entity2;
+						break;
+					}
+				}
+			}
+
+			bool hellLadderFix = !strncmp(map.name, "Hell", 4);
+			std::vector<Entity*> tempPassableEntities;
+			if ( hellLadderFix )
+			{
+				for ( node = map.entities->first; node != NULL; node = node->next )
+				{
+					if ( (entity2 = (Entity*)node->element) )
+					{
+						if ( entity2->sprite == 19 || entity2->sprite == 20
+							|| entity2->sprite == 113 || entity2->sprite == 114
+							/*|| entity2->sprite == 217 || entity2->sprite == 218*/ )
+						{
+							int entx = entity2->x / 16;
+							int enty = entity2->y / 16;
+							if ( !entity2->flags[PASSABLE] )
+							{
+								if ( entx >= startRoomInfo.x1 && entx <= startRoomInfo.x2
+									&& enty >= startRoomInfo.y1 && enty <= startRoomInfo.y2 )
+								{
+									tempPassableEntities.push_back(entity2);
+									entity2->flags[PASSABLE] = true;
+								}
+							}
+						}
+					}
+				}
+			}
+
+			// failsafe if no objects available
+			std::vector<int> goodSpots;
+			std::vector<int> goodDeadEnds;
+			for ( int x = 0; x < map.width; ++x )
+			{
+				for ( int y = 0; y < map.height; ++y )
+				{
+					if ( possiblelocations[y + x * map.height] == true && treasureRoomLocations[x + y * map.width] == false
+						&& map.tiles[(y)*MAPLAYERS + (x)*MAPLAYERS * map.height] && !shoparea[y + x * map.height] )
+					{
+						goodSpots.push_back(x + 10000 * y);
+
+						int walls = 0;
+						int corners = 0;
+						for ( int x2 = -1; x2 <= 1; x2++ )
+						{
+							for ( int y2 = -1; y2 <= 1; y2++ )
+							{
+								if ( x2 == 0 && y2 == 0 )
+								{
+									continue;
+								}
+
+								int checkx = x + x2;
+								int checky = y + y2;
+								if ( checkx >= 0 && checkx < map.width )
+								{
+									if ( checky >= 0 && checky < map.height )
+									{
+										int index = (checky)*MAPLAYERS + (checkx)*MAPLAYERS * map.height;
+										if ( map.tiles[OBSTACLELAYER + index] )
+										{
+											if ( (x2 == -1 && y2 == -1) || (x2 == 1 && y2 == 1)
+												|| (x2 == -1 && y2 == 1) || (x2 == 1 && y2 == -1) )
+											{
+												// corners
+												++corners;
+												++walls;
+											}
+											else
+											{
+												// walls
+												++walls;
+											}
+										}
+									}
+								}
+							}
+						}
+
+						if ( walls <= 1 )
+						{
+							goodDeadEnds.push_back(x + 10000 * y);
+						}
+					}
+				}
+			}
+
+			int attempts = 200;
+			int numSpawned = -1;
+			while ( numSpawners > 0 && attempts > 0 )
+			{
+				--attempts;
+				auto& floorTiles = goodDeadEnds.size() > 0 ? goodDeadEnds : goodSpots;
+				if ( floorTiles.size() == 0 )
+				{
+					break; // no available floor tiles
+				}
+
+				int pick = map_rng.rand() % floorTiles.size();
+				int x = floorTiles[pick] % 10000;
+				int y = floorTiles[pick] / 10000;
+
+				floorTiles.erase(floorTiles.begin() + pick);
+
+				Entity* spawnerLocation = newEntity(326, 1, map.entities, nullptr);
+				spawnerLocation->flags[PASSABLE] = true;
+				spawnerLocation->x = x * 16.0;
+				spawnerLocation->y = y * 16.0;
+
+				if ( strncmp(map.name, "Underworld", 10) ) // underworld no check paths
+				{
+					list_t* path = generatePath(x, y, playerStart->x / 16, playerStart->y / 16,
+						spawnerLocation, playerStart, GeneratePathTypes::GENERATE_PATH_CHECK_KEY_ACCESS, true);
+					if ( path == NULL )
+					{
+						list_RemoveNode(spawnerLocation->mynode);
+						spawnerLocation = nullptr;
+						continue; // no path
+					}
+					list_FreeAll(path);
+					free(path);
+				}
+				else
+				{
+					if ( !map.tiles[(y)*MAPLAYERS + (x)*MAPLAYERS * map.height] )
+					{
+						// underworld don't spawn over pit
+						continue;
+					}
+				}
+
+				if ( *cvar_treasure_key_force > 0 && (svFlags & SV_FLAG_CHEATS) )
+				{
+					if ( &floorTiles == &goodSpots )
+					{
+						messagePlayer(clientnum, MESSAGE_HINT, "Key generated at x:%d, y:%d, type: floor", x, y);
+					}
+					else if ( &floorTiles == &goodDeadEnds )
+					{
+						messagePlayer(clientnum, MESSAGE_HINT, "Key generated at x:%d, y:%d, type: deadend", x, y);
+					}
+				}
+
+				spawnerLocation->skill[4] = numSpawned;
+				++numSpawned;
+				--numSpawners;
+
+				if ( possiblelocations[y + x * map.height] )
+				{
+					possiblelocations[y + x * map.height] = false;
+					numpossiblelocations--;
+				}
+			}
+
+			for ( auto ent : tempPassableEntities )
+			{
+				ent->flags[PASSABLE] = false;
+			}
 		}
 	}
 
@@ -11745,9 +12140,39 @@ void assignActions(map_t* map)
 				entity->z = 4.5;
 				entity->behavior = &actPedestalBase;
 				entity->sprite = 601; //pedestal base
+
 				entity->flags[PASSABLE] = false;
 				entity->pedestalOrbType = entity->pedestalOrbType + 1;// set in editor as 0-6, need 1-7.
-				if ( entity->pedestalHasOrb == 1 && entity->pedestalOrbType != 7 ) // set in editor
+
+				if ( entity->pedestalOrbType == 8 ) // blackwhite
+				{
+					entity->sprite = 1706;
+				}
+				else if ( entity->pedestalOrbType == 1 )
+				{
+					entity->sprite = 1703;
+				}
+				else if ( entity->pedestalOrbType == 2 )
+				{
+					entity->sprite = 1702;
+				}
+				else if ( entity->pedestalOrbType == 3 )
+				{
+					entity->sprite = 1705;
+				}
+				else if ( entity->pedestalOrbType == 4 )
+				{
+					entity->sprite = 1704;
+				}
+				else if ( entity->pedestalOrbType == 5 )
+				{
+					entity->sprite = 2724;
+				}
+				else if ( entity->pedestalOrbType == 6 )
+				{
+					entity->sprite = 2725;
+				}
+				if ( entity->pedestalHasOrb == 1 && entity->pedestalOrbType != 7 && entity->pedestalOrbType != 8 ) // set in editor
 				{
 					entity->pedestalHasOrb = entity->pedestalOrbType;
 				}
@@ -12319,6 +12744,7 @@ void assignActions(map_t* map)
 				entity->sizex = 4;
 				entity->sizey = 4;
 				entity->yaw = PI / 2;
+				entity->yaw += entity->portalCustomDir * PI / 2;
 				entity->behavior = &actCustomPortal;
 				entity->flags[PASSABLE] = true;
 				if ( entity->portalCustomRequiresPower )
@@ -12677,6 +13103,10 @@ void assignActions(map_t* map)
 					entity->sprite = 1159;
 					keySprite = 1590;
 					break;
+				case 8:
+					entity->sprite = 2727;
+					keySprite = 2726;
+					break;
 				default:
 					break;
 				}
@@ -12991,6 +13421,11 @@ void assignActions(map_t* map)
 				entity->behavior = &actLeafPile;
 				entity->skill[0] = 0;
 				entity->skill[10] = 1; // denote map gen
+				if ( !strncmp(map->filename, "backrooms", 9) )
+				{
+					entity->sprite = 2730;
+					entity->skill[12] = 1 + map_rng.rand() % 3; // leaf qty override
+				}
 				entity->flags[NOCLIP_CREATURES] = true;
 				entity->flags[UPDATENEEDED] = true;
 				entity->flags[NOUPDATE] = false;
@@ -13361,6 +13796,20 @@ void assignActions(map_t* map)
 						}
 					}
 				}
+				break;
+			case 326:
+				entity->sizex = 4;
+				entity->sizey = 4;
+				entity->x += 8;
+				entity->y += 8;
+				entity->z = 0;
+				entity->flags[PASSABLE] = true;
+				entity->flags[UPDATENEEDED] = false;
+				entity->flags[BLOCKSIGHT] = false;
+				entity->flags[UNCLICKABLE] = true;
+				entity->sprite = -1;
+				entity->behavior = &actFloorEventSpawner;
+				entity->seedEntityRNG(map_rng.getU32());
 				break;
             default:
                 break;

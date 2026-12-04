@@ -319,7 +319,12 @@ void Entity::killedByMonsterObituary(Entity* victim, bool fromSpell)
 		return;
 	}
 
-	if ( myStats->type == hitstats->type )
+	if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+	{
+		hitstats->killer = KilledBy::BOUNTY_HUNTED;
+		victim->setObituary(Language::get(7545));
+	}
+	else if ( myStats->type == hitstats->type )
 	{
 		hitstats->killer = KilledBy::ALLY_BETRAYAL;
 		if ( hitstats->sex == MALE )
@@ -3004,6 +3009,7 @@ void Entity::effectTimes()
 							{
 								this->setEffect(EFF_WEAKNESS, (Uint8)(std::min(7, strength)), duration, false);
 								playSoundEntity(this, 889, 128);
+								createParticleFociDark(this, SPELL_ENFEEBLE, true);
 							}
 						}
 						break;
@@ -3693,7 +3699,9 @@ void Entity::modHP(int amount)
 	}
 
 	if ( behavior == &actMonster && entitystats->type == AUTOMATON
-		&& (monsterSpecialState == AUTOMATON_MALFUNCTION_START || monsterSpecialState == AUTOMATON_MALFUNCTION_RUN) )
+		&& (monsterSpecialState == AUTOMATON_MALFUNCTION_START 
+			|| monsterSpecialState == AUTOMATON_MALFUNCTION_RUN
+			|| monsterSpecialState == AUTOMATON_MALFUNCTION_EXPLODER) )
 	{
 		if ( amount > 0 )
 		{
@@ -12296,6 +12304,19 @@ void Entity::attack(int pose, int charge, Entity* target)
 				castSpell(uid, getSpellFromID(SPELL_FIREBLAST), true, false, false, &props);
 				return;
 			}
+			if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" && myStats->getAttribute("npc_spell_id") != "" )
+			{
+				CastSpellProps_t props;
+				props.powerBonusPercent = myStats->getAttributeInt("bounty_pwr");
+				int spellID = myStats->getAttributeInt("npc_spell_id");
+				myStats->setAttribute("npc_spell_id", "");
+				myStats->setAttribute("npc_spell_target", "");
+				if ( spellID > SPELL_NONE )
+				{
+					castSpell(uid, getSpellFromID(spellID), true, false, false, &props);
+				}
+				return;
+			}
 			if ( myStats->type == INSECTOID && pose == 1 && myStats->weapon
 				&& myStats->weapon->type == SPELLBOOK_ACID_SPRAY )
 			{
@@ -12678,8 +12699,17 @@ void Entity::attack(int pose, int charge, Entity* target)
 							castSpell(uid, &spell_fireball, true, false);
 							break;
 						case SPELLBOOK_LIGHTNING:
-							castSpell(uid, &spell_lightning, true, false);
+						{
+							if ( monsterCanTradeWith(-1) && myStats->getAttribute("special_npc") == "wandering shopkeep" )
+							{
+								castSpell(uid, getSpellFromID(SPELL_ARC_LIGHTNING), true, false);
+							}
+							else
+							{
+								castSpell(uid, &spell_lightning, true, false);
+							}
 							break;
+						}
 						case SPELLBOOK_SLEEP:
 						{
 							spell_t* spell = &spell_sleep;
@@ -14877,12 +14907,14 @@ fireagain:
 					{
 						bool doMult = false;
 						if ( myStats->weapon 
-							&& (myStats->weapon->type == BLACKIRON_AXE || myStats->weapon->type == BLACKIRON_AXE_STATIC)
+							&& (myStats->weapon->type == BLACKIRON_AXE || myStats->weapon->type == BLACKIRON_AXE_UNIQUE)
 							&& weaponskill == PRO_AXE )
 						{
 							doMult = true;
 						}
-						else if ( myStats->weapon && myStats->weapon->type == BLACKIRON_SWORD && weaponskill == PRO_SWORD )
+						else if ( myStats->weapon 
+							&& (myStats->weapon->type == BLACKIRON_SWORD || myStats->weapon->type == BLACKIRON_SWORD_UNIQUE)
+							&& weaponskill == PRO_SWORD )
 						{
 							doMult = true;
 						}
@@ -14892,7 +14924,9 @@ fireagain:
 						{
 							doMult = true;
 						}
-						else if ( myStats->weapon && myStats->weapon->type == BLACKIRON_TRIDENT && weaponskill == PRO_POLEARM )
+						else if ( myStats->weapon 
+							&& (myStats->weapon->type == BLACKIRON_TRIDENT || myStats->weapon->type == BLACKIRON_TRIDENT_UNIQUE)
+							&& weaponskill == PRO_POLEARM )
 						{
 							doMult = true;
 						}
@@ -14913,19 +14947,27 @@ fireagain:
 					if ( hit.entity->isSmiteWeakMonster() )
 					{
 						bool doMult = false;
-						if ( myStats->weapon && myStats->weapon->type == SILVER_AXE && weaponskill == PRO_AXE )
+						if ( myStats->weapon 
+							&& (myStats->weapon->type == SILVER_AXE || myStats->weapon->type == SILVER_AXE_UNIQUE)
+							&& weaponskill == PRO_AXE )
 						{
 							doMult = true;
 						}
-						else if ( myStats->weapon && myStats->weapon->type == SILVER_SWORD && weaponskill == PRO_SWORD )
+						else if ( myStats->weapon 
+							&& (myStats->weapon->type == SILVER_SWORD || myStats->weapon->type == SILVER_SWORD_UNIQUE)
+							&& weaponskill == PRO_SWORD )
 						{
 							doMult = true;
 						}
-						else if ( myStats->weapon && myStats->weapon->type == SILVER_MACE && weaponskill == PRO_MACE )
+						else if ( myStats->weapon 
+							&& (myStats->weapon->type == SILVER_MACE || myStats->weapon->type == SILVER_MACE_UNIQUE)
+							&& weaponskill == PRO_MACE )
 						{
 							doMult = true;
 						}
-						else if ( myStats->weapon && myStats->weapon->type == SILVER_GLAIVE && weaponskill == PRO_POLEARM )
+						else if ( myStats->weapon 
+							&& (myStats->weapon->type == SILVER_GLAIVE || myStats->weapon->type == SILVER_GLAIVE_UNIQUE)
+							&& weaponskill == PRO_POLEARM )
 						{
 							doMult = true;
 						}
@@ -16590,6 +16632,11 @@ fireagain:
 								}
 							}
 						}
+						else if ( hitstats->type == HAUNTED_ARMOR )
+						{
+							int dmg = 5 + local_rng.rand() % 11;
+							hit.entity->modHP(-dmg);
+						}
 					}
 
 					bool statusInflicted = false;
@@ -17136,13 +17183,14 @@ fireagain:
 							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude)));
 						Uint8 effectStrength = 3;
 						effectStrength += bonus;
+						effectStrength = std::min(7, std::max(5, (int)effectStrength));
 						if ( behavior == &actPlayer )
 						{
 							effectStrength |= ((skill[2] + 1) << 4) & 0xF0;
 						}
 						int duration = 75;
-						int chance = std::max(1, 3 - bonus);
-						if ( local_rng.rand() % chance == 0
+						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .75));
+						if ( local_rng.rand() % 100 < chance
 							&& hit.entity->setEffect(EFF_SPIN, effectStrength, duration, false, true, true) )
 						{
 							if ( hit.entity->setEffect(EFF_KNOCKBACK, true, duration, false) )
@@ -17185,6 +17233,40 @@ fireagain:
 								*hitstats, Language::get(6706), Language::get(6707), MSG_COMBAT);
 
 							messagePlayerColor(hit.entity->isEntityPlayer(), MESSAGE_STATUS, makeColorRGB(255, 0, 0), Language::get(7109));
+						}
+					}
+					else if ( weaponskill == PRO_AXE && (charge >= Stat::getMaxAttackCharge(myStats) - 3)
+						&& myStats->weapon && myStats->weapon->type == BLACKIRON_AXE_UNIQUE )
+					{
+						int bonus = (shouldInvertEquipmentBeatitude(myStats)
+							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
+						int pwr = 200 + 25 * bonus;
+						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .75));
+						if ( local_rng.rand() % 100 < chance )
+						{
+							spellCreateGenericArcEffect(this, hit.entity, SPELL_DISRUPT_EARTH, pwr);
+						}
+					}
+					else if ( weaponskill == PRO_SWORD
+						&& myStats->weapon && myStats->weapon->type == BLACKIRON_SWORD_UNIQUE )
+					{
+						int bonus = (shouldInvertEquipmentBeatitude(myStats)
+							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
+						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .45));
+						if ( local_rng.rand() % 100 < chance )
+						{
+							spellCreateGenericArcEffect(this, hit.entity, SPELL_FOCI_WINDBLAST, 8 + 1 * bonus);
+						}
+					}
+					else if ( weaponskill == PRO_POLEARM
+						&& myStats->weapon && myStats->weapon->type == BLACKIRON_TRIDENT_UNIQUE )
+					{
+						int bonus = (shouldInvertEquipmentBeatitude(myStats)
+							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
+						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .45));
+						if ( local_rng.rand() % 100 < chance )
+						{
+							spellCreateGenericArcEffect(this, hit.entity, SPELL_FOCI_ARCS, 5 + 1 * bonus);
 						}
 					}
 
@@ -22017,7 +22099,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 			killIncrementEvent = true;
 		}
 
-		if ( root && srcStats->type == SHOPKEEPER )
+		if ( root && (srcStats->type == SHOPKEEPER || src->monsterCanTradeWith(-1)) )
 		{
 			ShopkeeperPlayerHostility.onShopkeeperDeath(src, srcStats, players[player]->entity);
 		}
@@ -22671,6 +22753,29 @@ bool Entity::checkEnemy(Entity* your)
 		return false;
 	}
 
+	if ( (myStats->type == GNOME && myStats->getAttribute("special_npc") == "wandering shopkeep") )
+	{
+		if ( yourStats->type == HUMAN && yourStats->getAttribute("special_npc") == "bounty hunter" )
+		{
+			return false;
+		}
+		if ( your->behavior == &actMonster && !your->monsterAllyGetPlayerLeader() )
+		{
+			return false;
+		}
+	}
+	if ( (yourStats->type == GNOME && yourStats->getAttribute("special_npc") == "wandering shopkeep") )
+	{
+		if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+		{
+			return false;
+		}
+		if ( behavior == &actMonster && !monsterAllyGetPlayerLeader() )
+		{
+			return false;
+		}
+	}
+
 	if ( (your->behavior == &actPlayer && monsterCanTradeWith(your->isEntityPlayer()))
 		|| (behavior == &actPlayer && your->monsterCanTradeWith(isEntityPlayer())) )
 	{
@@ -22855,13 +22960,59 @@ bool Entity::checkEnemy(Entity* your)
 			result = swornenemies[myStats->type][yourStats->type];
 
 			// player exceptions to table go here.
-			if ( myStats->type == SHOPKEEPER && your->behavior == &actPlayer )
+			if ( (myStats->type == SHOPKEEPER 
+				|| (this->monsterCanTradeWith(-1) && myStats->getAttribute("special_npc") == "wandering shopkeep"))
+				&& your->behavior == &actPlayer)
 			{
-				result = ShopkeeperPlayerHostility.isPlayerEnemy(your->skill[2]);
+				if ( this->monsterCanTradeWith(-1) && myStats->getAttribute("special_npc") == "wandering shopkeep" )
+				{
+					result = ShopkeeperPlayerHostility.isPlayerEnemy(your->skill[2], this);
+				}
+				else
+				{
+					result = ShopkeeperPlayerHostility.isPlayerEnemy(your->skill[2]);
+				}
 			}
-			else if ( yourStats->type == SHOPKEEPER && behavior == &actPlayer )
+			else if ( (yourStats->type == SHOPKEEPER 
+				|| (your->monsterCanTradeWith(-1) && yourStats->getAttribute("special_npc") == "wandering shopkeep")) 
+				&& behavior == &actPlayer)
 			{
-				result = ShopkeeperPlayerHostility.isPlayerEnemy(this->skill[2]);
+				if ( your->monsterCanTradeWith(-1) && yourStats->getAttribute("special_npc") == "wandering shopkeep" )
+				{
+					result = ShopkeeperPlayerHostility.isPlayerEnemy(this->skill[2], your);
+				}
+				else
+				{
+					result = ShopkeeperPlayerHostility.isPlayerEnemy(this->skill[2]);
+				}
+			}
+			else if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+			{
+				if ( your->behavior == &actPlayer )
+				{
+					if ( auto h = ShopkeeperPlayerHostility.getPlayerHostility(your->skill[2]) )
+					{
+						result = h->wantedLevel != ShopkeeperPlayerHostility_t::NO_WANTED_LEVEL;
+					}
+					if ( myStats->getAttributeInt("bounty_player") == your->skill[2] + 1 )
+					{
+						result = true;
+					}
+				}
+			}
+			else if ( yourStats->type == HUMAN && yourStats->getAttribute("special_npc") == "bounty hunter" )
+			{
+				if ( this->behavior == &actPlayer )
+				{
+					if ( auto h = ShopkeeperPlayerHostility.getPlayerHostility(this->skill[2]) )
+					{
+						result = h->wantedLevel != ShopkeeperPlayerHostility_t::NO_WANTED_LEVEL;
+					}
+					if ( myStats->getAttributeInt("bounty_player") == this->skill[2] + 1 )
+					{
+						result = true;
+					}
+				}
 			}
 			else if ( myStats->type == BAT_SMALL && your->behavior == &actPlayer )
 			{
@@ -23346,6 +23497,35 @@ bool Entity::checkFriend(Entity* your)
 
 	if ( (myStats->type == SHOPKEEPER && myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0)
 		|| (yourStats->type == SHOPKEEPER && yourStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0) )
+	{
+		return false;
+	}
+
+	if ( (myStats->type == GNOME && myStats->getAttribute("special_npc") == "wandering shopkeep") )
+	{
+		if ( !(yourStats->type == HUMAN && yourStats->getAttribute("special_npc") == "bounty hunter") )
+		{
+			return false;
+		}
+	}
+	if ( (yourStats->type == GNOME && yourStats->getAttribute("special_npc") == "wandering shopkeep") )
+	{
+		if ( !(myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter") )
+		{
+			return false;
+		}
+	}
+	if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter"
+		&& !(yourStats->type == SHOPKEEPER 
+			|| (yourStats->type == HUMAN && yourStats->getAttribute("special_npc") == "bounty hunter")
+			|| your->monsterCanTradeWith(-1)) )
+	{
+		return false;
+	}
+	if ( yourStats->type == HUMAN && yourStats->getAttribute("special_npc") == "bounty hunter"
+		&& !(myStats->type == SHOPKEEPER 
+			|| (myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter")
+			|| monsterCanTradeWith(-1)) )
 	{
 		return false;
 	}
@@ -24671,7 +24851,9 @@ int getWeaponSkill(const Item* weapon)
 		|| weapon->type == LANCE_SPEAR
 		|| weapon->type == BONE_SPEAR 
 		|| weapon->type == BLACKIRON_TRIDENT 
-		|| weapon->type == SILVER_GLAIVE )
+		|| weapon->type == BLACKIRON_TRIDENT_UNIQUE
+		|| weapon->type == SILVER_GLAIVE
+		|| weapon->type == SILVER_GLAIVE_UNIQUE )
 	{
 		return PRO_POLEARM;
 	}
@@ -24680,7 +24862,9 @@ int getWeaponSkill(const Item* weapon)
 		|| weapon->type == RAPIER
 		|| weapon->type == STEEL_FALSHION
 		|| weapon->type == BLACKIRON_SWORD
+		|| weapon->type == BLACKIRON_SWORD_UNIQUE
 		|| weapon->type == SILVER_SWORD
+		|| weapon->type == SILVER_SWORD_UNIQUE
 		|| weapon->type == BONE_SWORD
 		|| weapon->type == CLAYMORE_SWORD
 		|| weapon->type == ANELACE_SWORD )
@@ -24694,7 +24878,8 @@ int getWeaponSkill(const Item* weapon)
 		|| weapon->type == BLACKIRON_MACE
 		|| weapon->type == BLACKIRON_MACE_DIZZYING
 		|| weapon->type == BONE_MACE
-		|| weapon->type == SILVER_MACE )
+		|| weapon->type == SILVER_MACE
+		|| weapon->type == SILVER_MACE_UNIQUE )
 	{
 		return PRO_MACE;
 	}
@@ -24702,8 +24887,9 @@ int getWeaponSkill(const Item* weapon)
 		|| weapon->type == ARTIFACT_AXE || weapon->type == CRYSTAL_BATTLEAXE
 		|| weapon->type == STEEL_GREATAXE
 		|| weapon->type == BLACKIRON_AXE 
-		|| weapon->type == BLACKIRON_AXE_STATIC
+		|| weapon->type == BLACKIRON_AXE_UNIQUE
 		|| weapon->type == SILVER_AXE
+		|| weapon->type == SILVER_AXE_UNIQUE
 		|| weapon->type == BONE_AXE )
 	{
 		return PRO_AXE;
@@ -24889,6 +25075,12 @@ int Entity::getAttackPose() const
 	}
 
 	int pose = 0;
+
+	if ( monsterSpecialState == BOUNTYHUNTER_SPECIAL_CAST 
+		&& myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+	{
+		return MONSTER_POSE_MAGIC_WINDUP1;
+	}
 
 	if ( myStats->weapon != nullptr )
 	{
@@ -25514,6 +25706,12 @@ bool Entity::hasRangedWeapon(bool ignoreMonsterNPCType) const
 			{
 				return true;
 			}
+		}
+		if ( myStats && monsterSpecialState == BOUNTYHUNTER_SPECIAL_CAST
+			&& myStats->type == HUMAN
+			&& myStats->getAttribute("special_npc") == "bounty hunter" )
+		{
+			return true;
 		}
 	}
 
@@ -29004,9 +29202,16 @@ void Entity::monsterAcquireAttackTarget(const Entity& target, Sint32 state, bool
 				{
 					if ( monsterAllyIndex < 0 || (monsterAllyIndex >= 0 && local_rng.getU8() % 8 == 0) )
 					{
+						int roll = local_rng.rand() % 4;
 						for (int c = 0; c < MAXPLAYERS; ++c)
 						{
-							if (local_rng.getU8() % 2) {
+							if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+							{
+								players[c]->worldUI.worldTooltipDialogue.createDialogueTooltip(getUID(),
+									Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_ATTACK, Language::get(7540 + roll),
+									Language::get(4234 + local_rng.uniform(0, 16)), getMonsterLocalizedName(targetStats->type).c_str());
+							}
+							else if (local_rng.getU8() % 2) {
 								players[c]->worldUI.worldTooltipDialogue.createDialogueTooltip(getUID(),
 									Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_ATTACK, Language::get(516 + local_rng.uniform(0, 1)),
 									Language::get(4234 + local_rng.uniform(0, 16)), getMonsterLocalizedName(targetStats->type).c_str());
@@ -29154,8 +29359,26 @@ void Entity::checkGroundForItems()
 					monsterAddNearbyItemToInventory(myStats, 16, 9); //Replaces checkBetterEquipment(), because more better. Adds items to inventory, and swaps out current equipped with better stuff on the ground.
 					break;
 				case AUTOMATON:
-					monsterAddNearbyItemToInventory(myStats, 16, 5);
+				{
+					if ( myStats->getAttribute("automaton_gatehouse") != ""
+						|| myStats->getAttribute("automaton_automat") != "" )
+					{
+						if ( monsterAllyGetPlayerLeader() )
+						{
+							// allowed
+							monsterAddNearbyItemToInventory(myStats, 16, 5);
+						}
+						else
+						{
+
+						}
+					}
+					else
+					{
+						monsterAddNearbyItemToInventory(myStats, 16, 5);
+					}
 					break;
+				}
 				case SHOPKEEPER:
 					if ( myStats->MISC_FLAGS[STAT_FLAG_MYSTERIOUS_SHOPKEEP] > 0 )
 					{
@@ -29857,7 +30080,8 @@ bool Entity::monsterWantsItem(const Item& item, Item**& shouldEquip, node_t*& re
 						|| item.type == ARTIFACT_ORB_BLACK
 						|| items[item.type].hasAttribute("UNBURNABLE")
 						|| items[item.type].hasAttribute("UNVOIDABLE")
-						|| item.type >= KEY_STONE && item.type <= KEY_MACHINE )
+						|| item.type >= KEY_STONE && item.type <= KEY_MACHINE
+						|| item.type == KEY_VOID )
 					{
 						return false;
 					}
@@ -30879,6 +31103,21 @@ bool Entity::backupWithRangedWeapon(Stat& myStats, int dist, int hasrangedweapon
 				return false;
 			}
 		}
+		if ( myStats.getAttribute("special_npc") == "wandering shopkeep" )
+		{
+			return false;
+		}
+	}
+	if ( monsterCanTradeWith(-1) )
+	{
+		if ( myStats.getAttribute("special_npc") == "wandering shopkeep" )
+		{
+			return false;
+		}
+	}
+	if ( monsterSpecialState == BOUNTYHUNTER_SPECIAL_CAST && myStats.type == HUMAN && myStats.getAttribute("special_npc") == "bounty hunter" )
+	{
+		return false;
 	}
 	Entity* leader = monsterAllyGetPlayerLeader();
 	if ( leader )
@@ -33481,8 +33720,10 @@ bool monsterNameIsGeneric(Stat& monsterStats)
 		|| strstr(monsterStats.name, "informant")
 		|| strstr(monsterStats.name, "penitent")
 		|| strstr(monsterStats.name, "echo of")
+		|| strstr(monsterStats.name, "automaton officer")
 		|| strstr(monsterStats.name, Language::get(7007))
 		|| strstr(monsterStats.name, Language::get(7464)) // kobold pilot
+		|| strstr(monsterStats.name, Language::get(7539)) // bounty hunter
 		|| !strcmp(monsterStats.name, Language::get(6807)) // revenant skeleton
 		|| MonsterData_t::nameMatchesSpecialNPCName(monsterStats, "revenant skeleton")
 		|| MonsterData_t::nameMatchesSpecialNPCName(monsterStats, "automat trader")
@@ -35709,6 +35950,7 @@ bool Entity::isBossMonster()
 			|| (myStats->type == CRYSTALGOLEM && (myStats->getAttribute("special_npc") == "sherman_pilot"))
 			|| (myStats->type == VAMPIRE && (myStats->getAttribute("special_npc") == "bram kindly"))
 			|| (myStats->type == INCUBUS && (myStats->getAttribute("special_npc") == "johann"))
+			|| (myStats->type == HUMAN && (myStats->getAttribute("special_npc") == "bounty hunter"))
 			|| (myStats->type == COCKATRICE && !strncmp(map.name, "Cockatrice Lair", 15))
 			)
 		{
@@ -36384,19 +36626,28 @@ real_t Entity::getDamageTableEquipmentMod(Stat& myStats, Item& item, real_t base
 
 	real_t skillModifier = 1.0;
 	if ( item.type == BLACKIRON_AXE
-		|| item.type == BLACKIRON_AXE_STATIC
 		|| item.type == BLACKIRON_SWORD
 		|| item.type == BLACKIRON_TRIDENT
 		|| item.type == BLACKIRON_MACE
-		|| item.type == BLACKIRON_MACE_DIZZYING
 		|| item.type == BLACKIRON_CROSSBOW )
 	{
 		skillModifier = 0.5 + (excludeStats ? 0 : myStats.getModifiedProficiency(PRO_MYSTICISM)) / 200.0;
 	}
+	else if ( item.type == BLACKIRON_AXE_UNIQUE
+		|| item.type == BLACKIRON_SWORD_UNIQUE
+		|| item.type == BLACKIRON_TRIDENT_UNIQUE
+		|| item.type == BLACKIRON_MACE_DIZZYING )
+	{
+		skillModifier = 0.5 + (excludeStats ? 0 : myStats.getModifiedProficiency(PRO_SORCERY)) / 200.0;
+	}
 	else if ( item.type == SILVER_AXE
+		|| item.type == SILVER_AXE_UNIQUE
 		|| item.type == SILVER_SWORD
+		|| item.type == SILVER_SWORD_UNIQUE
 		|| item.type == SILVER_GLAIVE
-		|| item.type == SILVER_MACE )
+		|| item.type == SILVER_GLAIVE_UNIQUE
+		|| item.type == SILVER_MACE
+		|| item.type == SILVER_MACE_UNIQUE )
 	{
 		skillModifier = 0.5 + (excludeStats ? 0 : myStats.getModifiedProficiency(PRO_THAUMATURGY)) / 200.0;
 	}

@@ -2749,6 +2749,11 @@ void gameLogic(void)
 
 					for ( c = 0; c < MAXPLAYERS; c++ )
 					{
+						if ( multiplayer != CLIENT )
+						{
+							players[c]->mechanics.processMailOnLevelChange();
+						}
+
 						Compendium_t::Events_t::onLevelChangeEvent(c, Compendium_t::Events_t::previousCurrentLevel, Compendium_t::Events_t::previousSecretleveltype, prevmapname, playerDied[c]);
 						players[c]->compendiumProgress.playerAliveTimeTotal = 0;
 						players[c]->compendiumProgress.playerGameTimeTotal = 0;
@@ -3164,6 +3169,7 @@ void gameLogic(void)
 						case KEY_GOLD:
 						case KEY_CRYSTAL:
 						case KEY_MACHINE:
+						case KEY_VOID:
 							numKeys[item->type]++;
 							break;
 						default:
@@ -3900,6 +3906,7 @@ void gameLogic(void)
 					case KEY_GOLD:
 					case KEY_CRYSTAL:
 					case KEY_MACHINE:
+					case KEY_VOID:
 						numKeys[item->type]++;
 						break;
 					default:

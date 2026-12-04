@@ -4580,7 +4580,8 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 						getItemEquipmentEffectsForIconText(conditionalAttribute).c_str());
 				}
 			}
-			else if ( conditionalAttribute == "EFF_BLACKIRON_WEAPON" && (itemCategory(&item) == WEAPON || itemCategory(&item) == THROWN) )
+			else if ( (conditionalAttribute == "EFF_BLACKIRON_WEAPON" || conditionalAttribute == "EFF_BLACKIRON_WEAPON_SORC")
+				&& (itemCategory(&item) == WEAPON || itemCategory(&item) == THROWN) )
 			{
 				if ( itemCategory(&item) == THROWN )
 				{
@@ -5322,6 +5323,50 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 				}
 				int spd = (std::floor(100 * (100.0 / (100 + bonus))) - 50);
 				snprintf(buf, sizeof(buf), str.c_str(), spd);
+			}
+			else if ( conditionalAttribute == "EFF_DIZZYING" )
+			{
+				int chance = 0;
+				if ( item.type == BLACKIRON_MACE_DIZZYING )
+				{
+					chance = 5 + (compendiumTooltipIntro ? 0 
+						: std::max(0, (int)(std::min(100, stats[player]->getModifiedProficiency(PRO_SORCERY)) * .75)));
+					chance = std::min(100, chance);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
+			}
+			else if ( conditionalAttribute == "EFF_DISRUPTING" )
+			{
+				int chance = 0;
+				if ( item.type == BLACKIRON_AXE_UNIQUE )
+				{
+					chance = 5 + (compendiumTooltipIntro ? 0
+						: std::max(0, (int)(std::min(100, stats[player]->getModifiedProficiency(PRO_SORCERY)) * .75)));
+					chance = std::min(100, chance);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
+			}
+			else if ( conditionalAttribute == "EFF_ARCING" )
+			{
+				int chance = 0;
+				if ( item.type == BLACKIRON_TRIDENT_UNIQUE )
+				{
+					chance = 5 + (compendiumTooltipIntro ? 0
+						: std::max(0, (int)(std::min(100, stats[player]->getModifiedProficiency(PRO_SORCERY)) * .45)));
+					chance = std::min(100, chance);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
+			}
+			else if ( conditionalAttribute == "EFF_GUST" )
+			{
+				int chance = 0;
+				if ( item.type == BLACKIRON_SWORD_UNIQUE )
+				{
+					chance = 5 + (compendiumTooltipIntro ? 0
+						: std::max(0, (int)(std::min(100, stats[player]->getModifiedProficiency(PRO_SORCERY)) * .45)));
+					chance = std::min(100, chance);
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), chance);
 			}
 			else
 			{

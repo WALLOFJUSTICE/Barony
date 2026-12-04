@@ -484,10 +484,9 @@ void actMailbox(Entity* my)
 		return;
 	}
 
-	auto& mailboxInteracting = my->skill[6];
-	Entity* interacting = uidToEntity(mailboxInteracting);
+	Entity* interacting = uidToEntity(my->mailboxInteracting);
 
-	if ( mailboxInteracting > 0 )
+	if ( my->mailboxInteracting > 0 )
 	{
 		if ( !interacting || (entityDist(interacting, my) > TOUCHRANGE) )
 		{
@@ -496,7 +495,7 @@ void actMailbox(Entity* my)
 			{
 				for ( int i = 0; i < MAXPLAYERS; ++i )
 				{
-					if ( achievementObserver.playerUids[i] == mailboxInteracting )
+					if ( achievementObserver.playerUids[i] == my->mailboxInteracting )
 					{
 						playernum = i;
 						break;
@@ -507,7 +506,7 @@ void actMailbox(Entity* my)
 			{
 				playernum = interacting->skill[2];
 			}
-			mailboxInteracting = 0;
+			my->mailboxInteracting = 0;
 			serverUpdateEntitySkill(my, 6);
 			if ( multiplayer == SERVER && playernum > 0 )
 			{
@@ -536,9 +535,9 @@ void actMailbox(Entity* my)
 		{
 			if ( inrange[i] && players[i]->entity )
 			{
-				if ( mailboxInteracting != 0 )
+				if ( my->mailboxInteracting != 0 )
 				{
-					if ( Entity* interacting = uidToEntity(mailboxInteracting) )
+					if ( Entity* interacting = uidToEntity(my->mailboxInteracting) )
 					{
 						if ( interacting != players[i]->entity )
 						{
@@ -548,7 +547,7 @@ void actMailbox(Entity* my)
 				}
 				else
 				{
-					mailboxInteracting = players[i]->entity->getUID();
+					my->mailboxInteracting = players[i]->entity->getUID();
 					if ( multiplayer == SERVER )
 					{
 						serverUpdateEntitySkill(my, 6);
@@ -561,9 +560,12 @@ void actMailbox(Entity* my)
 					{
 						strcpy((char*)net_packet->data, "MBXO");
 						SDLNet_Write32(my->getUID(), &net_packet->data[4]);
+						SDLNet_Write32(players[i]->mechanics.mailQueued.size() >= 1 ? players[i]->mechanics.mailQueued[0] : 0, &net_packet->data[8]);
+						SDLNet_Write32(players[i]->mechanics.mailQueued.size() >= 2 ? players[i]->mechanics.mailQueued[1] : 0, &net_packet->data[12]);
+						SDLNet_Write32(players[i]->mechanics.mailQueued.size() >= 3 ? players[i]->mechanics.mailQueued[2] : 0, &net_packet->data[16]);
 						net_packet->address.host = net_clients[i - 1].host;
 						net_packet->address.port = net_clients[i - 1].port;
-						net_packet->len = 8;
+						net_packet->len = 20;
 						sendPacketSafe(net_sock, -1, net_packet, i - 1);
 					}
 				}

@@ -2726,10 +2726,10 @@ void actLeafParticle(Entity* my)
 	}
 }
 
-Entity* spawnLeafPile(real_t x, real_t y, bool trap)
+Entity* spawnLeafPile(int sprite, real_t x, real_t y, bool trap)
 {
 	if ( multiplayer == CLIENT ) { return nullptr; }
-	if ( Entity* leaf = newEntity(1913, 1, map.entities, nullptr) )
+	if ( Entity* leaf = newEntity(sprite == 0 ? 1913 : sprite, 1, map.entities, nullptr) )
 	{
 		leaf->x = x;
 		leaf->y = y;
@@ -2794,9 +2794,15 @@ void actLeafPile(Entity* my)
 			// map gen
 			leafEndZ = 0.0 + local_rng.rand() % 3;
 		}
-		for ( int i = 0; i < 3; ++i )
+
+		int numLeaves = 3;
+		if ( my->skill[12] != 0 )
 		{
-			Entity* leaf = newEntity(1912, 1, map.entities, nullptr); //Gib entity.
+			numLeaves = my->skill[12];
+		}
+		for ( int i = 0; i < numLeaves; ++i )
+		{
+			Entity* leaf = newEntity(my->sprite == 2730 ? 2729 : 1912, 1, map.entities, nullptr); //Gib entity.
 			if ( leaf != NULL )
 			{
 				leaf->x = my->x;
@@ -2805,7 +2811,7 @@ void actLeafPile(Entity* my)
 				leaf->fskill[6] = leaf->z;
 				leaf->fskill[7] = leafEndZ - leaf->fskill[6];
 				leaf->vel_z = 0.0;
-				leaf->yaw = my->yaw + i * 2 * PI / 3;
+				leaf->yaw = my->yaw + i * 2 * PI / numLeaves;
 				leaf->sizex = 2;
 				leaf->sizey = 2;
 				leaf->scalex = 0.5;
@@ -2813,7 +2819,7 @@ void actLeafPile(Entity* my)
 				leaf->scalez = 0.5;
 				leaf->fskill[4] = my->x;
 				leaf->fskill[5] = my->y;
-				leaf->fskill[9] = i * 2 * PI / 3;
+				leaf->fskill[9] = i * 2 * PI / numLeaves;
 				leaf->parent = my->getUID();
 				leaf->behavior = &actLeafParticle;
 				leaf->flags[NOCLIP_CREATURES] = true;
@@ -3047,9 +3053,9 @@ void actLeafPile(Entity* my)
 			if ( spinTimer == 0 )
 			{
 				--my->skill[6];
-				if ( my->skill[6] == 0 )
+				if ( my->skill[6] == 0 && my->sprite != 2730 )
 				{
-					if ( my->skill[11] == 0 ) // trapped
+					if ( my->skill[11] == 0 ) // trapped, not paper
 					{
 						spinEvent = local_rng.rand() % 8 == 0 ? 2 : 1;
 					}

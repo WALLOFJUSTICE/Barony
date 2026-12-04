@@ -3317,6 +3317,11 @@ void Player::init() // for use on new/restart game, UI related
 	mechanics.escalatingSpellRngRolls.clear();
 	mechanics.favoriteBooksAchievement.clear();
 	mechanics.popQuizAchievement.clear();
+	mechanics.mailItems.clear();
+	mechanics.mailQueued.clear();
+	mechanics.mailClaimed = 0;
+	mechanics.mailSent = 0;
+	mechanics.floorEvents.clear();
 
 	mechanics.fociDarkChargeTime = 0;
 	mechanics.fociHolyChargeTime = 0;
@@ -3408,6 +3413,12 @@ void Player::cleanUpOnEntityRemoval()
 	mechanics.gremlinBreakableCounter = 0;
 
 	mechanics.previouslyLevitating = false;
+	mechanics.mailClaimed = 0;
+	mechanics.mailSent = 0;
+	if ( multiplayer == CLIENT )
+	{
+		mechanics.mailQueued.clear();
+	}
 
 	mechanics.donationRevealedOnFloor = 0;
 	mechanics.eternalShrineDonationRevealedOnFloor.clear();
@@ -3519,6 +3530,10 @@ bool monsterIsFriendlyForTooltip(const int player, Entity& entity)
 		if ( shopIsMysteriousShopkeeper(&entity) )
 		{
 			return true;
+		}
+		if ( entity.getStats() && entity.getStats()->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
+		{
+			return false;
 		}
 		bool hostile = ShopkeeperPlayerHostility.isPlayerEnemy(player);
 		if ( !hostile && !(entity.getStats() && entity.getStats()->getEffectActive(EFF_CONFUSED)) )
@@ -3812,6 +3827,10 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 				if ( !shopIsMysteriousShopkeeper(parent) && ShopkeeperPlayerHostility.isPlayerEnemy(player.playernum) )
 				{
 					bool hostile = ShopkeeperPlayerHostility.isPlayerEnemy(player.playernum);
+					if ( parent->getStats() && parent->getStats()->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
+					{
+						return 0.0;
+					}
 					if ( !hostile && (parent->getStats() && parent->getStats()->getEffectActive(EFF_CONFUSED)) )
 					{
 						return 0.0;
@@ -3841,6 +3860,7 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 			{
 				return 0.0;
 			}
+
 			if ( parent->behavior == &actPlayer 
 				|| (parent->behavior == &actMonster && !(parent->isInertMimic())) )
 			{
@@ -3849,6 +3869,10 @@ real_t Player::WorldUI_t::tooltipInRange(Entity& tooltip)
 			else if ( parent->behavior == &actBeartrap || parent->behavior == &actBomb )
 			{
 				interactAngle = PI / 16;
+			}
+			else if ( parent->behavior == &actCustomPortal && parent->sprite == 2160 )
+			{
+				interactAngle = PI / 6;
 			}
 			else if ( parent->behavior == &actBoulder )
 			{
@@ -4454,6 +4478,18 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 			{
 				interactText = Language::get(4025); // "Read sign" 
 			}
+			else if ( parent->sprite == 1594 )
+			{
+				if ( *MainMenu::cvar_hold_to_activate )
+				{
+					interactText = Language::get(3998); // "(Hold)"
+					interactText += Language::get(7104); // "Enter doorway" 
+				}
+				else
+				{
+					interactText = Language::get(7104); // "Enter doorway" 
+				}
+			}
 			else
 			{
 				interactText = Language::get(4023); // "Inspect" 
@@ -4545,6 +4581,10 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 					{
 						interactText += Language::get(7104); // "Enter doorway";
 					}
+					else if ( parent->sprite == 2160 )
+					{
+						interactText += Language::get(7551); // "Enter gate";
+					}
 					else
 					{
 						interactText += Language::get(4036); // "Enter trapdoor";
@@ -4590,7 +4630,7 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 			int wallLockState = parent->wallLockState;
 			if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
 			{
-				snprintf(buf, sizeof(buf), Language::get(6397), Language::get(6383 + parent->wallLockMaterial));
+				snprintf(buf, sizeof(buf), Language::get(6397), Language::get(parent->wallLockMaterial == 8 ? 7550 : (6383 + parent->wallLockMaterial)));
 				interactText = buf;
 				snprintf(buf, sizeof(buf), Language::get(6402), player.inventoryUI.getKeyAmountForWallLock(*parent));
 				interactText += buf;
@@ -4598,13 +4638,13 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 			else if ( wallLockState == Entity::WallLockStates::LOCK_KEY_ACTIVE_START
 				|| wallLockState == Entity::WallLockStates::LOCK_KEY_ACTIVE	)
 			{
-				snprintf(buf, sizeof(buf), Language::get(6399), Language::get(6383 + parent->wallLockMaterial));
+				snprintf(buf, sizeof(buf), Language::get(6399), Language::get(parent->wallLockMaterial == 8 ? 7550 : (6383 + parent->wallLockMaterial)));
 				interactText = buf; // deactivate lock
 			}
 			else if ( wallLockState == Entity::WallLockStates::LOCK_KEY_INACTIVE_START
 				|| wallLockState == Entity::WallLockStates::LOCK_KEY_INACTIVE )
 			{
-				snprintf(buf, sizeof(buf), Language::get(6400), Language::get(6383 + parent->wallLockMaterial));
+				snprintf(buf, sizeof(buf), Language::get(6400), Language::get(parent->wallLockMaterial == 8 ? 7550 : (6383 + parent->wallLockMaterial)));
 				interactText = buf; // deactivate lock
 			}
 		}
@@ -5271,15 +5311,15 @@ void Player::WorldUI_t::handleTooltips()
 							std::string wallLockStringActivate;
 							std::string wallLockStringDeactivate;
 							static char buf[256];
-							snprintf(buf, sizeof(buf), Language::get(6397), Language::get(6383 + parent->wallLockMaterial));
+							snprintf(buf, sizeof(buf), Language::get(6397), Language::get(parent->wallLockMaterial == 8 ? 7550 : (6383 + parent->wallLockMaterial)));
 							wallLockStringNoKey = buf;
 							snprintf(buf, sizeof(buf), Language::get(6402), players[player]->inventoryUI.getKeyAmountForWallLock(*parent));
 							wallLockStringNoKey += buf;
 
-							snprintf(buf, sizeof(buf), Language::get(6400), Language::get(6383 + parent->wallLockMaterial));
+							snprintf(buf, sizeof(buf), Language::get(6400), Language::get(parent->wallLockMaterial == 8 ? 7550 : (6383 + parent->wallLockMaterial)));
 							wallLockStringActivate = buf;
 
-							snprintf(buf, sizeof(buf), Language::get(6399), Language::get(6383 + parent->wallLockMaterial));
+							snprintf(buf, sizeof(buf), Language::get(6399), Language::get(parent->wallLockMaterial == 8 ? 7550 : (6383 + parent->wallLockMaterial)));
 							wallLockStringDeactivate = buf;
 
 							int wallLockState = parent->wallLockState;

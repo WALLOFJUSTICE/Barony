@@ -2417,7 +2417,9 @@ void Stat::MonsterRangedAccuracy::modifyProjectile(Entity& my, Entity& projectil
 			}
 			static ConsoleVariable<int> cvar_monster_ranged_accuracy("/monster_ranged_accuracy", 0);
 			int maxDiff = std::min(15, currentlevel / 2);
-			if ( myStats->type == SHOPKEEPER )
+			if ( myStats->type == SHOPKEEPER 
+				|| (my.monsterCanTradeWith(-1) && myStats->getAttribute("special_npc") == "wandering shopkeep")
+				|| (myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter") )
 			{
 				maxDiff = 15;
 			}

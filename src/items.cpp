@@ -34,6 +34,7 @@ const real_t potionDamageSkillMultipliers[6] = { 1.f, 1.1, 1.25, 1.5, 2.5, 4.f }
 const real_t thrownDamageSkillMultipliers[6] = { 1.f, 1.1, 1.25, 1.5, 2.f, 3.f };
 Uint32 enchantedFeatherScrollSeed;
 std::vector<int> enchantedFeatherScrollsShuffled;
+std::vector<int> couponScrollsShuffled;
 bool overrideTinkeringLimit = false;
 int decoyBoxRange = 15;
 
@@ -220,6 +221,7 @@ Item* newItem(const ItemType type, const Status status, const Sint16 beatitude, 
 	item->itemHiddenFromShop = false;
 	item->itemRequireTradingSkillInShop = 0;
 	item->itemSpecialShopConsumable = false;
+	item->itemStoreDiscount = 0;
 	item->interactNPCUid = 0;
 	item->notifyIcon = false;
 	item->spellNotifyIcon = false;
@@ -460,7 +462,7 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 			}
 		}
 
-		if ( items[itemType].category == SPELLBOOK )
+		if ( items[itemType].category == SPELLBOOK || items[itemType].category == TOME_SPELL )
 		{
 			//if ( itemLevelCurveType == ITEM_LEVEL_CURVE_TYPE_DEFAULT )
 			{
@@ -477,16 +479,32 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 				int lastSpellSkill = -1;
 				if ( lastItemSpellType && *lastItemSpellType >= 0 && *lastItemSpellType < NUMITEMS )
 				{
-					int spellID = getSpellIDFromSpellbook(*lastItemSpellType);
-					if ( spellID != SPELL_NONE )
+					if ( *lastItemSpellType == TOME_SORCERY )
 					{
-						if ( auto spell = getSpellFromID(spellID) )
+						lastSpellSkill = PRO_SORCERY;
+					}
+					else if ( *lastItemSpellType == TOME_MYSTICISM )
+					{
+						lastSpellSkill = PRO_MYSTICISM;
+					}
+					else if ( *lastItemSpellType == TOME_THAUMATURGY )
+					{
+						lastSpellSkill = PRO_THAUMATURGY;
+					}
+					else
+					{
+						int spellID = getSpellIDFromSpellbook(*lastItemSpellType);
+						if ( spellID != SPELL_NONE )
 						{
-							lastSpellSkill = spell->skillID;
+							if ( auto spell = getSpellFromID(spellID) )
+							{
+								lastSpellSkill = spell->skillID;
+							}
 						}
 					}
 				}
 
+				bool tomeAscendedGeneration = items[itemType].category == TOME_SPELL;
 				for ( int i = 0; i < NUM_SPELLS; ++i )
 				{
 					auto find = allGameSpells.find(i);
@@ -494,8 +512,29 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 					{
 						if ( auto spell = find->second )
 						{
-							if ( spell->ID != SPELL_NONE && !spell->hide_from_ui && itemLevel >= spell->drop_table )
+							if ( spell->ID != SPELL_NONE 
+								&& ((!tomeAscendedGeneration && !spell->hide_from_ui && itemLevel >= spell->drop_table)
+									|| (tomeAscendedGeneration && spell->descended_spell_id > 0)) )
 							{
+								if ( tomeAscendedGeneration )
+								{
+									if ( auto spell2 = getSpellFromID(spell->descended_spell_id) )
+									{
+										if ( !spell2->hide_from_ui && itemLevel >= spell2->drop_table && spell2->drop_table >= 0 )
+										{
+											// fine
+										}
+										else
+										{
+											continue;
+										}
+									}
+									else
+									{
+										continue;
+									}
+								}
+
 								if ( (spell->difficulty / 20) <= (1 + (itemLevel / 5))
 									/*&& (spell->difficulty >= minDifficulty)*/ )
 								{
@@ -614,7 +653,7 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 		}
 		if ( lastItemSpellType )
 		{
-			if ( items[itemType].category == SPELLBOOK )
+			if ( items[itemType].category == SPELLBOOK || items[itemType].category == TOME_SPELL )
 			{
 				*lastItemSpellType = itemType;
 			}
@@ -1281,6 +1320,13 @@ ItemType itemLevelCurve(const Category cat, const int minLevel, const int maxLev
 
 	// pick the item
 	Uint32 pick = rng.discrete(item_chances.data(), item_chances.size());
+	if ( pick == SCROLL_MAIL )
+	{
+		if ( rng.rand() % 50 == 0 )
+		{
+			pick = SCROLL_COUPON;
+		}
+	}
 	return (ItemType)pick;
 }
 
@@ -2015,7 +2061,7 @@ int itemCompare(const Item* const item1, const Item* const item2, bool checkAppe
 		return 1;
 	}
 
-	if ( !item1->identified && itemCategory(item1) == SCROLL && itemCategory(item2) == SCROLL )
+	if ( (!item1->identified || item1->type == SCROLL_COUPON) && itemCategory(item1) == SCROLL && itemCategory(item2) == SCROLL )
 	{
 		if ( strcmp(item1->getScrollLabel(), item2->getScrollLabel()) )
 		{
@@ -3329,7 +3375,13 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case BRANCH_STAFF_INFECTED:
 		case BLACKIRON_DART_FRENZY:
 		case BLACKIRON_MACE_DIZZYING:
-		case BLACKIRON_AXE_STATIC:
+		case BLACKIRON_AXE_UNIQUE:
+		case BLACKIRON_TRIDENT_UNIQUE:
+		case BLACKIRON_SWORD_UNIQUE:
+		case SILVER_AXE_UNIQUE:
+		case SILVER_GLAIVE_UNIQUE:
+		case SILVER_MACE_UNIQUE:
+		case SILVER_SWORD_UNIQUE:
 			equipItemResult = equipItem(item, &stats[player]->weapon, player, checkInventorySpaceForPaperDoll);
 			break;
 		case STEEL_SHIELD:
@@ -3678,6 +3730,13 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			break;
 		case SCROLL_AGILITY:
 			item_ScrollAgility(item, player);
+			break;
+		case SCROLL_COUPON:
+			item_ScrollCoupon(item, player);
+			if ( !players[player]->isLocalPlayer() )
+			{
+				consumeItem(item, player);
+			}
 			break;
 		case SCROLL_FOOD:
 			item_ScrollFood(item, player);
@@ -4123,6 +4182,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case KEY_GOLD:
 		case KEY_CRYSTAL:
 		case KEY_MACHINE:
+		case KEY_VOID:
 			if ( players[player]->isLocalPlayer() )
 			{
 				messagePlayer(player, MESSAGE_HINT, Language::get(7042));
@@ -4226,6 +4286,16 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 				{
 					consumeItem(item, player);
 				}
+			}
+			break;
+		case TOOL_PARCEL:
+			if ( players[player]->isLocalPlayer() )
+			{
+				item_ToolParcel(item, player);
+			}
+			if ( !players[player]->isLocalPlayer() )
+			{
+				consumeItem(item, player);
 			}
 			break;
 		default:
@@ -5745,25 +5815,30 @@ Sint32 Item::getGoldValue() const
 			{
 				if ( auto spell = getSpellFromID(spellID) )
 				{
+					int ascendedMult = spell->descended_spell_id > 0 ? 3 : 1;
 					if ( spell->difficulty >= 100 )
 					{
-						return items[type].gold_value + 950;
+						return (items[type].gold_value + 2850) * ascendedMult;
 					}
 					else if ( spell->difficulty >= 80 )
 					{
-						return items[type].gold_value + 550;
+						return (items[type].gold_value + 1050) * ascendedMult;
 					}
 					else if ( spell->difficulty >= 60 )
 					{
-						return items[type].gold_value + 350;
+						return (items[type].gold_value + 600) * ascendedMult;
 					}
 					else if ( spell->difficulty >= 40 )
 					{
-						return items[type].gold_value + 150;
+						return (items[type].gold_value + 300) * ascendedMult;
 					}
 					else if ( spell->difficulty >= 20 )
 					{
-						return items[type].gold_value + 50;
+						return (items[type].gold_value + 150) * ascendedMult;
+					}
+					else
+					{
+						return (items[type].gold_value) * ascendedMult;
 					}
 				}
 			}
@@ -6093,10 +6168,26 @@ int Item::buyValue(const int player) const
 
 	if ( itemTypeIsQuiver(type) )
 	{
-		return std::max(value, this->getGoldValue()) * count;
+		int val = std::max(value, this->getGoldValue()) * count;
+		if ( !this->playerSoldItemToShop && this->itemStoreDiscount > 0 )
+		{
+			if ( val > 0 )
+			{
+				val = std::max(1.0, val * (100 - this->itemStoreDiscount) / 100.0);
+			}
+		}
+		return val;
 	}
 
-	return std::max(value, this->getGoldValue());
+	int val = std::max(value, this->getGoldValue());
+	if ( !this->playerSoldItemToShop && this->itemStoreDiscount > 0 )
+	{
+		if ( val > 0 )
+		{
+			val = std::max(1.0, val * (100 - this->itemStoreDiscount) / 100.0);
+		}
+	}
+	return val;
 }
 
 /*-------------------------------------------------------------------------------
@@ -7208,6 +7299,10 @@ char* Item::getScrollLabel() const
 
 	if ( indices.empty() )
 	{
+		if ( type == SCROLL_COUPON )
+		{
+			return const_cast<char*>(Language::get(7511 + this->appearance % NUM_SCROLL_COUPON_OPTIONS));
+		}
 		return const_cast<char*>(Language::get(7169));
 	}
 	int chosenLabel = 0;
@@ -7859,6 +7954,14 @@ void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& 
 		{
 			tempItem->appearance = ((local_rng.rand() % 10000) * (TOME_APPEARANCE_MAX)) + (originalAppearance % TOME_APPEARANCE_MAX);
 		}
+		else if ( tempItem->type == SCROLL_COUPON )
+		{
+			tempItem->appearance = ((local_rng.rand() % 10000) * (NUM_SCROLL_COUPON_OPTIONS)) + (originalAppearance % NUM_SCROLL_COUPON_OPTIONS);
+		}
+		else if ( tempItem->type == TOOL_PARCEL )
+		{
+			tempItem->appearance = (local_rng.rand() % 10000) * 10000 + (originalAppearance % 10000);
+		}
 		else
 		{
 			tempItem->appearance = local_rng.rand();
@@ -7893,6 +7996,14 @@ void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& 
 			else if ( itemCategory(tempItem) == TOME_SPELL )
 			{
 				tempItem->appearance = ((local_rng.rand() % 10000) * (TOME_APPEARANCE_MAX)) + (originalAppearance % TOME_APPEARANCE_MAX);
+			}
+			else if ( tempItem->type == SCROLL_COUPON )
+			{
+				tempItem->appearance = ((local_rng.rand() % 10000) * (NUM_SCROLL_COUPON_OPTIONS)) + (originalAppearance % NUM_SCROLL_COUPON_OPTIONS);
+			}
+			else if ( tempItem->type == TOOL_PARCEL )
+			{
+				tempItem->appearance = (local_rng.rand() % 10000) * 10000 + (originalAppearance % 10000);
 			}
 			else
 			{

@@ -956,7 +956,7 @@ typedef struct spell_t
 	int difficulty; //The proficiency you need in the magic skill to learn this spell. //TODO: Should this instead be determined by the spell elements?
 	//int skill_caster; //The spellcasting skill it was cast with. Lower skill can introduce inefficiencies and other !!FUN!!
 	bool sustain; //If a spell is channeled, should it be sustained? (NOTE: True by default. Set to false when the player decides to cancel/abandon a spell)
-	bool magicstaff; // if true the spell was cast from a magicstaff and thus it may have slightly different behavior
+	bool magicstaff = false; // if true the spell was cast from a magicstaff and thus it may have slightly different behavior
 	bool spellbook = false;
 	node_t* sustain_node = nullptr; //Node in the sustained/channeled spells list.
 	node_t* magic_effects_node = nullptr;
@@ -1234,7 +1234,7 @@ void createParticleShatterEarth(Entity* my, Entity* caster, real_t _x, real_t _y
 void actEarthElementalDeathGib(Entity* my);
 void actLeafParticle(Entity* my);
 void actLeafPile(Entity* my);
-Entity* spawnLeafPile(real_t x, real_t y, bool trap);
+Entity* spawnLeafPile(int sprite, real_t x, real_t y, bool trap);
 int thaumSpellArmorProc(Entity* my, Stat& myStats, bool checkEffectActiveOnly, Entity* attacker, int effectID);
 Entity* createStareParticle(Entity* caster, int spellID);
 void createStareAOE(Entity* my, bool updateClients = false);
@@ -1383,6 +1383,7 @@ bool entityWantsJewel(int tier, Entity& entity, Stat& stats, bool checkTypeOnly)
 bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellID, int player = -1);
 bool spellEffectConflicted(Entity* caster, Entity* ent);
 Entity* spellOnStaticApply(Entity* caster, Entity* hitentity, int spellID);
+Entity* spellCreateGenericArcEffect(Entity* caster, Entity* hitentity, int spellID, int baseDamage);
 Uint8 getStaticEffectIncrement(Uint8 effectStrength, int increment, int effectMax, int spellID);
 
 struct AOEIndicators_t

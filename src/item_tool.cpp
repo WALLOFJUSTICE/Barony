@@ -61,14 +61,14 @@ void Item::applySkeletonKey(int player, Entity& entity)
 					{
 						// untoggleable
 						playSoundEntity(&entity, 92, 64);
-						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6429), Language::get(6383 + entity.wallLockMaterial));
+						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6429), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 					}
 					else
 					{
 						playSoundEntity(&entity, 57, 64);
 						entity.wallLockPower = 2; // turn off later in actWallLock
 						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6427), items[TOOL_SKELETONKEY].getIdentifiedName(), 
-							Language::get(6383 + entity.wallLockMaterial));
+							Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 						interacted = true;
 					}
 				}
@@ -77,7 +77,7 @@ void Item::applySkeletonKey(int player, Entity& entity)
 					playSoundEntity(&entity, 91, 64);
 					entity.wallLockPower = 3; // turn on later in actWallLock
 					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6426), items[TOOL_SKELETONKEY].getIdentifiedName(), 
-						Language::get(6383 + entity.wallLockMaterial));
+						Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 					interacted = true;
 					rollDegrade = true;
 
@@ -92,7 +92,7 @@ void Item::applySkeletonKey(int player, Entity& entity)
 		}
 		else
 		{
-			messagePlayer(player, MESSAGE_INTERACTION, Language::get(6423), Language::get(6383 + entity.wallLockMaterial));
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(6423), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 			playSoundEntity(&entity, 92, 64);
 		}
 	}
@@ -641,13 +641,13 @@ void Item::applyLockpick(int player, Entity& entity)
 		if ( entity.wallLockState != Entity::WallLockStates::LOCK_NO_KEY )
 		{
 			playSoundEntity(&entity, 92, 64);
-			messagePlayer(player, MESSAGE_INTERACTION, Language::get(6423), Language::get(6383 + entity.wallLockMaterial));
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(6423), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 		}
 		else if ( entity.wallLockPickable == -1 )
 		{
 			// can't be picked
 			playSoundEntity(&entity, 92, 64);
-			messagePlayer(player, MESSAGE_INTERACTION, Language::get(6424), Language::get(6383 + entity.wallLockMaterial));
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(6424), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 		}
 		else if ( entity.wallLockPower == 0 )
 		{
@@ -665,7 +665,7 @@ void Item::applyLockpick(int player, Entity& entity)
 			{
 				// unable to lockpick
 				playSoundEntity(&entity, 92, 64);
-				messagePlayer(player, MESSAGE_INTERACTION, Language::get(6422), Language::get(6383 + entity.wallLockMaterial));
+				messagePlayer(player, MESSAGE_INTERACTION, Language::get(6422), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 			}
 			else
 			{
@@ -723,13 +723,13 @@ void Item::applyLockpick(int player, Entity& entity)
 
 					entity.wallLockPower = 3; // turn on later in actWallLock
 					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6426), items[TOOL_LOCKPICK].getIdentifiedName(),
-						Language::get(6383 + entity.wallLockMaterial));
+						Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 				}
 				else
 				{
 					//Failed to unlock lock.
 					playSoundEntity(&entity, 92, 64);
-					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6428), Language::get(6383 + entity.wallLockMaterial));
+					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6428), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 
 					bool tryDegradeLockpick = true;
 					if ( !entity.wallLockPreventLockpickExploit )
@@ -803,7 +803,7 @@ void Item::applyLockpick(int player, Entity& entity)
 				{
 					// unable to lockpick
 					playSoundEntity(&entity, 92, 64);
-					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6422), Language::get(6383 + entity.wallLockMaterial));
+					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6422), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 				}
 				else
 				{
@@ -811,14 +811,14 @@ void Item::applyLockpick(int player, Entity& entity)
 					{
 						// untoggleable
 						playSoundEntity(&entity, 92, 64);
-						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6429), Language::get(6383 + entity.wallLockMaterial));
+						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6429), Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 					}
 					else
 					{
 						playSoundEntity(&entity, 57, 64);
 						entity.wallLockPower = 2; // turn off later in actWallLock
 						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6427), items[TOOL_LOCKPICK].getIdentifiedName(),
-							Language::get(6383 + entity.wallLockMaterial));
+							Language::get(entity.wallLockMaterial == 8 ? 7550 : (6383 + entity.wallLockMaterial)));
 					}
 				}
 			}
@@ -1001,6 +1001,10 @@ void Item::applyOrb(int player, ItemType type, Entity& entity)
 			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
 		}
 		else if ( type == ARTIFACT_ORB_BLACK && entity.pedestalOrbType == 6 )
+		{
+			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
+		}
+		else if ( (type == ARTIFACT_ORB_BLACK || type == ARTIFACT_ORB_WHITE) && entity.pedestalOrbType == 8 )
 		{
 			messagePlayer(player, MESSAGE_INTERACTION, Language::get(2370));
 		}

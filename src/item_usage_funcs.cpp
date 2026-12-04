@@ -3143,6 +3143,46 @@ void item_ScrollMail(Item*& item, int player)
 	Compendium_t::Events_t::eventUpdate(player, Compendium_t::CPDM_LORE_PERCENT_READ, SCROLL_MAIL, (1 << (result)));
 }
 
+void item_ScrollCoupon(Item*& item, int player)
+{
+	if ( players[player] == nullptr || players[player]->entity == nullptr )
+	{
+		return;
+	}
+
+	if ( !players[player]->isLocalPlayer() )
+	{
+		return;
+	}
+
+	// local player only
+	if ( players[player]->entity->isBlind() )
+	{
+		messagePlayer(player, MESSAGE_HINT, Language::get(775));
+		playSoundPlayer(player, 90, 64);
+		return;
+	}
+
+	conductIlliterate = false;
+	onScrollUseAppraisalIncrease(item, player);
+	item->identified = true;
+
+	if ( multiplayer == CLIENT )
+	{
+		strcpy((char*)net_packet->data, "COUP");
+		SDLNet_Write32(static_cast<Uint32>(item->appearance), &net_packet->data[4]);
+		net_packet->data[8] = clientnum;
+		net_packet->address.host = net_server.host;
+		net_packet->address.port = net_server.port;
+		net_packet->len = 9;
+		sendPacketSafe(net_sock, -1, net_packet, 0);
+		return;
+	}
+
+	Uint32 result = item->appearance;
+	item_ScrollCouponMessage(result, player);
+}
+
 void item_ScrollIdentify(Item*& item, int player)
 {
 	if (players[player] == nullptr || players[player]->entity == nullptr)
@@ -4446,9 +4486,28 @@ void item_ScrollLiturgy(Item*& item, int player)
 	if ( blessing < 0 )
 	{
 		players[player]->mechanics.divineFavorModPips(blessing);
-		playSoundEntity(players[player]->entity, 908, 128);
 		messagePlayerColor(player, MESSAGE_HINT, makeColorRGB(255, 255, 0), Language::get(7171));
 		createParticleFociDark(players[player]->entity, SPELL_NONE, true);
+
+		if ( local_rng.rand() % 4 == 0 || blessing <= -2 )
+		{
+			for ( auto node = map.entities->first; node; node = node->next )
+			{
+				if ( Entity* entity = (Entity*)node->element )
+				{
+					if ( entity->behavior == &actEternalShrine )
+					{
+						applyShrineEffect("LIGHTNING_BOLT", players[player]->entity, entity, 
+							std::max(1, std::min(3, players[player]->mechanics.getDivineFavorPips() / 3)), nullptr);
+						break;
+					}
+				}
+			}
+		}
+		else
+		{
+			playSoundEntity(players[player]->entity, 806, 128);
+		}
 	}
 	else
 	{
@@ -7196,6 +7255,7 @@ int Item::getAutomatonFoodSatiation(ItemType type)
 		return 400;
 	case SCROLL_MAIL:
 	case SCROLL_BLANK:
+	case SCROLL_COUPON:
 		return 200;
 	case SCROLL_IDENTIFY:
 	case SCROLL_LIGHT:
@@ -7371,6 +7431,7 @@ void item_FoodAutomaton(Item*& item, int player)
 			break;
 		case SCROLL_MAIL:
 		case SCROLL_BLANK:
+		case SCROLL_COUPON:
 			stats[player]->HUNGER += Item::getAutomatonFoodSatiation(item->type);
 			break;
 		case SCROLL_IDENTIFY:
@@ -7613,6 +7674,7 @@ bool itemIsConsumableByAutomaton(const Item& item)
 		case SCROLL_STAMINA:
 		case SCROLL_MENTALITY:
 		case SCROLL_AGILITY:
+		case SCROLL_COUPON:
 		case TOOL_MAGIC_SCRAP:
 		case TOOL_METAL_SCRAP:
 		case TOOL_COMPACT_MAGIC_SCRAP:

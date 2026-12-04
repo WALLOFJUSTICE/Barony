@@ -39,7 +39,7 @@ bool swornenemies[NUMMONSTERS][NUMMONSTERS] =
 //    O  U  A  O  L  R  A  P  H  K  C  M  R  N  E  U  I  I  I  E  H  O  C  O  N  A  H  O  N  O  U  I  I  N  P  Y  U  U  D  M  S  G 	E  I  D  N  N  N  N  N  N  N  N  N  N  N  N  N  N  N
 //    T  M  T  B  I  O  T  I  O  E  O  P  A  O  M  C  M  C  N  V  P  B  A  L  C  M  A  C  S  A  T  F  I  T  L  R  M  G  D  M  S  G  V  N  O  1  2  3  4  5  6  7  8  9  0  1  2  3  4  5
 	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // NOTHING
-	{ 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 }, // HUMAN
+	{ 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0 }, // HUMAN
 	{ 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // RAT
 	{ 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // GOBLIN
 	{ 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, // SLIME
@@ -493,12 +493,12 @@ void MinotaurPaths::update(Entity& my)
 	}
 }
 
-bool ShopkeeperPlayerHostility_t::isPlayerEnemy(const int player)
+bool ShopkeeperPlayerHostility_t::isPlayerEnemy(const int player, Entity* shopkeeper)
 {
 	if ( player < 0 || player >= MAXPLAYERS ) { return false; }
 
 	Monster type = stats[player]->type;
-	if ( !playerRaceCheckHostility(player, type) )
+	if ( !playerRaceCheckHostility(player, type) && !(shopkeeper && shopkeeper->sprite == 2723) )
 	{ 
 		return true;
 	}
@@ -717,10 +717,55 @@ void ShopkeeperPlayerHostility_t::setWantedLevel(ShopkeeperPlayerHostility_t::Pl
 void ShopkeeperPlayerHostility_t::onShopkeeperDeath(Entity* my, Stat* myStats, Entity* attacker)
 {
 	if ( shopIsMysteriousShopkeeper(my) ) { return; }
-	if ( my && myStats && attacker && myStats->type == SHOPKEEPER )
+	if ( my && myStats && attacker && (myStats->type == SHOPKEEPER || my->monsterCanTradeWith(-1)) )
 	{
+		if ( myStats->type != SHOPKEEPER )
+		{
+			if ( myStats->getAttribute("special_npc") != "wandering shopkeep" )
+			{
+				return;
+			}
+		}
+
 		if ( attacker->behavior == &actPlayer )
 		{
+			if ( myStats->getAttribute("special_npc") == "wandering shopkeep" )
+			{
+				/*if ( myStats->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
+				{
+					myStats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+				}*/
+				GenericGUI[attacker->skill[2]].mailboxProcessReward(0, SCROLL_MAIL, -4, 0);
+				GenericGUI[attacker->skill[2]].mailboxProcessReward(0, SCROLL_MAIL, -4, 0);
+				GenericGUI[attacker->skill[2]].mailboxProcessReward(0, SCROLL_MAIL, -4, 0);
+				GenericGUI[attacker->skill[2]].mailboxProcessReward(0, SCROLL_MAIL, -4, 0);
+				for ( auto node = map.creatures->first; node; node = node->next )
+				{
+					if ( Entity* ally = (Entity*)node->element )
+					{
+						if ( Stat* stat = ally->getStats() )
+						{
+							if ( stat->leader_uid == my->getUID() )
+							{
+								/*if ( stat->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
+								{
+									stat->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+									serverUpdateEntityStatFlag(ally, 20);
+								}*/
+								if ( stat->getAttribute("special_npc") == "bounty hunter" )
+								{
+									int target = stat->getAttributeInt("bounty_player");
+									if ( target == 0 || ((target - 1) >= 0 && ((target - 1) < MAXPLAYERS) && !players[target - 1]->entity) )
+									{
+										stat->setAttributeInt("bounty_player", attacker->skill[2] + 1);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+
 			if ( auto h = getPlayerHostility(attacker->skill[2]) )
 			{
 				setWantedLevel(*h, WantedLevel::WANTED_FOR_KILL, my, true);
@@ -740,15 +785,112 @@ void ShopkeeperPlayerHostility_t::onShopkeeperDeath(Entity* my, Stat* myStats, E
 void ShopkeeperPlayerHostility_t::onShopkeeperHit(Entity* my, Stat* myStats, Entity* attacker)
 {
 	if ( shopIsMysteriousShopkeeper(my) ) { return; }
-	if ( my && myStats && attacker && myStats->type == SHOPKEEPER )
+	if ( my && myStats && attacker && (myStats->type == SHOPKEEPER || my->monsterCanTradeWith(-1)) )
 	{
+		if ( myStats->type != SHOPKEEPER )
+		{
+			if ( myStats->getAttribute("special_npc") != "wandering shopkeep" )
+			{
+				return;
+			}
+		}
+
 		if ( attacker->behavior == &actPlayer )
 		{
+			if ( myStats->getAttribute("special_npc") == "wandering shopkeep" )
+			{
+				/*if ( myStats->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
+				{
+					myStats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+					serverUpdateEntityStatFlag(my, 20);
+				}*/
+				if ( myStats->getAttributeInt("shopkeeper_hit") == 0 )
+				{
+					GenericGUI[attacker->skill[2]].mailboxProcessReward(0, SCROLL_MAIL, -4, 0);
+					myStats->modifyAttributeInt("shopkeeper_hit", 1);
+				}
+				for ( auto node = map.creatures->first; node; node = node->next )
+				{
+					if ( Entity* ally = (Entity*)node->element )
+					{
+						if ( ally == my ) { continue; }
+						if ( Stat* stat = ally->getStats() )
+						{
+							if ( stat->leader_uid == my->getUID() )
+							{
+								/*if ( stat->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
+								{
+									stat->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+									serverUpdateEntityStatFlag(ally, 20);
+								}*/
+								if ( stat->getAttribute("special_npc") == "bounty hunter" )
+								{
+									int target = stat->getAttributeInt("bounty_player");
+									if ( target == 0 || ((target - 1) >= 0 && ((target - 1) < MAXPLAYERS) && !players[target - 1]->entity) )
+									{
+										stat->setAttributeInt("bounty_player", attacker->skill[2] + 1);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+
 			if ( auto h = getPlayerHostility(attacker->skill[2]) )
 			{
 				setWantedLevel(*h, WantedLevel::WANTED_FOR_AGGRESSION, my, true);
 				++h->numAggressions;
 				Compendium_t::Events_t::eventUpdateCodex(h->player, Compendium_t::CPDM_WANTED_CRIMES_RUN, "wanted", 1);
+			}
+		}
+	}
+	else if ( my && myStats && attacker && myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+	{
+		if ( attacker->behavior == &actPlayer )
+		{
+			/*if ( myStats->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
+			{
+				myStats->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+				serverUpdateEntityStatFlag(my, 20);
+			}*/
+			int target = myStats->getAttributeInt("bounty_player");
+			if ( target == 0 || ((target - 1) >= 0 && ((target - 1) < MAXPLAYERS) && !players[target - 1]->entity) )
+			{
+				myStats->setAttributeInt("bounty_player", attacker->skill[2] + 1);
+			}
+			if ( Entity* leader = uidToEntity(myStats->leader_uid) )
+			{
+				if ( Stat* leaderStats = leader->getStats() )
+				{
+					if ( leaderStats->type == SHOPKEEPER || leader->monsterCanTradeWith(-1) )
+					{
+						onShopkeeperHit(leader, leaderStats, attacker);
+					}
+				}
+			}
+
+			for ( auto node = map.creatures->first; node; node = node->next )
+			{
+				if ( Entity* ally = (Entity*)node->element )
+				{
+					if ( Stat* stat = ally->getStats() )
+					{
+						if ( stat->type == HUMAN && stat->getAttribute("special_npc") == "bounty hunter" )
+						{
+							/*if ( stat->monsterForceAllegiance != Stat::MONSTER_FORCE_PLAYER_ENEMY )
+							{
+								stat->monsterForceAllegiance = Stat::MONSTER_FORCE_PLAYER_ENEMY;
+								serverUpdateEntityStatFlag(ally, 20);
+							}*/
+							int target = stat->getAttributeInt("bounty_player");
+							if ( target == 0 || ((target - 1) >= 0 && ((target - 1) < MAXPLAYERS) && !players[target - 1]->entity) )
+							{
+								stat->setAttributeInt("bounty_player", attacker->skill[2] + 1);
+							}
+						}
+					}
+				}
 			}
 		}
 	}
@@ -885,7 +1027,7 @@ void Entity::updateEntityOnHit(Entity* attacker, bool alertTarget)
 		{
 			setEffect(EFF_HEALING_WORD, false, 0, false);
 		}*/
-		if ( myStats->type == SHOPKEEPER )
+		if ( myStats->type == SHOPKEEPER || this->monsterCanTradeWith(-1) )
 		{
 			if ( alertTarget )
 			{
@@ -900,6 +1042,16 @@ void Entity::updateEntityOnHit(Entity* attacker, bool alertTarget)
 						ShopkeeperPlayerHostility.onShopkeeperHit(this, myStats, leader);
 					}
 				}*/
+			}
+		}
+		else if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+		{
+			if ( alertTarget )
+			{
+				if ( attacker->behavior == &actPlayer )
+				{
+					ShopkeeperPlayerHostility.onShopkeeperHit(this, myStats, attacker);
+				}
 			}
 		}
 		else if ( (myStats->type == MIMIC || myStats->type == MINIMIMIC) )
@@ -1671,6 +1823,10 @@ int getMonsterInteractGreeting(Stat& myStats)
 	{
 		return 6370 + (myStats.type - DRYAD);
 	}
+	else if ( myStats.type == HUMAN && myStats.getAttribute("special_npc") == "bounty hunter" )
+	{
+		return 4288; // ...
+	}
 	else if ( myStats.type < BUGBEAR )
 	{
 		return 4262 + myStats.type;
@@ -1714,6 +1870,13 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 	}
 
 	Monster race = my->getRace();
+
+	if ( myStats->type == HUMAN && myStats->getAttribute("special_npc") == "bounty hunter" )
+	{
+		players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
+			Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_NPC, Language::get(getMonsterInteractGreeting(*myStats)), stats[monsterclicked]->name);
+		return false;
+	}
 
 	if ( myStats->leader_uid != 0 && uidToEntity(myStats->leader_uid) )
 	{
@@ -1761,6 +1924,10 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 	}
 
 	if ( race == INCUBUS && myStats->getAttribute("special_npc") == "johann" )
+	{
+		return false;
+	}
+	if ( myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
 	{
 		return false;
 	}
@@ -2273,6 +2440,7 @@ bool makeFollower(int monsterclicked, bool ringconflict, char namesays[64],
 	if ( myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
 	{
 		myStats->monsterForceAllegiance = Stat::MONSTER_FORCE_ALLEGIANCE_NONE;
+		serverUpdateEntityStatFlag(my, 20);
 	}
 	if ( multiplayer == SERVER )
 	{
@@ -4620,10 +4788,10 @@ void actMonster(Entity* my)
 					if ( sqrt(pow(my->x - tempentity->x, 2) + pow(my->y - tempentity->y, 2)) < conflictRange )
 					{
 						tangent = atan2(tempentity->y - my->y, tempentity->x - my->x);
-						lineTrace(my, my->x, my->y, tangent, conflictRange, 0, false);
-						ringconflict = true;
+						lineTraceTarget(my, my->x, my->y, tangent, conflictRange, 0, false, tempentity);
 						if ( hit.entity == tempentity )
 						{
+							ringconflict = true;
 							ringConflictHolder = tempentity;
 						}
 						break;
@@ -4780,12 +4948,20 @@ void actMonster(Entity* my)
 			if (my->monsterTarget == players[monsterclicked]->entity->getUID() && my->monsterState != MONSTER_STATE_TALK)
 			{
 				// angry at the player, "En Guarde!"
+				int roll = local_rng.rand() % 4;
 				for ( int c = 0; c < MAXPLAYERS; ++c )
 				{
 					switch (myStats->type)
 					{
 						case HUMAN:
-							if (local_rng.getU8() % 2) {
+						{
+							if ( myStats->getAttribute("special_npc") == "bounty hunter" )
+							{
+								players[c]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
+									Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_ATTACK, Language::get(7540 + roll),
+									Language::get(4234 + local_rng.uniform(0, 16)), getMonsterLocalizedName(stats[monsterclicked]->type).c_str());
+							}
+							else if (local_rng.getU8() % 2) {
 								players[monsterclicked]->worldUI.worldTooltipDialogue.createDialogueTooltip(my->getUID(),
 									Player::WorldUI_t::WorldTooltipDialogue_t::DIALOGUE_ATTACK, Language::get(516 + local_rng.uniform(0, 1)),
 									Language::get(4234 + local_rng.uniform(0, 16)), getMonsterLocalizedName(stats[monsterclicked]->type).c_str());
@@ -4795,6 +4971,7 @@ void actMonster(Entity* my)
 									Language::get(4217 + local_rng.uniform(0, 16)), getMonsterLocalizedName(stats[monsterclicked]->type).c_str());
 							}
 							break;
+						}
 						case SHOPKEEPER:
 							if ( stats[monsterclicked] )
 							{
@@ -5015,6 +5192,7 @@ void actMonster(Entity* my)
 							}
 							handleMonsterChatter(monsterclicked, ringconflict, dialogueName, my, myStats);
 							my->lookAtEntity(*players[monsterclicked]->entity);
+							my->monsterMoveTime = 50;
 						}
 						else
 						{
@@ -5951,6 +6129,10 @@ void actMonster(Entity* my)
 					|| myStats->type == LICH_FIRE 
 					|| myStats->type == LICH_ICE 
 					|| (myStats->type == STAREMASTER && myStats->getAttributeInt("STAREMASTER_HUNT") <= 0)
+					|| (myStats->type == HUMAN 
+						&& myStats->getAttribute("special_npc") == "bounty hunter" 
+						/*&& myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY*/
+						&& myStats->getAttributeInt("BOUNTY_HUNT") <= 0)
 					|| (myStats->type == CREATURE_IMP && strstr(map.name, "Boss") && !my->monsterAllyGetPlayerLeader())
 					|| (myStats->type == AUTOMATON && strstr(myStats->name, "corrupted automaton"))
 					|| (myStats->type == SHADOW && !strncmp(map.name, "Hell Boss", 9) && uidToEntity(my->parent) && uidToEntity(my->parent)->getRace() == DEVIL) )
@@ -5980,6 +6162,17 @@ void actMonster(Entity* my)
 							}
 							else
 							{
+								if ( myStats->type == HUMAN
+									&& myStats->getAttribute("special_npc") == "bounty hunter" )
+								{
+									if ( playerToChase >= 0 
+										&& (stats[playerToChase]->getEffectActive(EFF_SHADOW_TAGGED)
+											|| (myStats->getAttributeInt("bounty_player") == playerToChase + 1)) )
+									{
+										continue;
+									}
+								}
+
 								double newDistToPlayer = sqrt(pow(my->x - players[c]->entity->x, 2) + pow(my->y - players[c]->entity->y, 2));
 								if (newDistToPlayer < distToPlayer)
 								{
@@ -5992,10 +6185,17 @@ void actMonster(Entity* my)
 
 					if ( playerToChase == -1 )
 					{
+						bool checkenemy = false;
+						if ( (myStats->type == HUMAN
+							&& myStats->getAttribute("special_npc") == "bounty hunter") )
+						{
+							checkenemy = true;
+						}
+
 						distToPlayer = 0;
 						for ( int c = 0; c < MAXPLAYERS; c++ )
 						{
-							if ( players[c]->entity )
+							if ( players[c]->entity && (!checkenemy || (checkenemy && my->checkEnemy(players[c]->entity))) )
 							{
 								if ( !distToPlayer )
 								{
@@ -6035,6 +6235,26 @@ void actMonster(Entity* my)
 						if ( myStats->type == STAREMASTER )
 						{
 							myStats->setAttributeInt("STAREMASTER_HUNT", 15 * TICKS_PER_SECOND);
+						}
+						if ( myStats->type == HUMAN
+							&& myStats->getAttribute("special_npc") == "bounty hunter"
+							/*&& myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY*/ )
+						{
+							myStats->setAttributeInt("BOUNTY_HUNT", 15 * TICKS_PER_SECOND);
+							if ( Stat* targetStats = players[playerToChase]->entity->getStats() )
+							{
+								if ( !targetStats->getEffectActive(EFF_SHADOW_TAGGED) 
+									&& (myStats->getAttributeInt("bounty_player") == playerToChase + 1) )
+								{
+									if ( players[playerToChase]->entity->setEffect(EFF_SHADOW_TAGGED, true, 60 * TICKS_PER_SECOND, true) )
+									{
+										playSoundEntity(players[playerToChase]->entity, 174, 128);
+										createParticleShadowTag(players[playerToChase]->entity, my->getUID(), 60 * TICKS_PER_SECOND);
+										serverSpawnMiscParticles(players[playerToChase]->entity, PARTICLE_EFFECT_SHADOW_TAG, 870, my->getUID());
+										messagePlayerColor(playerToChase, MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(3465));
+									}
+								}
+							}
 						}
 						return;
 					}
@@ -8003,6 +8223,10 @@ timeToGoAgain:
 			if ( myStats->type == MINOTAUR 
 				|| (myStats->type == LICH && my->monsterSpecialTimer <= 0)
 				|| (myStats->type == STAREMASTER && myStats->getAttributeInt("STAREMASTER_HUNT") <= 0)
+				|| (myStats->type == HUMAN
+					&& myStats->getAttribute("special_npc") == "bounty hunter"
+					/*&& myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY*/
+					&& myStats->getAttributeInt("BOUNTY_HUNT") <= 0)
 				|| ((myStats->type == LICH_FIRE || myStats->type == LICH_ICE) && my->monsterSpecialTimer <= 0 )
 				|| (myStats->type == CREATURE_IMP && strstr(map.name, "Boss") && !my->monsterAllyGetPlayerLeader())
 				|| (myStats->type == AUTOMATON && strstr(myStats->name, "corrupted automaton")) )
@@ -8020,13 +8244,21 @@ timeToGoAgain:
 				{
 					shouldHuntPlayer = true;
 				}
+
+				bool checkenemy = false;
+				if ( (myStats->type == HUMAN
+					&& myStats->getAttribute("special_npc") == "bounty hunter") )
+				{
+					checkenemy = true;
+				}
+
 				if (shouldHuntPlayer)
 				{
 					double distToPlayer = 0;
 					int playerToChase = -1;
 					for ( int c = 0; c < MAXPLAYERS; c++)
 					{
-						if (players[c] && players[c]->entity)
+						if (players[c] && players[c]->entity && (!checkenemy || (checkenemy && my->checkEnemy(players[c]->entity))) )
 						{
 							list_t* playerPath = generatePath((int)floor(my->x / 16), (int)floor(my->y / 16),
 								(int)floor(players[c]->entity->x / 16), (int)floor(players[c]->entity->y / 16), my, players[c]->entity,
@@ -8047,6 +8279,17 @@ timeToGoAgain:
 							}
 							else
 							{
+								if ( myStats->type == HUMAN
+									&& myStats->getAttribute("special_npc") == "bounty hunter" )
+								{
+									if ( playerToChase >= 0 
+										&& (stats[playerToChase]->getEffectActive(EFF_SHADOW_TAGGED)
+											|| (myStats->getAttributeInt("bounty_player") == playerToChase + 1)) )
+									{
+										continue;
+									}
+								}
+
 								double newDistToPlayer = sqrt(pow(my->x - players[c]->entity->x, 2) + pow(my->y - players[c]->entity->y, 2));
 								if (newDistToPlayer < distToPlayer)
 								{
@@ -8071,6 +8314,26 @@ timeToGoAgain:
 						if ( myStats->type == STAREMASTER )
 						{
 							myStats->setAttributeInt("STAREMASTER_HUNT", 15 * TICKS_PER_SECOND);
+						}
+						if ( myStats->type == HUMAN
+							&& myStats->getAttribute("special_npc") == "bounty hunter"
+							/*&& myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY*/ )
+						{
+							myStats->setAttributeInt("BOUNTY_HUNT", 15 * TICKS_PER_SECOND);
+							if ( Stat* targetStats = players[playerToChase]->entity->getStats() )
+							{
+								if ( !targetStats->getEffectActive(EFF_SHADOW_TAGGED)
+									&& (myStats->getAttributeInt("bounty_player") == playerToChase + 1) )
+								{
+									if ( players[playerToChase]->entity->setEffect(EFF_SHADOW_TAGGED, true, 60 * TICKS_PER_SECOND, true) )
+									{
+										playSoundEntity(players[playerToChase]->entity, 174, 128);
+										createParticleShadowTag(players[playerToChase]->entity, my->getUID(), 60 * TICKS_PER_SECOND);
+										serverSpawnMiscParticles(players[playerToChase]->entity, PARTICLE_EFFECT_SHADOW_TAG, 870, my->getUID());
+										messagePlayerColor(playerToChase, MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(3465));
+									}
+								}
+							}
 						}
 						return;
 					}
@@ -11167,6 +11430,12 @@ void Entity::handleMonsterAttack(Stat* myStats, Entity* target, double dist)
 			lichRangeCheckOverride = true;
 		}
 	}
+	else if ( monsterSpecialState == BOUNTYHUNTER_SPECIAL_CAST 
+		&& myStats->type == HUMAN
+		&& myStats->getAttribute("special_npc") == "bounty hunter" )
+	{
+		lichRangeCheckOverride = true;
+	}
 	else if ( myStats->type == MYCONID )
 	{
 		if ( (monsterSpecialState >= MONSTER_M_SPECIAL_CAST1
@@ -12295,6 +12564,7 @@ bool forceFollower(Entity& leader, Entity& follower)
 		if ( followerStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
 		{
 			followerStats->monsterForceAllegiance = Stat::MONSTER_FORCE_ALLEGIANCE_NONE;
+			serverUpdateEntityStatFlag(&follower, 20);
 		}
 	}
 
@@ -12852,6 +13122,14 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					break;
 			}
 
+			if ( monsterSpecialState == BOUNTYHUNTER_SPECIAL_CAST 
+				&& myStats->type == HUMAN
+				&& myStats->getAttribute("special_npc") == "bounty hunter" )
+			{
+				monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_BOUNTYHUNTER;
+				bountyHunterSelectSpell(this, myStats);
+			}
+
 			if ( monsterSpecialTimer > 0 )
 			{
 				monsterSpecialAttackUnequipSafeguard = (real_t)TICKS_PER_SECOND * 2;
@@ -13252,6 +13530,15 @@ bool Entity::handleMonsterSpecialAttack(Stat* myStats, Entity* target, double di
 					break;
 				default:
 					break;
+			}
+
+			if ( monsterSpecialState == BOUNTYHUNTER_SPECIAL_CAST 
+				&& myStats->type == HUMAN
+				&& myStats->getAttribute("special_npc") == "bounty hunter" )
+			{
+				monsterSpecialState = 0;
+				deinitSuccess = true;
+				shouldAttack = false;
 			}
 
 			if ( deinitSuccess )
@@ -15658,6 +15945,7 @@ void Entity::monsterGenerateQuiverItem(Stat* myStats, bool lesserMonster)
 	{
 		ammo += rng.rand() % 11;
 	}
+
 	switch ( myStats->type )
 	{
 		case GNOME:
@@ -16825,7 +17113,7 @@ bool Entity::monsterCanTradeWith(int player)  const
 			type = getMonsterTypeFromSprite();
 		}
 
-		if ( type == AUTOMATON || type == KOBOLD )
+		if ( type == AUTOMATON || type == KOBOLD || type == GNOME )
 		{
 			if ( type == KOBOLD && sprite == 2708 )
 			{
@@ -16835,6 +17123,21 @@ bool Entity::monsterCanTradeWith(int player)  const
 			{
 				if ( player >= 0 )
 				{
+					if ( myStats && myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
+					{
+						return false;
+					}
+				}
+				return true;
+			}
+			if ( type == GNOME && sprite == 2723 )
+			{
+				if ( player >= 0 )
+				{
+					if ( ShopkeeperPlayerHostility.isPlayerEnemy(player, const_cast<Entity*>(this)) )
+					{
+						return false;
+					}
 					if ( myStats && myStats->monsterForceAllegiance == Stat::MONSTER_FORCE_PLAYER_ENEMY )
 					{
 						return false;

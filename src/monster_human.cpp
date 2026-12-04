@@ -65,7 +65,278 @@ void initHuman(Entity* my, Stat* myStats)
 
 			// boss variants
 			// generate special loadout
-			if ( my->monsterSpecialTimer == 0 )
+			if ( myStats->getAttribute("special_npc") == "bounty hunter" )
+			{
+				strcpy(myStats->name, Language::get(7539));
+
+				if ( myStats->helmet == nullptr )
+				{
+					myStats->helmet = newItem(HAT_BOUNTYHUNTER, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, nullptr);
+					myStats->helmet->isDroppable = rng.rand() % 4 == 0;
+				}
+				if ( myStats->mask == nullptr )
+				{
+					myStats->mask = newItem(MASK_BANDIT, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, nullptr);
+					myStats->mask->isDroppable = rng.rand() % 4 == 0;
+				}
+				if ( myStats->breastplate == nullptr )
+				{
+					myStats->breastplate = newItem(BANDIT_BREASTPIECE, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, nullptr);
+					myStats->breastplate->isDroppable = rng.rand() % 4 == 0;
+				}
+				if ( myStats->cloak == nullptr )
+				{
+					myStats->cloak = newItem(CLOAK_BLACK, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, nullptr);
+					myStats->cloak->isDroppable = rng.rand() % 4 == 0;
+				}
+				if ( myStats->gloves == nullptr )
+				{
+					myStats->gloves = newItem(SUEDE_GLOVES, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, nullptr);
+					myStats->gloves->isDroppable = rng.rand() % 4 == 0;
+				}
+				if ( myStats->shoes == nullptr )
+				{
+					myStats->shoes = newItem(SUEDE_BOOTS, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, nullptr);
+					myStats->shoes->isDroppable = rng.rand() % 4 == 0;
+				}
+
+				int lvl = (currentlevel / 5); // 0-6
+				myStats->setAttributeInt("bounty_pwr", currentlevel * 5);
+				myStats->HP = 100 + lvl * 50;
+				myStats->MAXHP = myStats->HP;
+				myStats->OLDHP = myStats->HP;
+				myStats->STR = 10 + lvl * 5;
+				myStats->PER = 10 + lvl * 5;
+				myStats->DEX = 7 + lvl;
+				myStats->CON = 5 + lvl * 3;
+				myStats->INT = 5;
+				myStats->CHR = -10;
+				myStats->LVL = 10 + lvl * 5;
+
+				myStats->setProficiencyUnsafe(PRO_SHIELD, 50);
+				myStats->setProficiencyUnsafe(PRO_SWORD, 80);
+				myStats->setProficiencyUnsafe(PRO_AXE, 80);
+				myStats->setProficiencyUnsafe(PRO_MACE, 80);
+				myStats->setProficiencyUnsafe(PRO_POLEARM, 80);
+				myStats->setProficiencyUnsafe(PRO_RANGED, 80);
+
+				if ( !myStats->weapon )
+				{
+					if ( lvl <= 1 )
+					{
+						int roll = rng.rand() % 4;
+						if ( myStats->getAttribute("bounty_type") == "melee" )
+						{
+							roll = rng.rand() % 3;
+						}
+						else if ( myStats->getAttribute("bounty_type") == "ranged" )
+						{
+							roll = 3;
+						}
+						switch ( roll )
+						{
+						case 0:
+							myStats->weapon = newItem(IRON_SWORD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 1:
+							myStats->weapon = newItem(IRON_AXE, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 2:
+							myStats->weapon = newItem(IRON_MACE, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 3:
+							myStats->weapon = newItem(SHORTBOW, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						default:
+							break;
+						}
+					}
+					else if ( lvl <= 3 )
+					{
+						int roll = rng.rand() % 5;
+						if ( myStats->getAttribute("bounty_type") == "melee" )
+						{
+							roll = rng.rand() % 3;
+						}
+						else if ( myStats->getAttribute("bounty_type") == "ranged" )
+						{
+							roll = 3 + rng.rand() % 2;
+						}
+						switch ( roll )
+						{
+						case 0:
+							myStats->weapon = newItem(STEEL_SWORD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 1:
+							myStats->weapon = newItem(STEEL_AXE, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 2:
+							myStats->weapon = newItem(STEEL_MACE, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 3:
+							myStats->weapon = newItem(LONGBOW, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 4:
+							myStats->weapon = newItem(CROSSBOW, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						default:
+							break;
+						}
+					}
+					else
+					{
+						int roll = rng.rand() % 5;
+						if ( myStats->getAttribute("bounty_type") == "melee" )
+						{
+							roll = rng.rand() % 3;
+						}
+						else if ( myStats->getAttribute("bounty_type") == "ranged" )
+						{
+							roll = 3 + rng.rand() % 2;
+						}
+						switch ( roll )
+						{
+						case 0:
+							myStats->weapon = newItem(BLACKIRON_SWORD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 1:
+							myStats->weapon = newItem(BLACKIRON_AXE, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 2:
+							myStats->weapon = newItem(BLACKIRON_MACE, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 3:
+							myStats->weapon = newItem(BLACKIRON_CROSSBOW, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						case 4:
+							myStats->weapon = newItem(HEAVY_CROSSBOW, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+							break;
+						default:
+							break;
+						}
+					}
+
+					if ( myStats->weapon )
+					{
+						myStats->weapon->isDroppable = rng.rand() % 4 == 0;
+					}
+				}
+
+				if ( myStats->weapon && isRangedWeapon(*myStats->weapon) && myStats->shield == nullptr )
+				{
+					int ammo = 5;
+					if ( currentlevel >= 15 )
+					{
+						ammo += 5 + rng.rand() % 16;
+					}
+					else
+					{
+						ammo += rng.rand() % 11;
+					}
+
+					if ( lvl <= 1 )
+					{
+						switch ( rng.rand() % 2 )
+						{
+						case 0:
+							myStats->shield = newItem(QUIVER_LIGHTWEIGHT, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+							break;
+						case 1:
+							myStats->shield = newItem(QUIVER_BLACKIRON, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+							break;
+						default:
+							break;
+						}
+					}
+					else if ( lvl <= 3 )
+					{
+						switch ( rng.rand() % 2 )
+						{
+						case 0:
+							myStats->shield = newItem(QUIVER_BLACKIRON, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+							break;
+						case 1:
+							myStats->shield = newItem(QUIVER_HUNTING, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+							break;
+						default:
+							break;
+						}
+					}
+					else
+					{
+						switch ( rng.rand() % 2 )
+						{
+						case 0:
+							myStats->shield = newItem(QUIVER_PIERCE, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+							break;
+						case 1:
+							myStats->shield = newItem(QUIVER_HUNTING, SERVICABLE, 0, ammo, ITEM_GENERATED_QUIVER_APPEARANCE, false, nullptr);
+							break;
+						default:
+							break;
+						}
+					}
+
+					if ( myStats->shield )
+					{
+						myStats->shield->isDroppable = rng.rand() % 4 == 0;
+					}
+				}
+				else
+				{
+					if ( myStats->shield == nullptr )
+					{
+						if ( lvl <= 1 )
+						{
+							switch ( rng.rand() % 4 )
+							{
+							case 0:
+								myStats->shield = newItem(WOODEN_SHIELD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+								break;
+							case 1:
+								myStats->shield = newItem(WOODEN_SHIELD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+								break;
+							default:
+								break;
+							}
+						}
+						else if ( lvl <= 3 )
+						{
+							switch ( rng.rand() % 4 )
+							{
+							case 0:
+								myStats->shield = newItem(IRON_SHIELD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+								break;
+							case 1:
+								myStats->shield = newItem(STEEL_SHIELD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+								break;
+							default:
+								break;
+							}
+						}
+						else
+						{
+							switch ( rng.rand() % 4 )
+							{
+							case 0:
+								myStats->shield = newItem(BLACKIRON_SHIELD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+								break;
+							case 1:
+								myStats->shield = newItem(STEEL_SHIELD, static_cast<Status>(WORN + rng.rand() % 3), -1 + rng.rand() % 3, 1, rng.rand(), false, nullptr);
+								break;
+							default:
+								break;
+							}
+						}
+
+						if ( myStats->shield )
+						{
+							myStats->shield->isDroppable = rng.rand() % 4 == 0;
+						}
+					}
+				}
+			}
+			else if ( my->monsterSpecialTimer == 0 )
 			{
 				if ( ((*cvar_summonBosses && conductGameChallenges[CONDUCT_CHEATS_ENABLED]) || rng.rand() % 25 == 0) && !myStats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS]
 					&& strcmp(myStats->name, "scriptNPC") && !strstr(myStats->name, "$summon") && myStats->MISC_FLAGS[STAT_FLAG_NPC] == 0
@@ -390,7 +661,8 @@ void initHuman(Entity* my, Stat* myStats)
 			int defaultItems = countDefaultItems(myStats);
 
 			if ( specialMonsterVariant == 0 && isDefaultStats && strcmp(myStats->name, "scriptNPC")
-				&& !strstr(myStats->name, "$summon") )
+				&& !strstr(myStats->name, "$summon")
+				&& !strstr(myStats->name, Language::get(7539)) )
 			{
 				if ( my->monsterStoreType == 0 && currentlevel > 5 )
 				{
@@ -1005,6 +1277,14 @@ void humanMoveBodyparts(Entity* my, Stat* myStats, double dist)
 	// set invisibility //TODO: isInvisible()?
 	if ( multiplayer != CLIENT )
 	{
+		if ( myStats->getAttribute("special_npc") == "bounty hunter" )
+		{
+			if ( myStats->getAttributeInt("BOUNTY_HUNT") > 0 )
+			{
+				myStats->modifyAttributeInt("BOUNTY_HUNT", -1);
+			}
+		}
+
 		if ( myStats->ring != nullptr )
 			if ( myStats->ring->type == RING_INVISIBILITY )
 			{
@@ -2112,5 +2392,101 @@ void Entity::humanSetLimbsClient(int bodypart)
 					break;
 			}
 			break;
+	}
+}
+
+void Entity::bountyHunterChooseWeapon(const Entity* target, double dist)
+{
+	if ( monsterSpecialState != 0 )
+	{
+		return;
+	}
+
+	Stat* myStats = getStats();
+	if ( !myStats )
+	{
+		return;
+	}
+
+	int specialRoll = -1;
+	int bonusFromHP = 0;
+
+	// throwing weapons
+	// occurs less often against fellow monsters.
+	if ( monsterSpecialTimer == 0 && (ticks % 10 == 0) && monsterAttack == 0 )
+	{
+		specialRoll = local_rng.rand() % (8 + 40 * (target != nullptr && target->behavior == &actMonster));
+		//messagePlayer(0, "rolled: %d", specialRoll);
+		if ( myStats->HP <= myStats->MAXHP * 0.9 )
+		{
+			bonusFromHP += 1; // +5% chance if on low health
+		}
+		if ( myStats->HP <= myStats->MAXHP * 0.6 )
+		{
+			bonusFromHP += 1; // +extra 5% chance if on lower health
+		}
+		if ( specialRoll < (1 + bonusFromHP) ) // +5% base
+		{
+			monsterSpecialState = BOUNTYHUNTER_SPECIAL_CAST;
+		}
+	}
+}
+
+void bountyHunterSelectSpell(Entity* my, Stat* myStats)
+{
+	if ( !my || !myStats ) { return; }
+
+	myStats->setAttribute("npc_spell_id", "");
+	myStats->setAttribute("npc_spell_target", "");
+
+	int spellID = SPELL_NONE;
+	struct SpellOption
+	{
+		int spellID = SPELL_NONE;
+		int effectID = 0;
+		bool buff = false;
+		bool targetOther = false;
+	};
+	std::vector<SpellOption> options; // spellID then if self
+	bool setProps = false;
+	CastSpellProps_t props;
+
+	Entity* target = uidToEntity(my->monsterTarget);
+	Stat* targetStats = nullptr;
+	if ( target )
+	{
+		targetStats = target->getStats();
+	}
+
+	if ( local_rng.rand() % 2 )
+	{
+		myStats->setAttribute("npc_spell_id", std::to_string(SPELL_BLEED));
+	}
+	else
+	{
+		myStats->setAttribute("npc_spell_id", std::to_string(SPELL_POISON));
+	}
+
+	if ( !myStats->getEffectActive(EFF_TOXIC_WEAPON) )
+	{
+		options.push_back({ SPELL_TOXIC_ATTACKS });
+	}
+	if ( targetStats && !targetStats->getEffectActive(EFF_SHADOW_TAGGED) )
+	{
+		options.push_back({ SPELL_SHADOW_TAG });
+	}
+
+	if ( options.size() && local_rng.rand() % 3 == 0 )
+	{
+		auto& pick = options[local_rng.rand() % options.size()];
+		spellID = pick.spellID;
+		//setProps = props.setToMonsterCast(my, spellID);
+		setProps = true;
+	}
+
+	if ( setProps )
+	{
+		myStats->setAttribute("npc_spell_id", std::to_string(spellID));
+		myStats->setAttribute("npc_spell_target", std::to_string(props.targetUID));
 	}
 }

@@ -72,6 +72,8 @@ static const int STATISTICS_DISCIPLINE = 30;
 static const int STATISTICS_DISABLE_UPLOAD = 31;
 static const int STATISTICS_FIRE_FIGHTER = 32;
 static const int STATISTICS_POP_QUIZ_NEW = 33;
+static const int STATISTICS_BACKROOMS_KEYS = 34;
+static const int STATISTICS_BACKROOMS_KEYS_COLLECTED = 35;
 
 enum SteamStatIndexes : int
 {
@@ -564,6 +566,9 @@ struct SaveGameInfo {
 		std::vector<std::pair<int, int>> favoriteBooksAchievement;
 		std::vector<int> popQuizAchievement;
 		std::vector<int> divineOfferingsHistory;
+		std::vector<int> mailItems;
+		std::vector<int> mailQueued;
+		std::vector<std::pair<int, int>> floorEvents;
 		int sustainedSpellMPUsedSorcery = 0;
 		int sustainedSpellMPUsedMysticism = 0;
 		int sustainedSpellMPUsedThaumaturgy = 0;
@@ -828,8 +833,11 @@ struct SaveGameInfo {
 			fp->property("divine_favor", divine_favor);
 			fp->property("divine_events", divineOfferingsHistory);
 			fp->property("bounties_claimed", bountiesClaimed);
+			fp->property("mail_items", mailItems);
+			fp->property("mail_queued", mailQueued);
 			fp->property("phase_other_storage", phase_other_storage);
 			fp->property("xp_bonus_gained", xpBonusGained);
+			fp->property("floor_events", floorEvents);
 			return true;
 		}
 

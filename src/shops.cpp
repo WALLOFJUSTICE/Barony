@@ -27,6 +27,7 @@ Uint32 shopkeeper[MAXPLAYERS] = { 0 };
 Uint32 shoptimer[MAXPLAYERS] = { 0 };
 std::string shopspeech[MAXPLAYERS] = { "" };
 int shopkeepertype[MAXPLAYERS] = { 0 };
+int shopkeeperdiscount[MAXPLAYERS] = { 0 };
 std::string shopkeepername[MAXPLAYERS] = { "" };
 char shopkeepername_client[MAXPLAYERS][64];
 std::map<Uint32, int> hamletShopkeeperSkillLimit[MAXPLAYERS];
@@ -81,6 +82,7 @@ void closeShop(const int player)
 		shopInv[player] = nullptr;
 	}
 	shopkeeper[player] = 0;
+	shopkeeperdiscount[player] = 0;
 
 	//Clean up shopkeeper gamepad code here.
 	players[player]->shopGUI.closeShop();
@@ -115,6 +117,21 @@ void startTradingServer(Entity* entity, int player)
 		return;
 	}
 
+	for ( node_t* node = stats->inventory.first; node != NULL; node = node->next )
+	{
+		if ( Item* item = (Item*)node->element )
+		{
+			if ( item->playerSoldItemToShop )
+			{
+				item->itemStoreDiscount = 0;
+			}
+			else
+			{
+				item->itemStoreDiscount = stats->getAttributeInt("store_discount");
+			}
+		}
+	}
+
 	if ( players[player]->isLocalPlayer() )
 	{
 		players[player]->closeAllGUIs(DONT_CHANGE_SHOOTMODE, CLOSEGUI_DONT_CLOSE_INVENTORY);
@@ -126,6 +143,8 @@ void startTradingServer(Entity* entity, int player)
 		shopspeech[player] = Language::get(194 + local_rng.rand() % 3);
 		shopkeepertype[player] = entity->monsterStoreType;
 		shopkeepername[player] = stats->name;
+		int discount = std::min(100, stats->getAttributeInt("store_discount"));
+		shopkeeperdiscount[player] = discount;
 
 		players[player]->shopGUI.openShop();
 	}
@@ -136,11 +155,13 @@ void startTradingServer(Entity* entity, int player)
 		strcpy((char*)net_packet->data, "SHOP");
 		SDLNet_Write32((Uint32)entity->getUID(), &net_packet->data[4]);
 		net_packet->data[8] = entity->monsterStoreType;
-		strcpy((char*)(&net_packet->data[9]), entitystats->name);
-		net_packet->data[9 + strlen(entitystats->name)] = 0;
+		int discount = std::min(100, stats->getAttributeInt("store_discount"));
+		net_packet->data[9] = discount;
+		strcpy((char*)(&net_packet->data[10]), entitystats->name);
+		net_packet->data[10 + strlen(entitystats->name)] = 0;
 		net_packet->address.host = net_clients[player - 1].host;
 		net_packet->address.port = net_clients[player - 1].port;
-		net_packet->len = 9 + strlen(entitystats->name) + 1;
+		net_packet->len = 10 + strlen(entitystats->name) + 1;
 		sendPacketSafe(net_sock, -1, net_packet, player - 1);
 
 		// fill client's shop inventory with items
@@ -173,9 +194,10 @@ void startTradingServer(Entity* entity, int player)
 			net_packet->data[15] |= ((0xF & item->itemRequireTradingSkillInShop) << 4);
 			net_packet->data[16] = (Sint8)item->x;
 			net_packet->data[17] = (Sint8)item->y;
+			net_packet->data[18] = discount;
 			net_packet->address.host = net_clients[player - 1].host;
 			net_packet->address.port = net_clients[player - 1].port;
-			net_packet->len = 18;
+			net_packet->len = 19;
 			sendPacketSafe(net_sock, -1, net_packet, player - 1);
 		}
 	}
@@ -411,9 +433,10 @@ bool buyItemFromShop(const int player, Item* item, bool& bOutConsumedEntireStack
 				net_packet->data[28] |= (1 << 4);
 			}
 			net_packet->data[29] = player;
+			net_packet->data[30] = item->itemStoreDiscount;
 			net_packet->address.host = net_server.host;
 			net_packet->address.port = net_server.port;
-			net_packet->len = 30;
+			net_packet->len = 31;
 			sendPacketSafe(net_sock, -1, net_packet, 0);
 		}
 		if ( shopIsMysteriousShopkeeper(entity) )

@@ -209,6 +209,11 @@ void actSpriteWorldTooltip(Entity* my)
 				my->y += 8.0;
 			}
 		}
+		else if ( parent->behavior == &actCustomPortal && parent->sprite == 2160 )
+		{
+			my->x += 8.0 * cos(parent->yaw + PI / 2);
+			my->y += 8.0 * sin(parent->yaw + PI / 2);
+		}
 
 		bool inrange = (my->worldTooltipActive == 1);
 		bool skipUpdating = true;
@@ -280,6 +285,7 @@ void actSpriteWorldTooltip(Entity* my)
 			if ( (parent->itemEternalShrineResult == GUI_TYPE_ETERNALSHRINE_ASCENSION 
 				|| parent->itemEternalShrineResult == GUI_TYPE_ETERNALSHRINE_MUSIC
 				|| parent->itemEternalShrineResult == GUI_TYPE_ETERNALSHRINE_SUPPLICATION)
+				|| parent->sprite == items[KEY_VOID].index
 				&& ((multiplayer != CLIENT && !parent->itemNotMoving)
 				|| (multiplayer == CLIENT && !parent->itemNotMovingClient)) )
 			{

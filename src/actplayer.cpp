@@ -9475,7 +9475,7 @@ void actPlayer(Entity* my)
 		}
 		else if ( *cvar_pbaoe == 14 )
 		{
-			spawnLeafPile(my->x + 40.0 * cos(my->yaw), my->y + 40.0 * sin(my->yaw), true);
+			spawnLeafPile(0, my->x + 40.0 * cos(my->yaw), my->y + 40.0 * sin(my->yaw), true);
 			//Entity* leaf = newEntity(1913, 1, map.entities, nullptr); //Gib entity.
 			//if ( leaf != NULL )
 			//{
@@ -14064,7 +14064,8 @@ void actPlayer(Entity* my)
 					if ( telekinesisTarget || entityDist(my, selectedEntity[PLAYER_NUM]) <= TOUCHRANGE )
 					{
 						inrange[PLAYER_NUM] = true;
-						if ( selectedEntity[PLAYER_NUM]->sprite >= 1585 && selectedEntity[PLAYER_NUM]->sprite <= 1592 )
+						if ( (selectedEntity[PLAYER_NUM]->sprite >= 1585 && selectedEntity[PLAYER_NUM]->sprite <= 1592)
+							|| selectedEntity[PLAYER_NUM]->sprite == 2726 )
 						{
 							// wall lock keys, overwrite selection to base
 							if ( Entity* parent = uidToEntity(selectedEntity[PLAYER_NUM]->parent) )

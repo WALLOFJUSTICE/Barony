@@ -5913,6 +5913,8 @@ bool GenericGUIMenu::isItemRepairable(const Item* item, int repairScroll)
 				case KEY_GOLD:
 				case KEY_CRYSTAL:
 				case KEY_MACHINE:
+				case KEY_VOID:
+				case TOOL_PARCEL:
 					return false;
 					break;
 				default:
@@ -7366,7 +7368,35 @@ void GenericGUIMenu::alterItem(Item* item)
 		int result = getAlterItemResultAtCycle(item);
 		if ( result >= 0 )
 		{
-			item->type = (ItemType)(result);
+			if ( itemCategory(item) == GEM )
+			{
+				if ( item->type == GEM_ROCK || item->type == GEM_GLASS )
+				{
+					// consume the whole stack
+					item->type = (ItemType)(result);
+					item->status = SERVICABLE;
+				}
+				else
+				{
+					int value = item->sellValue(-1);
+					int count = std::max(0, std::min((value / 50), 50));
+
+					Item* itemToPickup = newItem((ItemType)(result), SERVICABLE, 0, count, 0, true, nullptr);
+					messagePlayer(gui_player, MESSAGE_HINT, Language::get(6515), prevItem.c_str(), itemToPickup->description());
+					Item* pickedUp = itemPickup(gui_player, itemToPickup, nullptr, true);
+					free(itemToPickup);
+
+					consumeItem(item, gui_player);
+
+					closeGUI();
+					return;
+				}
+			}
+			else
+			{
+				item->type = (ItemType)(result);
+				item->status = SERVICABLE;
+			}
 
 			magicOnSpellCastEvent(players[gui_player]->entity, players[gui_player]->entity,
 				nullptr, SPELL_ALTER_ARROW, spell_t::SPELL_LEVEL_EVENT_DEFAULT, 1);
@@ -12490,7 +12520,13 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case SILVER_SHIELD_LIGHT:
 		case SILVER_HELM_CHAMPION:
 		case BLACKIRON_MACE_DIZZYING:
-		case BLACKIRON_AXE_STATIC:
+		case BLACKIRON_AXE_UNIQUE:
+		case BLACKIRON_TRIDENT_UNIQUE:
+		case BLACKIRON_SWORD_UNIQUE:
+		case SILVER_MACE_UNIQUE:
+		case SILVER_AXE_UNIQUE:
+		case SILVER_GLAIVE_UNIQUE:
+		case SILVER_SWORD_UNIQUE:
 			*metal = 4;
 			*magic = 3;
 			break;
@@ -13622,7 +13658,7 @@ void GenericGUIMenu::scribingGetChargeCost(Item* itemUsedWith, int& outChargeCos
 		switch ( itemUsedWith->type )
 		{
 			case SCROLL_MAIL:
-				outChargeCostMin = 2;
+				outChargeCostMin = 6;
 				break;
 			case SCROLL_DESTROYARMOR:
 			case SCROLL_FIRE:
@@ -25114,21 +25150,53 @@ void GenericGUIMenu::ItemEffectGUI_t::getItemEffectCost(Item* itemUsedWith, int&
 		}
 		else if ( currentMode == ITEMFX_MODE_ALTER_ARROW )
 		{
+			bool gem = false;
+			int resultCount = itemUsedWith->count;
 			if ( itemTypeIsQuiver(itemUsedWith->type) || itemCategory(itemUsedWith) == GEM )
 			{
 				int result = parentGUI.getAlterItemResultAtCycle(itemUsedWith);
 				if ( result >= 0 )
 				{
 					ItemType prevType = itemUsedWith->type;
+					int prevCount = itemUsedWith->count;
+					Status prevStatus = itemUsedWith->status;
+
+					if ( itemCategory(itemUsedWith) == GEM )
+					{
+						if ( itemUsedWith->type == GEM_ROCK || itemUsedWith->type == GEM_GLASS )
+						{
+							// consume the whole stack
+						}
+						else
+						{
+							gem = true;
+							int value = itemUsedWith->sellValue(-1);
+							itemUsedWith->count = std::max(0, std::min((value / 50), 50));
+							resultCount = itemUsedWith->count;
+						}
+					}
+
 					itemUsedWith->type = (ItemType)(result);
+					itemUsedWith->status = SERVICABLE;
+
 					goldCost = 100 + itemUsedWith->sellValue(-1);
+					if ( gem )
+					{
+						goldCost *= 2;
+					}
 					itemUsedWith->type = prevType;
+					itemUsedWith->count = prevCount;
+					itemUsedWith->status = prevStatus;
 				}
 			}
 			real_t ratio = getSpellDamageFromID(SPELL_ALTER_ARROW, players[parentGUI.gui_player]->entity, stats[parentGUI.gui_player], players[parentGUI.gui_player]->entity) / 100.0;
 			real_t minRatio = getSpellDamageSecondaryFromID(SPELL_ALTER_ARROW, players[parentGUI.gui_player]->entity, stats[parentGUI.gui_player], players[parentGUI.gui_player]->entity) / 100.0;
 			goldCost *= std::max(minRatio, ratio);
-			manaCost = 5 + itemUsedWith->count / 10;
+			manaCost = 5 + resultCount / 10;
+			if ( gem )
+			{
+				manaCost *= 5;
+			}
 		}
 		
 		if ( modeHasTransmuteMenu() && parentGUI.transmuteItemTarget != itemUsedWith )
@@ -25767,6 +25835,8 @@ GenericGUIMenu::ItemEffectGUI_t::ItemEffectActions_t GenericGUIMenu::ItemEffectG
 		if ( result != ITEMFX_ACTION_NONE && item )
 		{
 			ItemType prevItemType = item->type;
+			int prevCount = item->count;
+			Status prevStatus = item->status;
 			if ( &shapechangeTargetItem == item )
 			{
 				// no change
@@ -25776,6 +25846,23 @@ GenericGUIMenu::ItemEffectGUI_t::ItemEffectActions_t GenericGUIMenu::ItemEffectG
 				int result = parentGUI.getAlterItemResultAtCycle(item);
 				if ( result >= 0 )
 				{
+					if ( currentMode == ITEMFX_MODE_ALTER_ARROW )
+					{
+						if ( itemCategory(item) == GEM )
+						{
+							if ( item->type == GEM_ROCK || item->type == GEM_GLASS )
+							{
+								// consume the whole stack
+							}
+							else
+							{
+								int value = item->sellValue(-1);
+								item->count = std::max(0, std::min((value / 50), 50));
+							}
+						}
+						item->status = SERVICABLE;
+					}
+
 					item->type = (ItemType)(result);
 				}
 			}
@@ -25862,6 +25949,8 @@ GenericGUIMenu::ItemEffectGUI_t::ItemEffectActions_t GenericGUIMenu::ItemEffectG
 
 			itemType = item->type;
 			item->type = prevItemType;
+			item->status = prevStatus;
+			item->count = prevCount;
 		}
 		itemActionType = result;
 		if ( itemActionType == ITEMFX_ACTION_OK )
@@ -29175,7 +29264,7 @@ std::string CalloutRadialMenu::setCalloutText(Field* field, const char* iconName
 			return key;
 		}
 		int wallLockMaterial = entity->wallLockMaterial;
-		if ( entity->sprite >= 1585 && entity->sprite <= 1592 )
+		if ( (entity->sprite >= 1585 && entity->sprite <= 1592) || entity->sprite == 2726 )
 		{
 			if ( Entity* parent = uidToEntity(entity->parent) )
 			{
@@ -29183,7 +29272,7 @@ std::string CalloutRadialMenu::setCalloutText(Field* field, const char* iconName
 			}
 		}
 
-		std::string objectName = Language::get(6383 + wallLockMaterial);
+		std::string objectName = Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial));
 
 		auto& textMap = text_map[key];
 		if ( setType == SET_CALLOUT_BANNER_TEXT )
@@ -30031,10 +30120,12 @@ CalloutRadialMenu::CalloutType CalloutRadialMenu::getCalloutTypeForEntity(const 
 		}
 	}
 	else if ( parent->behavior == &::actWallLock
-		|| (parent->sprite >= 1585 && parent->sprite <= 1592) )
+		|| (parent->sprite >= 1585 && parent->sprite <= 1592)
+		|| parent->sprite == 2726 )
 	{
 		int wallLockState = parent->wallLockState;
-		if ( parent->sprite >= 1585 && parent->sprite <= 1592 )
+		if ( (parent->sprite >= 1585 && parent->sprite <= 1592)
+			|| parent->sprite == 2726 )
 		{
 			if ( Entity* lock = uidToEntity(parent->parent) )
 			{
@@ -32441,11 +32532,13 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 		}
 	}
 	else if ( (selectedEntity.behavior == &::actWallLock
-		|| (selectedEntity.sprite >= 1585 && selectedEntity.sprite <= 1592)) && interactWorld )
+		|| (selectedEntity.sprite >= 1585 && selectedEntity.sprite <= 1592)
+		|| selectedEntity.sprite == 2726) && interactWorld )
 	{
 		int wallLockState = selectedEntity.wallLockState;
 		int wallLockMaterial = selectedEntity.wallLockMaterial;
-		if ( selectedEntity.sprite >= 1585 && selectedEntity.sprite <= 1592 )
+		if ( (selectedEntity.sprite >= 1585 && selectedEntity.sprite <= 1592)
+			|| selectedEntity.sprite == 2726 )
 		{
 			if ( Entity* parent = uidToEntity(selectedEntity.parent) )
 			{
@@ -32457,7 +32550,7 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 		{
 			if ( updateInteractText )
 			{
-				strcat(interactText, Language::get(6383 + wallLockMaterial));
+				strcat(interactText, Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 				strcat(interactText, " ");
 				strcat(interactText, Language::get(6392)); // "%s lock"
 			}
@@ -32467,7 +32560,7 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 		{
 			if ( updateInteractText )
 			{
-				strcat(interactText, Language::get(6383 + wallLockMaterial));
+				strcat(interactText, Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 				strcat(interactText, " ");
 				strcat(interactText, Language::get(6391)); // "%s key"
 			}
@@ -32477,7 +32570,7 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 		{
 			if ( updateInteractText )
 			{
-				strcat(interactText, Language::get(6383 + wallLockMaterial));
+				strcat(interactText, Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 				strcat(interactText, " ");
 				strcat(interactText, Language::get(6391)); // "%s key"
 			}
@@ -39796,2069 +39889,4 @@ bool GenericGUIMenu::AssistShrineGUI_t::isSlotVisible(int x, int y) const
 		return false;
 	}
 	return false;
-}
-
-void GenericGUIMenu::MailboxGui_t::closeMailMenu()
-{
-	const int playernum = parentGUI.getPlayer();
-	auto& player = *players[playernum];
-
-	if ( mailFrame )
-	{
-		mailFrame->setDisabled(true);
-	}
-	animx = 0.0;
-	animTooltip = 0.0;
-
-	animSendItem1 = 0.0;
-	sendItem1Uid = 0;
-	mailReceiveItem.type = POTION_EMPTY;
-	recvItemUid = 0;
-	animRecvItem = 0.0;
-
-	isInteractable = false;
-	bool wasOpen = bOpen;
-	bOpen = false;
-	bFirstTimeSnapCursor = false;
-	if ( wasOpen )
-	{
-		if ( inputs.getUIInteraction(playernum)->selectedItem )
-		{
-			inputs.getUIInteraction(playernum)->selectedItem = nullptr;
-			inputs.getUIInteraction(playernum)->toggleclick = false;
-		}
-		inputs.getUIInteraction(playernum)->selectedItemFromChest = 0;
-	}
-	if ( players[playernum]->GUI.activeModule == Player::GUI_t::MODULE_MAILBOX
-		&& !players[playernum]->shootmode )
-	{
-		// reset to inventory mode if still hanging in alchemy GUI
-		players[playernum]->hud.compactLayoutMode = Player::HUD_t::COMPACT_LAYOUT_INVENTORY;
-		players[playernum]->GUI.activateModule(Player::GUI_t::MODULE_INVENTORY);
-		if ( !inputs.getVirtualMouse(playernum)->draw_cursor )
-		{
-			players[playernum]->GUI.warpControllerToModule(false);
-		}
-	}
-	clearItemDisplayed();
-	itemRequiresTitleReflow = true;
-	if ( mailFrame )
-	{
-		for ( auto f : mailFrame->getFrames() )
-		{
-			f->removeSelf();
-		}
-		mailSlotFrames.clear();
-	}
-	//notifications.clear();
-
-	if ( multiplayer != CLIENT )
-	{
-		if ( Entity* mailbox = uidToEntity(parentGUI.mailboxEntityUid) )
-		{
-			mailbox->skill[6] = 0;
-			serverUpdateEntitySkill(mailbox, 6);
-		}
-	}
-
-	if ( multiplayer == CLIENT && parentGUI.mailboxEntityUid > 0 )
-	{
-		strcpy((char*)net_packet->data, "MBXC");
-		net_packet->data[4] = clientnum;
-		SDLNet_Write32(parentGUI.mailboxEntityUid, &net_packet->data[5]);
-		net_packet->address.host = net_server.host;
-		net_packet->address.port = net_server.port;
-		net_packet->len = 9;
-		sendPacketSafe(net_sock, -1, net_packet, 0);
-	}
-	parentGUI.mailboxEntityUid = 0;
-}
-
-int GenericGUIMenu::MailboxGui_t::heightOffsetWhenNotCompact = 150;
-const int mailBaseWidth = 206;
-
-void getInventoryItemMailboxAnimSlotPos(Frame* slotFrame, Player* player, int itemx, int itemy, int& outPosX, int& outPosY, int yOffset)
-{
-	outPosX = slotFrame->getSize().x + slotFrame->getParent()->getSize().x;
-	outPosY = slotFrame->getSize().y + (player->inventoryUI.bCompactView ? 8 : 0) + yOffset;
-	if ( itemy >= player->inventoryUI.DEFAULT_INVENTORY_SIZEY )
-	{
-		// backpack slots, add another offset.
-		if ( auto invSlotsFrame = player->inventoryUI.frame->findFrame("inventory slots") )
-		{
-			outPosY += invSlotsFrame->getSize().h;
-		}
-	}
-}
-
-bool GenericGUIMenu::MailboxGui_t::mailGUIHasBeenCreated() const
-{
-	if ( mailFrame )
-	{
-		if ( !mailFrame->getFrames().empty() )
-		{
-			for ( auto f : mailFrame->getFrames() )
-			{
-				if ( !f->isToBeDeleted() )
-				{
-					return true;
-				}
-			}
-			return false;
-		}
-		else
-		{
-			return false;
-		}
-	}
-	return false;
-}
-
-void buttonMailUpdateSelectorOnHighlight(const int player, Button* button)
-{
-	if ( button->isHighlighted() )
-	{
-		players[player]->GUI.setHoveringOverModuleButton(Player::GUI_t::MODULE_MAILBOX);
-		if ( players[player]->GUI.activeModule != Player::GUI_t::MODULE_MAILBOX )
-		{
-			players[player]->GUI.activateModule(Player::GUI_t::MODULE_MAILBOX);
-		}
-		SDL_Rect pos = button->getAbsoluteSize();
-		// make sure to adjust absolute size to camera viewport
-		pos.x -= players[player]->camera_virtualx1();
-		pos.y -= players[player]->camera_virtualy1();
-		players[player]->hud.setCursorDisabled(false);
-		players[player]->hud.updateCursorAnimation(pos.x - 1, pos.y - 1, pos.w, pos.h, inputs.getVirtualMouse(player)->draw_cursor);
-	}
-}
-
-void GenericGUIMenu::MailboxGui_t::openMailMenu()
-{
-	const int playernum = parentGUI.getPlayer();
-	auto player = players[playernum];
-
-	if ( mailFrame )
-	{
-		bool wasDisabled = mailFrame->isDisabled();
-		mailFrame->setDisabled(false);
-		if ( wasDisabled )
-		{
-			//notifications.clear();
-			animx = 0.0;
-			animTooltip = 0.0;
-			isInteractable = false;
-			bFirstTimeSnapCursor = false;
-		}
-		selectMailSlot(MAIL_SLOT_SEND, 0);
-		player->hud.compactLayoutMode = Player::HUD_t::COMPACT_LAYOUT_INVENTORY;
-		player->inventory_mode = INVENTORY_MODE_ITEM;
-		bOpen = true;
-	}
-	if ( inputs.getUIInteraction(playernum)->selectedItem )
-	{
-		inputs.getUIInteraction(playernum)->selectedItem = nullptr;
-		inputs.getUIInteraction(playernum)->toggleclick = false;
-	}
-	inputs.getUIInteraction(playernum)->selectedItemFromChest = 0;
-	clearItemDisplayed();
-}
-
-void GenericGUIMenu::MailboxGui_t::updateMailMenu()
-{
-	const int playernum = parentGUI.getPlayer();
-	auto player = players[playernum];
-
-	if ( !player->isLocalPlayer() )
-	{
-		closeMailMenu();
-		return;
-	}
-
-	Entity* mailboxStation = nullptr;
-	if ( bOpen )
-	{
-		if ( parentGUI.mailboxEntityUid != 0 )
-		{
-			mailboxStation = uidToEntity(parentGUI.mailboxEntityUid);
-			if ( !mailboxStation )
-			{
-				parentGUI.closeGUI();
-				return;
-			}
-		}
-
-		if ( mailboxStation )
-		{
-			if ( player->entity && (entityDist(player->entity, mailboxStation) > TOUCHRANGE) )
-			{
-				parentGUI.closeGUI();
-				return;
-			}
-		}
-	}
-
-	if ( !mailFrame )
-	{
-		return;
-	}
-
-	mailFrame->setSize(SDL_Rect{ players[playernum]->camera_virtualx1(),
-		players[playernum]->camera_virtualy1(),
-		mailBaseWidth,
-		players[playernum]->camera_virtualHeight() });
-
-	if ( !mailFrame->isDisabled() && bOpen )
-	{
-		if ( !mailGUIHasBeenCreated() )
-		{
-			createMailMenu();
-		}
-
-		const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-		real_t setpointDiffX = fpsScale * std::max(.01, (1.0 - animx)) / 2.0;
-		animx += setpointDiffX;
-		animx = std::min(1.0, animx);
-		if ( animx >= .9999 )
-		{
-			if ( !bFirstTimeSnapCursor )
-			{
-				bFirstTimeSnapCursor = true;
-				if ( !inputs.getUIInteraction(playernum)->selectedItem
-					&& player->GUI.activeModule == Player::GUI_t::MODULE_MAILBOX )
-				{
-					//warpMouseToSelectedAlchemyItem(nullptr, (Inputs::SET_CONTROLLER));
-				}
-			}
-			isInteractable = true;
-		}
-	}
-	else
-	{
-		animx = 0.0;
-		animTooltip = 0.0;
-		isInteractable = false;
-	}
-
-	auto mailFramePos = mailFrame->getSize();
-	if ( player->inventoryUI.inventoryPanelJustify == Player::PANEL_JUSTIFY_LEFT )
-	{
-		if ( !player->inventoryUI.bCompactView )
-		{
-			const int fullWidth = mailFramePos.w + 210; // inventory width 210
-			mailFramePos.x = -mailFramePos.w + animx * fullWidth;
-			if ( player->bUseCompactGUIWidth() )
-			{
-				if ( player->inventoryUI.slideOutPercent >= .0001 )
-				{
-					isInteractable = false;
-				}
-				mailFramePos.x -= player->inventoryUI.slideOutWidth * player->inventoryUI.slideOutPercent;
-			}
-		}
-		else
-		{
-			if ( player->bAlignGUINextToInventoryCompact() )
-			{
-				const int fullWidth = mailFramePos.w + 210; // inventory width 210
-				mailFramePos.x = -mailFramePos.w + animx * fullWidth;
-			}
-			else
-			{
-				mailFramePos.x = player->camera_virtualWidth() - animx * mailFramePos.w;
-			}
-			if ( player->bUseCompactGUIWidth() )
-			{
-				if ( player->inventoryUI.slideOutPercent >= .0001 )
-				{
-					isInteractable = false;
-				}
-				mailFramePos.x -= -player->inventoryUI.slideOutWidth * player->inventoryUI.slideOutPercent;
-			}
-		}
-	}
-	else if ( player->inventoryUI.inventoryPanelJustify == Player::PANEL_JUSTIFY_RIGHT )
-	{
-		if ( !player->inventoryUI.bCompactView )
-		{
-			const int fullWidth = mailFramePos.w + 210; // inventory width 210
-			mailFramePos.x = player->camera_virtualWidth() - animx * fullWidth;
-			if ( player->bUseCompactGUIWidth() )
-			{
-				if ( player->inventoryUI.slideOutPercent >= .0001 )
-				{
-					isInteractable = false;
-				}
-				mailFramePos.x -= -player->inventoryUI.slideOutWidth * player->inventoryUI.slideOutPercent;
-			}
-		}
-		else
-		{
-			if ( player->bAlignGUINextToInventoryCompact() )
-			{
-				const int fullWidth = mailFramePos.w + 210; // inventory width 210
-				mailFramePos.x = player->camera_virtualWidth() - animx * fullWidth;
-			}
-			else
-			{
-				mailFramePos.x = -mailFramePos.w + animx * mailFramePos.w;
-			}
-			if ( player->bUseCompactGUIWidth() )
-			{
-				if ( player->inventoryUI.slideOutPercent >= .0001 )
-				{
-					isInteractable = false;
-				}
-				mailFramePos.x -= player->inventoryUI.slideOutWidth * player->inventoryUI.slideOutPercent;
-				mailFramePos.w = player->camera_virtualWidth();
-			}
-		}
-	}
-
-	int mailItemAnimOffsetY = 0; // all animations tested at heightOffsetWhenNotCompact = 200, so needs offset
-	if ( !player->bUseCompactGUIHeight() && !player->bUseCompactGUIWidth() )
-	{
-		mailFramePos.y = heightOffsetWhenNotCompact;
-		mailItemAnimOffsetY = 200 - heightOffsetWhenNotCompact;
-	}
-	else
-	{
-		mailFramePos.y = 0;
-	}
-
-	if ( !mailGUIHasBeenCreated() )
-	{
-		return;
-	}
-
-	auto baseFrame = mailFrame->findFrame("mail base");
-	baseFrame->setDisabled(false);
-	if ( auto baseFrameImg = baseFrame->findImage("mail base img") )
-	{
-		baseFrameImg->path = "*#images/ui/Shrines/pillar_box/PillarBox_Base_00.png";
-	}
-
-	mailFrame->setSize(mailFramePos);
-
-	SDL_Rect baseFramePos = baseFrame->getSize();
-	baseFramePos.x = 0;
-	baseFramePos.w = mailBaseWidth;
-	baseFrame->setSize(baseFramePos);
-
-	mailFramePos.h = baseFramePos.y + baseFramePos.h;
-	if ( animx >= .9999 )
-	{
-		baseFramePos.x += mailFramePos.x;
-		mailFramePos.w += mailFramePos.x;
-		mailFramePos.w = std::min(player->camera_virtualWidth(), mailFramePos.w);
-		mailFramePos.x = 0;
-		baseFrame->setSize(baseFramePos);
-	}
-	mailFrame->setSize(mailFramePos);
-
-	/*if ( bOpen )
-	{
-		for ( int x = 0; x < MAX_ALCH_X; ++x )
-		{
-			for ( int y = 0; y < MAX_ALCH_Y; ++y )
-			{
-				if ( auto slotFrame = getMailSlotFrame(x, y) )
-				{
-					slotFrame->setDisabled(true);
-				}
-			}
-		}
-	}*/
-
-	/*if ( animx >= 0.999 )
-	{
-		SDL_Rect recipePos = recipesFrame->getSize();
-		if ( !player->inventoryUI.bCompactView )
-		{
-			if ( player->inventoryUI.inventoryPanelJustify == Player::PANEL_JUSTIFY_LEFT )
-			{
-				alchFramePos.w += recipePos.w;
-				alchFrame->setSize(alchFramePos);
-			}
-		}
-		else
-		{
-			if ( player->inventoryUI.inventoryPanelJustify == Player::PANEL_JUSTIFY_LEFT
-				&& player->bAlignGUINextToInventoryCompact() )
-			{
-				alchFramePos.w += recipePos.w;
-				alchFrame->setSize(alchFramePos);
-			}
-		}
-	}*/
-
-	/*if ( auto emptyBottleFrame = baseFrame->findFrame("empty bottles") )
-	{
-		emptyBottleFrame->setUserData(&GAMEUI_FRAMEDATA_ALCHEMY_RECIPE_ENTRY);
-		if ( currentView == ALCHEMY_VIEW_BREW || currentView == ALCHEMY_VIEW_RECIPES )
-		{
-			updateSlotFrameFromItem(emptyBottleFrame, &emptyBottleCount);
-		}
-		else
-		{
-			updateSlotFrameFromItem(emptyBottleFrame, &torchCount);
-			if ( torchCount.count < 0 )
-			{
-				auto spriteImageFrame = emptyBottleFrame->findFrame("item sprite frame");
-				auto spriteImage = spriteImageFrame->findImage("item sprite img");
-				spriteImage->path = "*#images/ui/Alchemy/Campfire.png";
-			}
-		}
-	}*/
-
-	static ConsoleVariable<int> cvar_mail_send_item_destx1("/mail_send_item_destx1", 36);
-	static ConsoleVariable<int> cvar_mail_send_item_desty1("/mail_send_item_desty1", 128);
-	animSendItem1DestX = baseFrame->getSize().x + *cvar_mail_send_item_destx1;
-	animSendItem1DestY = baseFrame->getSize().y + *cvar_mail_send_item_desty1;
-	animRecvItemStartX = baseFrame->getSize().x + 74;
-	animRecvItemStartY = baseFrame->getSize().y + 286;
-
-	{
-		const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-		real_t setpointDiffX = fpsScale * std::max(.05, (animRecvItem)) / 3.0;
-		animRecvItem -= setpointDiffX;
-		animRecvItem = std::max(0.0, animRecvItem);
-	}
-
-	auto animSendItem1Frame = getMailSlotFrame(MAIL_SLOT_SEND, 0);
-	animSendItem1Frame->setDisabled(true);
-	Item* mailSendItem1 = nullptr;
-
-	{
-		const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-		real_t setpointDiffX = fpsScale * std::max(.05, (animSendItem1)) / 3.0;
-		animSendItem1 -= setpointDiffX;
-		animSendItem1 = std::max(0.0, animSendItem1);
-	}
-	if ( sendItem1Uid != 0 )
-	{
-		if ( mailSendItem1 = uidToItem(sendItem1Uid) )
-		{
-			if ( !mailSendItem1->identified || itemIsEquipped(mailSendItem1, playernum)
-				|| mailSendItem1->status == BROKEN )
-			{
-				mailSendItem1 = nullptr; // if this got unidentified somehow, remove it
-				sendItem1Uid = 0;
-				animSendItem1 = 0.0;
-			}
-			else
-			{
-				animSendItem1Frame->setDisabled(false);
-				if ( animSendItem1 < 0.001 )
-				{
-					animSendItem1Frame->setUserData(nullptr);
-				}
-				else
-				{
-					animSendItem1Frame->setUserData(&GAMEUI_FRAMEDATA_ANIMATING_ITEM);
-				}
-				//if ( potionResultUid == potion1Uid && animPotionResult > 0.001 ) // we're animating to this potion
-				//{
-				//	animPotion1Frame->setUserData(&GAMEUI_FRAMEDATA_ALCHEMY_ITEM);
-				//	int oldCount = potion1Item->count;
-				//	potion1Item->count = std::max(0, potion1Item->count - animPotionResultCount);
-				//	updateSlotFrameFromItem(animPotion1Frame, potion1Item);
-				//	potion1Item->count = oldCount;
-				//}
-				//else
-				//{
-				//	if ( alchemyMissingIngredientQty(potion1Item) )
-				//	{
-				//		if ( animPotion1 < 0.001 )
-				//		{
-				//			animPotion1Frame->setUserData(&GAMEUI_FRAMEDATA_ALCHEMY_MISSING_QTY);
-				//		}
-				//	}
-				//}
-				updateSlotFrameFromItem(animSendItem1Frame, mailSendItem1);
-			}
-		}
-	}
-	auto animSendItem1Pos = animSendItem1Frame->getSize();
-	animSendItem1Pos.x = animSendItem1StartX + (1.0 - animSendItem1) * (animSendItem1DestX - animSendItem1StartX);
-	animSendItem1Pos.y = animSendItem1StartY + (1.0 - animSendItem1) * (animSendItem1DestY - animSendItem1StartY);
-	animSendItem1Frame->setSize(animSendItem1Pos);
-
-	auto recvItemFrame = getMailSlotFrame(MAIL_SLOT_RECV, 0);
-	recvItemFrame->setDisabled(true);
-
-	if ( keystatus[SDLK_g] )
-	{
-		mailReceiveItem.type = IRON_AXE;
-	}
-
-	{
-		if ( animRecvItem < 0.001 )
-		{
-			if ( auto item = uidToItem(recvItemUid) )
-			{
-				if ( auto slotFrame = player->inventoryUI.getInventorySlotFrame(item->x, item->y) )
-				{
-					// one-off update to prevent a blank frame
-					slotFrame->setUserData(nullptr);
-					updateSlotFrameFromItem(slotFrame, item);
-				}
-			}
-			recvItemUid = 0;
-		}
-	}
-	auto animRecvItemPos = recvItemFrame->getSize();
-	if ( recvItemUid == 0 )
-	{
-		animRecvItemPos.x = animRecvItemStartX;
-		animRecvItemPos.y = animRecvItemStartY;
-	}
-	else
-	{
-		animRecvItemPos.x = animRecvItemStartX + (1.0 - animRecvItem) * (animRecvItemDestX - animRecvItemStartX);
-		animRecvItemPos.y = animRecvItemStartY + (1.0 - animRecvItem) * (animRecvItemDestY - animRecvItemStartY);
-	}
-	recvItemFrame->setSize(animRecvItemPos);
-	recvItemFrame->setOpacity(100.0);
-	if ( recvItemUid != 0 )
-	{
-		if ( auto item = uidToItem(recvItemUid) )
-		{
-			recvItemFrame->setDisabled(false);
-			int oldCount = item->count;
-			item->count = 1;
-			recvItemFrame->setUserData(&GAMEUI_FRAMEDATA_ANIMATING_ITEM);
-			updateSlotFrameFromItem(recvItemFrame, item);
-			if ( animRecvItem < .25 && itemIsEquipped(item, playernum) )
-			{
-				recvItemFrame->setOpacity(100.0 * (animRecvItem / .25));
-			}
-			item->count = oldCount;
-		}
-	}
-	else if ( mailReceiveItem.type != POTION_EMPTY )
-	{
-		recvItemFrame->setDisabled(false);
-		recvItemFrame->setUserData(nullptr);
-		updateSlotFrameFromItem(recvItemFrame, &mailReceiveItem);
-	}
-
-	if ( !bOpen )
-	{
-		return;
-	}
-
-	if ( !parentGUI.isGUIOpen()
-		|| parentGUI.guiType != GUICurrentType::GUI_TYPE_MAILBOX
-		|| !stats[playernum]
-		|| stats[playernum]->HP <= 0
-		|| !player->entity
-		|| player->shootmode )
-	{
-		closeMailMenu();
-		return;
-	}
-
-	if ( player->entity && player->entity->isBlind() )
-	{
-		messagePlayer(playernum, MESSAGE_MISC, Language::get(4159));
-		parentGUI.closeGUI();
-		return; // I can't see!
-	}
-
-	/*if ( keystatus[SDLK_B] && enableDebugKeys )
-	{
-		keystatus[SDLK_B] = 0;
-		notifications.push_back(std::make_pair(ticks, AlchNotification_t("Wow a title!", "This is a body", "items/images/Alembic.png")));
-	}*/
-	//auto notificationFrame = alchFrame->findFrame("notification");
-	//notificationFrame->setDisabled(true);
-	//if ( !notifications.empty() )
-	//{
-	//	auto& n = notifications.front();
-	//	SDL_Rect notifPos = notificationFrame->getSize();
-	//	if ( (player->inventoryUI.inventoryPanelJustify == Player::PanelJustify_t::PANEL_JUSTIFY_LEFT
-	//		&& !player->inventoryUI.bCompactView)
-	//		|| (player->inventoryUI.inventoryPanelJustify == Player::PanelJustify_t::PANEL_JUSTIFY_RIGHT
-	//			&& player->inventoryUI.bCompactView) )
-	//	{
-	//		notifPos.x = baseFrame->getSize().x + baseFrame->getSize().w - notifPos.w * (1.0 - n.second.animx);
-	//	}
-	//	else
-	//	{
-	//		notifPos.x = baseFrame->getSize().x - notifPos.w * (n.second.animx);
-	//	}
-	//	notifPos.y = 4;
-	//	notificationFrame->setSize(notifPos);
-	//	notificationFrame->setOpacity(100.0 * n.second.animx);
-	//	notificationFrame->setDisabled(false);
-
-	//	auto notifTitle = notificationFrame->findField("notif title");
-	//	notifTitle->setText(n.second.title.c_str());
-	//	auto notifBody = notificationFrame->findField("notif body");
-	//	notifBody->setText(n.second.body.c_str());
-	//	auto notifIcon = notificationFrame->findImage("notif icon");
-	//	notifIcon->path = n.second.img;
-
-	//	if ( n.second.state == 0 )
-	//	{
-	//		const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-	//		real_t setpointDiffX = fpsScale * std::max(.01, (1.0 - n.second.animx)) / 2.0;
-	//		n.second.animx += setpointDiffX;
-	//		n.second.animx = std::min(1.0, n.second.animx);
-	//		if ( n.second.animx >= 0.999 )
-	//		{
-	//			n.second.state = 1;
-	//			n.first = ticks;
-	//		}
-	//	}
-	//	else if ( n.second.state == 1 )
-	//	{
-	//		if ( ticks - n.first > TICKS_PER_SECOND * 3 )
-	//		{
-	//			n.second.state = 2;
-	//		}
-	//	}
-	//	else if ( n.second.state == 2 )
-	//	{
-	//		const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-	//		real_t setpointDiffX = fpsScale * std::max(.05, (n.second.animx)) / 3.0;
-	//		n.second.animx -= setpointDiffX;
-	//		n.second.animx = std::max(0.0, n.second.animx);
-	//		if ( n.second.animx <= 0.001 )
-	//		{
-	//			n.second.state = 3;
-	//			notifications.erase(notifications.begin());
-	//		}
-	//	}
-	//}
-
-	// alembic status
-	{
-		auto mailTitle = baseFrame->findField("mail title");
-		if ( mailboxStation )
-		{
-			mailTitle->setText(Language::get(6983));
-		}
-		else
-		{
-			mailTitle->setText("");
-		}
-
-		SDL_Rect textPos{ 0, 21, baseFrame->getSize().w, 24 };
-		textPos.y -= 14;
-		mailTitle->setSize(textPos);
-	}
-
-	bool usingGamepad = inputs.hasController(playernum) && !inputs.getVirtualMouse(playernum)->draw_cursor;
-
-	{
-		// close btn
-		auto closeBtn = baseFrame->findButton("close mail button");
-		auto closeGlyph = baseFrame->findImage("close mail glyph");
-		closeBtn->setDisabled(true);
-		closeGlyph->disabled = true;
-		if ( inputs.getVirtualMouse(playernum)->draw_cursor )
-		{
-			closeBtn->setDisabled(!isInteractable);
-			if ( isInteractable )
-			{
-				buttonMailUpdateSelectorOnHighlight(playernum, closeBtn);
-			}
-		}
-		else if ( closeBtn->isSelected() )
-		{
-			closeBtn->deselect();
-		}
-		if ( closeBtn->isDisabled() && usingGamepad && sendItem1Uid == 0 )
-		{
-			closeGlyph->path = Input::inputs[playernum].getGlyphPathForBinding("MenuCancel");
-			if ( auto imgGet = Image::get(closeGlyph->path.c_str()) )
-			{
-				closeGlyph->pos.w = imgGet->getWidth();
-				closeGlyph->pos.h = imgGet->getHeight();
-				closeGlyph->disabled = false;
-			}
-
-			closeGlyph->pos.x = closeBtn->getSize().x - closeGlyph->pos.w;
-			closeGlyph->pos.y = closeBtn->getSize().y + closeBtn->getSize().h / 2 - closeGlyph->pos.h / 2;
-			if ( closeGlyph->pos.y % 2 == 1 )
-			{
-				++closeGlyph->pos.y;
-			}
-		}
-	}
-
-	//{
-	//	stationCookBtn->setDisabled(true);
-	//	//recipeGlyph->disabled = true;
-	//	if ( inputs.getVirtualMouse(playernum)->draw_cursor && !stationCookBtn->isInvisible() )
-	//	{
-	//		stationCookBtn->setDisabled(!isInteractable);
-	//		if ( isInteractable )
-	//		{
-	//			buttonAlchemyUpdateSelectorOnHighlight(playernum, stationCookBtn);
-	//		}
-	//	}
-	//	else if ( stationCookBtn->isSelected() )
-	//	{
-	//		stationCookBtn->deselect();
-	//	}
-
-	//	stationToggleGlyph->disabled = true;
-	//	if ( stationCookBtn->isDisabled() && usingGamepad && !stationCookBtn->isInvisible() )
-	//	{
-	//		stationToggleGlyph->path = Input::inputs[playernum].getGlyphPathForBinding("MenuPageLeft");
-	//		if ( auto imgGet = Image::get(stationToggleGlyph->path.c_str()) )
-	//		{
-	//			stationToggleGlyph->pos.w = imgGet->getWidth();
-	//			stationToggleGlyph->pos.h = imgGet->getHeight();
-	//			stationToggleGlyph->disabled = false;
-	//		}
-	//		stationToggleGlyph->pos.x = stationCookBtn->getSize().x - stationToggleGlyph->pos.w - 12;
-	//		if ( stationToggleGlyph->pos.x % 2 == 1 )
-	//		{
-	//			++stationToggleGlyph->pos.x;
-	//		}
-	//		stationToggleGlyph->pos.y = stationCookBtn->getSize().y + stationCookBtn->getSize().h - 6;
-	//	}
-
-	//	stationToggleGlyph2->disabled = true;
-	//	if ( stationCookBtn->isDisabled() && usingGamepad && !stationCookBtn->isInvisible() )
-	//	{
-	//		stationToggleGlyph2->path = Input::inputs[playernum].getGlyphPathForBinding("MenuPageRight");
-	//		if ( auto imgGet = Image::get(stationToggleGlyph2->path.c_str()) )
-	//		{
-	//			stationToggleGlyph2->pos.w = imgGet->getWidth();
-	//			stationToggleGlyph2->pos.h = imgGet->getHeight();
-	//			stationToggleGlyph2->disabled = false;
-	//		}
-	//		stationToggleGlyph2->pos.x = stationCookBtn->getSize().x + stationCookBtn->getSize().w + 12;
-	//		if ( stationToggleGlyph2->pos.x % 2 == 1 )
-	//		{
-	//			++stationToggleGlyph2->pos.x;
-	//		}
-	//		stationToggleGlyph2->pos.y = stationCookBtn->getSize().y + stationCookBtn->getSize().h - 6;
-	//	}
-	//}
-
-	Uint32 negativeColor = hudColors.characterSheetRed;
-	Uint32 neutralColor = hudColors.characterSheetLightNeutral;
-	Uint32 positiveColor = hudColors.characterSheetGreen;
-	Uint32 secondaryPositiveColor = hudColors.characterSheetHighlightText;
-	Uint32 defaultPromptColor = makeColor(255, 255, 255, 255);
-
-	auto itemDisplayTooltip = baseFrame->findFrame("mail display tooltip");
-	itemDisplayTooltip->setDisabled(false);
-	auto displayItemName = itemDisplayTooltip->findField("item display name");
-	auto displayItemTextImg = itemDisplayTooltip->findImage("item text img");
-	const int displayItemTextImgBaseX = 0;
-	displayItemTextImg->pos.x = displayItemTextImgBaseX;
-	displayItemTextImg->pos.y = 0;
-	SDL_Rect displayItemNamePos{ displayItemTextImg->pos.x + 8, displayItemTextImg->pos.y - 4, 170, displayItemName->getSize().h };
-	displayItemName->setSize(displayItemNamePos);
-
-	SDL_Rect tooltipPos = itemDisplayTooltip->getSize();
-	tooltipPos.w = 186;
-	tooltipPos.h = baseFrame->getSize().h - 100;
-	tooltipPos.y = 152;
-	tooltipPos.x = 10;// 18 - (tooltipPos.w + 18) * (1.0 - animTooltip);
-	itemDisplayTooltip->setSize(tooltipPos);
-
-	// calculate resultant potion
-	//{
-	//	if ( potion1Item && potion2Item && (currentView == ALCHEMY_VIEW_COOK || currentView == ALCHEMY_VIEW_RECIPES_COOK) )
-	//	{
-	//		int createCount = 1;
-	//		Status status = SERVICABLE;
-	//		int missingPotion1Count = 0;
-	//		int missingPotion2Count = 0;
-	//		ItemType res = alchemyCookResult(playernum, potion1Item, potion2Item, createCount, status, missingPotion1Count, missingPotion2Count);
-	//		alchemyResultPotion.type = res;
-	//		alchemyResultPotion.count = createCount;
-	//		alchemyResultPotion.status = status;
-	//		alchemyResultPotion.identified = true;
-	//		int appearance = 0;
-	//		int blessing = 0;
-	//		alchemyResultPotion.beatitude = 0;
-	//		alchemyResultPotion.appearance = 0;
-	//		alchemyResultPotion.appearance |= (missingPotion1Count & 0xFF) << 0;
-	//		alchemyResultPotion.appearance |= (missingPotion2Count & 0xFF) << 8;
-	//	}
-	//	else if ( potion1Item && potion2Item && (currentView == ALCHEMY_VIEW_BREW || currentView == ALCHEMY_VIEW_RECIPES) )
-	//	{
-	//		bool tryDuplicatePotion = false;
-	//		bool randomResult = false;
-	//		bool explodeSelf = false;
-	//		bool samePotion = false;
-	//		ItemType res = alchemyMixResult(potion1Item->type, potion2Item->type, randomResult, tryDuplicatePotion, samePotion, explodeSelf);
-	//		Status status = EXCELLENT;
-	//		alchemyResultPotion.identified = false;
-	//		alchemyResultPotion.type = POTION_EMPTY;
-	//		if ( samePotion || tryDuplicatePotion )
-	//		{
-	//			alchemyResultPotion.count = 2;
-	//		}
-	//		else
-	//		{
-	//			alchemyResultPotion.count = 1;
-	//		}
-	//		int appearance = -1;
-	//		int blessing = 0;
-	//		if ( potion1Item->beatitude > 0 && potion2Item->beatitude > 0 )
-	//		{
-	//			blessing = std::min(potion1Item->beatitude, potion2Item->beatitude); // take least blessed
-	//		}
-	//		else if ( potion1Item->beatitude < 0 && potion2Item->beatitude < 0 )
-	//		{
-	//			blessing = std::min(potion1Item->beatitude, potion2Item->beatitude); // take most cursed
-	//		}
-	//		else if ( (potion1Item->beatitude < 0 && potion2Item->beatitude > 0)
-	//			|| (potion2Item->beatitude < 0 && potion1Item->beatitude > 0) )
-	//		{
-	//			blessing = 0;
-	//		}
-	//		else if ( potion1Item->beatitude < 0 && potion2Item->beatitude == 0 )
-	//		{
-	//			blessing = potion1Item->beatitude; // curse the result
-	//		}
-	//		else if ( potion1Item->beatitude == 0 && potion2Item->beatitude < 0 )
-	//		{
-	//			blessing = potion2Item->beatitude; // curse the result
-	//		}
-	//		else if ( potion1Item->beatitude > 0 && potion2Item->beatitude == 0 )
-	//		{
-	//			blessing = 0; // negate the blessing
-	//		}
-	//		else if ( potion1Item->beatitude == 0 && potion2Item->beatitude > 0 )
-	//		{
-	//			blessing = 0; // negate the blessing
-	//		}
-	//		if ( samePotion )
-	//		{
-	//			// same potion, keep the first potion only.
-	//			res = potion1Item->type;
-	//			if ( potion1Item->beatitude == potion2Item->beatitude )
-	//			{
-	//				blessing = potion1Item->beatitude;
-	//			}
-	//			appearance = potion1Item->appearance;
-	//			status = potion1Item->status;
-	//		}
-
-	//		if ( tryDuplicatePotion && !explodeSelf && !randomResult )
-	//		{
-	//			// duplicate chance
-	//			if ( potion1Item->type == POTION_WATER )
-	//			{
-	//				res = potion2Item->type;
-	//				status = potion2Item->status;
-	//				blessing = potion2Item->beatitude;
-	//				appearance = potion2Item->appearance;
-	//			}
-	//			else if ( potion2Item->type == POTION_WATER )
-	//			{
-	//				res = potion1Item->type;
-	//				status = potion1Item->status;
-	//				blessing = potion1Item->beatitude;
-	//				appearance = potion1Item->appearance;
-	//			}
-	//		}
-	//		else
-	//		{
-	//			tryDuplicatePotion = false;
-	//		}
-	//		alchemyResultPotion.status = status;
-	//		if ( !(potion1Item->identified && potion2Item->identified) || randomResult )
-	//		{
-	//			alchemyResultPotion.identified = false;
-	//		}
-	//		else
-	//		{
-	//			alchemyResultPotion.identified = tryDuplicatePotion || samePotion ||
-	//				playerKnowsRecipe(playernum, potion1Item->type, potion2Item->type, res);
-	//		}
-	//		bool doRandomAppearances = false;
-	//		if ( alchemyResultPotion.identified )
-	//		{
-	//			alchemyResultPotion.type = res;
-	//			if ( res == POTION_SICKNESS && !samePotion )
-	//			{
-	//				doRandomAppearances = true;
-	//			}
-	//			else
-	//			{
-	//				animRandomPotionTicks = 0;
-	//			}
-	//		}
-	//		else
-	//		{
-	//			alchemyResultPotion.type = POTION_BOOZE;
-	//			doRandomAppearances = true;
-	//		}
-
-	//		if ( doRandomAppearances )
-	//		{
-	//			if ( animRandomPotionTicks == 0 )
-	//			{
-	//				animRandomPotionTicks = ticks;
-	//				animRandomPotionUpdatedThisTick = ticks;
-	//			}
-	//			else if ( (ticks != animRandomPotionTicks) && (ticks - animRandomPotionTicks) % TICKS_PER_SECOND == 0 )
-	//			{
-	//				if ( animRandomPotionUpdatedThisTick != ticks )
-	//				{
-	//					++animRandomPotionVariation;
-	//					animRandomPotionUpdatedThisTick = ticks;
-	//				}
-	//				if ( animRandomPotionVariation >= items[alchemyResultPotion.type].variations )
-	//				{
-	//					animRandomPotionVariation = 0;
-	//				}
-	//			}
-	//		}
-
-	//		// blessings
-	//		if ( !tryDuplicatePotion && !samePotion )
-	//		{
-	//			if ( parentGUI.alembicItem )
-	//			{
-	//				if ( parentGUI.alembicItem->beatitude >= 1 )
-	//				{
-	//					blessing = 1;
-	//				}
-	//				else if ( parentGUI.alembicItem->beatitude <= -1 )
-	//				{
-	//					blessing = parentGUI.alembicItem->beatitude;
-	//				}
-	//			}
-	//			if ( skillCapstoneUnlocked(playernum, PRO_ALCHEMY) )
-	//			{
-	//				blessing = 2;
-	//				if ( parentGUI.alembicItem )
-	//				{
-	//					if ( parentGUI.alembicItem->beatitude <= -1 )
-	//					{
-	//						blessing = std::min(-2, (int)parentGUI.alembicItem->beatitude);
-	//					}
-	//					else
-	//					{
-	//						blessing = std::max(2, (int)parentGUI.alembicItem->beatitude);
-	//					}
-	//				}
-	//			}
-	//		}
-
-	//		if ( explodeSelf && alchemyResultPotion.identified )
-	//		{
-	//			alchemyResultPotion.beatitude = 0;
-	//		}
-	//		else
-	//		{
-	//			alchemyResultPotion.beatitude = blessing;
-	//		}
-
-	//		// appearances
-	//		for ( auto it = potionStandardAppearanceMap.begin(); it != potionStandardAppearanceMap.end(); ++it )
-	//		{
-	//			if ( (*it).first == alchemyResultPotion.type )
-	//			{
-	//				if ( appearance == -1 )
-	//				{
-	//					appearance = (*it).second;
-	//				}
-	//			}
-	//		}
-	//		alchemyResultPotion.appearance = std::max(0, appearance);
-	//		if ( doRandomAppearances )
-	//		{
-	//			alchemyResultPotion.appearance = animRandomPotionVariation;
-	//		}
-	//	}
-	//	else
-	//	{
-	//		animRandomPotionTicks = 0;
-	//	}
-	//}
-
-	bool modifierPressed = false;
-	if ( usingGamepad && Input::inputs[playernum].binary("MenuPageLeftAlt") )
-	{
-		modifierPressed = true;
-	}
-	else if ( inputs.bPlayerUsingKeyboardControl(playernum)
-		&& (keystatus[SDLK_LSHIFT] || keystatus[SDLK_RSHIFT]) )
-	{
-		modifierPressed = true;
-	}
-
-	/*auto brewBtn = baseFrame->findButton("brew button");
-	auto brewGlyph = baseFrame->findImage("brew glyph");
-	brewBtn->setDisabled(true);
-	brewGlyph->disabled = true;
-	if ( inputs.getVirtualMouse(playernum)->draw_cursor )
-	{
-		brewBtn->setText(Language::get(4175));
-		if ( (potion1Uid != 0 || potion2Uid != 0) && isInteractable )
-		{
-			brewBtn->setDisabled(false);
-			brewBtn->setTextColor(makeColor(255, 255, 255, 255));
-			buttonAlchemyUpdateSelectorOnHighlight(playernum, brewBtn);
-		}
-		else
-		{
-			brewBtn->setTextColor(hudColors.characterSheetFaintText);
-		}
-	}
-	else if ( brewBtn->isSelected() )
-	{
-		brewBtn->deselect();
-	}
-	if ( usingGamepad && !inputs.getVirtualMouse(playernum)->draw_cursor )
-	{
-		if ( potionResultFrame->isDisabled() || alchemyMissingIngredientQty(nullptr) )
-		{
-			brewBtn->setTextColor(hudColors.characterSheetFaintText);
-		}
-		else
-		{
-			brewBtn->setTextColor(makeColor(255, 255, 255, 255));
-		}
-		if ( currentView == ALCHEMY_VIEW_COOK || currentView == ALCHEMY_VIEW_RECIPES_COOK )
-		{
-			brewBtn->setText(Language::get(6773));
-		}
-		else
-		{
-			brewBtn->setText(Language::get(4178));
-		}
-		brewBtn->setDisabled(true);
-		if ( !potionResultFrame->isDisabled() && !alchemyMissingIngredientQty(nullptr) )
-		{
-			brewGlyph->path = Input::inputs[playernum].getGlyphPathForBinding("MenuAlt2");
-			if ( auto imgGet = Image::get(brewGlyph->path.c_str()) )
-			{
-				brewGlyph->pos.w = imgGet->getWidth();
-				brewGlyph->pos.h = imgGet->getHeight();
-				brewGlyph->disabled = false;
-			}
-			brewGlyph->pos.x = brewBtn->getSize().x + brewBtn->getSize().w - 16;
-			if ( brewGlyph->pos.x % 2 == 1 )
-			{
-				++brewGlyph->pos.x;
-			}
-			brewGlyph->pos.y = brewBtn->getSize().y + brewBtn->getSize().h - 16;
-		}
-	}*/
-
-	bool inventoryControlActive = player->bControlEnabled
-		&& !gamePaused
-		&& !player->usingCommand()
-		&& !player->GUI.isDropdownActive();
-
-	if ( isInteractable && !inputs.getUIInteraction(playernum)->selectedItem
-		&& inventoryControlActive
-		&& player->GUI.bModuleAccessibleWithMouse(Player::GUI_t::MODULE_MAILBOX)
-		&& player->GUI.bActiveModuleUsesInventory()
-		&& player->GUI.activeModule == Player::GUI_t::MODULE_MAILBOX )
-	{
-		if ( getSelectedMailSlotX() >= MAIL_SLOT_RECV && getSelectedMailSlotX() < 0
-			&& getSelectedMailSlotY() == 0 )
-		{
-			if ( auto slotFrame = getMailSlotFrame(getSelectedMailSlotX(), getSelectedMailSlotY()) )
-			{
-				if ( !slotFrame->isDisabled() && slotFrame->capturesMouse() )
-				{
-					switch ( getSelectedMailSlotX() )
-					{
-					case MAIL_SLOT_SEND:
-						setItemDisplayNameAndPrice(mailSendItem1, false);
-						break;
-					case MAIL_SLOT_RECV:
-						setItemDisplayNameAndPrice(&mailReceiveItem, true);
-						break;
-					default:
-						break;
-					}
-				}
-			}
-		}
-	}
-
-	auto activateSelectionGlyph = mailFrame->findImage("activate glyph");
-	auto activateSelectionPrompt = mailFrame->findField("activate prompt");
-	if ( !strcmp(activateSelectionPrompt->getText(), "") )
-	{
-		activateSelectionGlyph->disabled = true;
-		activateSelectionPrompt->setDisabled(true);
-	}
-
-	if ( itemType != -1 && itemDesc.size() > 1 )
-	{
-		if ( isInteractable )
-		{
-			//const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-			//real_t setpointDiffX = fpsScale * std::max(.01, (1.0 - animTooltip)) / 2.0;
-			//animTooltip += setpointDiffX;
-			//animTooltip = std::min(1.0, animTooltip);
-			animTooltip = 1.0;
-			animTooltipTicks = ticks;
-		}
-
-		itemDisplayTooltip->setDisabled(false);
-
-		{
-			// item name + text bg
-			displayItemName->setVJustify(Field::justify_t::CENTER);
-			displayItemName->setHJustify(Field::justify_t::CENTER);
-			if ( itemRequiresTitleReflow )
-			{
-				displayItemName->setText(itemDesc.c_str());
-				displayItemName->reflowTextToFit(0);
-
-				if ( displayItemName->getNumTextLines() > 2 || true )
-				{
-					auto pos = displayItemName->getSize();
-					pos.h = 74;
-					displayItemName->setSize(pos);
-					displayItemTextImg->path = "*#images/ui/Alchemy/Alchemy_LabelName_3Row_00.png";
-					displayItemTextImg->pos.h = 64;
-				}
-				else
-				{
-					auto pos = displayItemName->getSize();
-					pos.h = 50;
-					displayItemName->setSize(pos);
-					displayItemTextImg->path = "*#images/ui/Alchemy/Alchemy_LabelName_2Row_00.png";
-					displayItemTextImg->pos.h = 42;
-				}
-				if ( displayItemName->getNumTextLines() > 3 )
-				{
-					// more than 2 lines, append ...
-					std::string copiedName = displayItemName->getText();
-					auto lastNewline = copiedName.find_last_of('\n');
-					copiedName = copiedName.substr(0U, lastNewline);
-					copiedName += "...";
-					displayItemName->setText(copiedName.c_str());
-					displayItemName->reflowTextToFit(0);
-					if ( displayItemName->getNumTextLines() > 3 )
-					{
-						// ... doesn't fit, replace last 3 characters with ...
-						copiedName = copiedName.substr(0U, copiedName.size() - 6);
-						copiedName += "...";
-						displayItemName->setText(copiedName.c_str());
-						displayItemName->reflowTextToFit(0);
-					}
-				}
-
-				// do highlights
-				displayItemName->clearWordsToHighlight();
-				std::string str = displayItemName->getText();
-				if ( str == Language::get(4167) )
-				{
-					displayItemName->setTextColor(hudColors.characterSheetRed);
-				}
-				else
-				{
-					displayItemName->setTextColor(hudColors.characterSheetLightNeutral);
-				}
-				int wordIndex = 0;
-				bool prevCharWasWordSeparator = false;
-				int numLines = 0;
-				for ( size_t c = 0; c < str.size(); ++c )
-				{
-					if ( str[c] == '\n' )
-					{
-						wordIndex = -1;
-						++numLines;
-						prevCharWasWordSeparator = true;
-						continue;
-					}
-
-					if ( prevCharWasWordSeparator && !charIsWordSeparator(str[c]) )
-					{
-						++wordIndex;
-						if ( str[c] == '[' )
-						{
-							std::string toCompare = str.substr(str.find('[', c));
-							Uint32 color = 0;
-							if ( toCompare == Language::get(4155) )
-							{
-								// unknown
-								color = hudColors.characterSheetLightNeutral;
-							}
-							else if ( toCompare == Language::get(4162)
-								|| toCompare == Language::get(4164) || toCompare == Language::get(4166) )
-							{
-								color = makeColor(54, 144, 171, 255);
-							}
-							else if ( toCompare == Language::get(4156) )
-							{
-								// base pot
-								color = hudColors.characterSheetGreen;
-							}
-							else if ( toCompare == Language::get(4163) )
-							{
-								// duplication chance
-								color = hudColors.characterSheetGreen;
-							}
-							else if ( toCompare == Language::get(4157) )
-							{
-								// secondary pot
-								color = hudColors.characterSheetHighlightText;
-							}
-							else if ( toCompare == Language::get(4158) )
-							{
-								color = hudColors.characterSheetFaintText;
-							}
-							else if ( toCompare == Language::get(4160)
-								|| toCompare == Language::get(4165)
-								|| toCompare == Language::get(6772)
-								|| toCompare == Language::get(6768)
-								|| toCompare == Language::get(6774)
-								|| toCompare == Language::get(4168) )
-							{
-								color = hudColors.characterSheetRed;
-							}
-							displayItemName->addWordToHighlight(wordIndex + numLines * Field::TEXT_HIGHLIGHT_WORDS_PER_LINE,
-								color);
-							displayItemName->addWordToHighlight((wordIndex + 1) + numLines * Field::TEXT_HIGHLIGHT_WORDS_PER_LINE,
-								color);
-							displayItemName->addWordToHighlight((wordIndex + 2) + numLines * Field::TEXT_HIGHLIGHT_WORDS_PER_LINE,
-								color);
-							displayItemName->addWordToHighlight((wordIndex + 3) + numLines * Field::TEXT_HIGHLIGHT_WORDS_PER_LINE,
-								color);
-						}
-						prevCharWasWordSeparator = false;
-						if ( !(c + 1 < str.size() && charIsWordSeparator(str[c + 1])) )
-						{
-							continue;
-						}
-					}
-
-					if ( charIsWordSeparator(str[c]) )
-					{
-						prevCharWasWordSeparator = true;
-					}
-					else
-					{
-						prevCharWasWordSeparator = false;
-					}
-				}
-				itemRequiresTitleReflow = false;
-			}
-		}
-
-		if ( itemActionType == MAIL_ACTION_OK && strcmp(activateSelectionPrompt->getText(), "") )
-		{
-			if ( usingGamepad )
-			{
-				activateSelectionGlyph->path = Input::inputs[playernum].getGlyphPathForBinding("MenuConfirm");
-			}
-			else
-			{
-				activateSelectionGlyph->path = Input::inputs[playernum].getGlyphPathForBinding("MenuRightClick");
-			}
-			if ( auto imgGet = Image::get(activateSelectionGlyph->path.c_str()) )
-			{
-				activateSelectionGlyph->pos.w = imgGet->getWidth();
-				activateSelectionGlyph->pos.h = imgGet->getHeight();
-			}
-
-			SDL_Rect pos{ 0, 0, activateSelectionGlyph->pos.w, activateSelectionGlyph->pos.h };
-			pos.x += baseFrame->getSize().x + itemDisplayTooltip->getSize().x;
-			pos.y += baseFrame->getSize().y + itemDisplayTooltip->getSize().y;
-			pos.x += displayItemTextImg->pos.x + displayItemTextImg->pos.w / 2;
-			pos.y += displayItemTextImg->pos.y + displayItemTextImg->pos.h;
-			pos.y += 4;
-
-			auto activateSelectionPromptPos = SDL_Rect{ pos.x, pos.y + 1, baseFrame->getSize().w, 24 };
-			if ( auto textGet = activateSelectionPrompt->getTextObject() )
-			{
-				activateSelectionPromptPos.x -= textGet->getWidth() / 2;
-				activateSelectionPromptPos.x += (8 + pos.w) / 2;
-				pos.x = activateSelectionPromptPos.x - 8 - pos.w;
-				pos.y += activateSelectionPrompt->getSize().h / 2;
-				pos.y -= pos.h / 2;
-			}
-			activateSelectionPrompt->setSize(activateSelectionPromptPos);
-			if ( pos.x % 2 == 1 )
-			{
-				++pos.x;
-			}
-			if ( pos.y % 2 == 1 )
-			{
-				--pos.y;
-			}
-			activateSelectionGlyph->pos = pos;
-			activateSelectionGlyph->disabled = false;
-			activateSelectionPrompt->setDisabled(false);
-		}
-	}
-	else
-	{
-		if ( (!usingGamepad && (ticks - animTooltipTicks > TICKS_PER_SECOND / 3))
-			|| (usingGamepad)
-			|| animTooltip < 0.9999 )
-		{
-			const real_t fpsScale = getFPSScale(50.0); // ported from 50Hz
-			real_t setpointDiffX = fpsScale * std::max(.01, (animTooltip)) / 2.0;
-			animTooltip -= setpointDiffX;
-			animTooltip = std::max(0.0, animTooltip);
-		}
-	}
-
-	{
-		SDL_Color color;
-		getColor(displayItemTextImg->color, &color.r, &color.g, &color.b, &color.a);
-		color.a = (Uint8)(192 * animTooltip);
-		displayItemTextImg->color = (makeColor(color.r, color.g, color.b, color.a));
-	}
-
-	{
-		SDL_Color color;
-		getColor(displayItemName->getColor(), &color.r, &color.g, &color.b, &color.a);
-		color.a = (Uint8)(255 * animTooltip);
-		displayItemName->setColor(makeColor(color.r, color.g, color.b, color.a));
-	}
-
-	{
-		SDL_Color color;
-		getColor(activateSelectionPrompt->getColor(), &color.r, &color.g, &color.b, &color.a);
-		color.a = (Uint8)(255 * animTooltip);
-		activateSelectionPrompt->setColor(makeColor(color.r, color.g, color.b, color.a));
-	}
-
-	{
-		SDL_Color color;
-		getColor(activateSelectionGlyph->color, &color.r, &color.g, &color.b, &color.a);
-		color.a = (Uint8)(255 * animTooltip);
-		activateSelectionGlyph->color = (makeColor(color.r, color.g, color.b, color.a));
-	}
-
-	bool tryBrew = false;
-	bool activateSelection = false;
-	if ( isInteractable )
-	{
-		if ( !inputs.getUIInteraction(playernum)->selectedItem
-			&& !player->GUI.isDropdownActive()
-			&& (player->GUI.bModuleAccessibleWithMouse(Player::GUI_t::MODULE_MAILBOX)
-				|| player->GUI.bModuleAccessibleWithMouse(Player::GUI_t::MODULE_INVENTORY))
-			&& player->bControlEnabled && !gamePaused
-			&& !player->usingCommand() )
-		{
-
-			if ( Input::inputs[playernum].binaryToggle("MenuCancel") )
-			{
-				Input::inputs[playernum].consumeBinaryToggle("MenuCancel");
-				if ( sendItem1Uid == 0 )
-				{
-					parentGUI.closeGUI();
-					Player::soundCancel();
-					return;
-				}
-				else if ( animRecvItem < 0.001 )
-				{
-					if ( sendItem1Uid != 0 )
-					{
-						sendItem1Uid = 0;
-						animSendItem1 = 0.0;
-						//animPotion1Frame->setDisabled(true);
-					}
-					Player::soundCancel();
-				}
-			}
-			//else if ( Input::inputs[playernum].binaryToggle("MenuPageRightAlt") || Input::inputs[playernum].binaryToggle("MenuPageLeftAlt") )
-			//{
-			//	bool left = Input::inputs[playernum].consumeBinaryToggle("MenuPageLeftAlt");
-			//	bool right = Input::inputs[playernum].consumeBinaryToggle("MenuPageRightAlt");
-			//	/*if ( left && !stationCookBtn->isInvisible() )
-			//	{
-			//		stationCookBtn->activate();
-			//	}*/
-			//	if ( (left || right) && !recipeBtn->isInvisible() )
-			//	{
-			//		recipeBtn->activate();
-			//		return;
-			//	}
-			//}
-			//else if ( Input::inputs[playernum].binaryToggle("MenuPageRight") || Input::inputs[playernum].binaryToggle("MenuPageLeft") )
-			//{
-			//	bool left = Input::inputs[playernum].consumeBinaryToggle("MenuPageLeft");
-			//	bool right = Input::inputs[playernum].consumeBinaryToggle("MenuPageRight");
-			//	if ( (left || right) && !stationCookBtn->isInvisible() )
-			//	{
-			//		if ( left && (currentView == ALCHEMY_VIEW_BREW || currentView == ALCHEMY_VIEW_RECIPES) )
-			//		{
-			//			stationCookBtn->activate();
-			//			return;
-			//		}
-			//		if ( right && (currentView == ALCHEMY_VIEW_COOK || currentView == ALCHEMY_VIEW_RECIPES_COOK) )
-			//		{
-			//			stationCookBtn->activate();
-			//			return;
-			//		}
-			//	}
-			//}
-			//else if ( Input::inputs[playernum].binaryToggle("MenuAlt2") )
-			//{
-			//	if ( !brewGlyph->disabled )
-			//	{
-			//		activateSelection = true;
-			//		tryBrew = true;
-			//		Input::inputs[playernum].consumeBinaryToggle("MenuAlt2");
-			//	}
-			//}
-			else
-			{
-				if ( usingGamepad && Input::inputs[playernum].binaryToggle("MenuConfirm") )
-				{
-					activateSelection = true;
-					Input::inputs[playernum].consumeBinaryToggle("MenuConfirm");
-				}
-				else if ( !usingGamepad && Input::inputs[playernum].binaryToggle("MenuRightClick") )
-				{
-					activateSelection = true;
-					Input::inputs[playernum].consumeBinaryToggle("MenuRightClick");
-				}
-			}
-		}
-	}
-
-	if ( activateSelection && players[playernum] && players[playernum]->entity
-		&& animRecvItem < 0.001 )
-	{
-		parentGUI.basePotion = nullptr;
-		parentGUI.secondaryPotion = nullptr;
-		if ( itemActionType != MAIL_ACTION_OK && itemActionType != MAIL_ACTION_NONE )
-		{
-			playSound(90, 64);
-		}
-		if ( (player->GUI.activeModule == Player::GUI_t::MODULE_MAILBOX || (tryBrew && player->GUI.activeModule == Player::GUI_t::MODULE_INVENTORY))
-			&& (itemActionType == MAIL_ACTION_OK || tryBrew)
-		 )
-		{
-			ItemType oldPotion1Type = WOODEN_SHIELD;
-			ItemType oldPotion2Type = WOODEN_SHIELD;
-			if ( (getSelectedMailSlotX() >= MAIL_SLOT_RECV && getSelectedMailSlotX() < 0
-				&& getSelectedMailSlotY() == 0) || tryBrew )
-			{
-				if ( !tryBrew && getSelectedMailSlotX() == MAIL_SLOT_SEND )
-				{
-					sendItem1Uid = 0;
-					animSendItem1 = 0.0;
-					animSendItem1Frame->setDisabled(true);
-					Player::soundCancel();
-				}
-				else if ( tryBrew || getSelectedMailSlotX() == MAIL_SLOT_RECV )
-				{
-					// recv it
-					if ( !recvItemFrame->isDisabled()
-						&& mailReceiveItem.type != POTION_EMPTY
-						&& recvItemUid == 0 )
-					{
-						recvItemUid = 0;
-
-						parentGUI.mailboxClaimItem();
-
-						if ( recvItemUid != 0 )
-						{
-							if ( auto item = uidToItem(recvItemUid) )
-							{
-								auto slotType = player->paperDoll.getSlotForItem(*item);
-								if ( recvItemUid == sendItem1Uid )
-								{
-									animRecvItemDestX = animSendItem1DestX;
-									animRecvItemDestY = animSendItem1DestY;
-									animRecvItem = 1.0;
-								}
-								else if ( slotType != Player::PaperDoll_t::SLOT_MAX ) // on paper doll
-								{
-									animRecvItemDestX = animRecvItemStartX;
-									animRecvItemDestY = animRecvItemStartY - player->inventoryUI.getSlotSize();
-									animRecvItem = 1.0;
-								}
-								else if ( auto slotFrame = player->inventoryUI.getInventorySlotFrame(item->x, item->y) )
-								{
-									getInventoryItemAlchemyAnimSlotPos(slotFrame, player, item->x, item->y, animRecvItemDestX, animRecvItemDestY, mailItemAnimOffsetY);
-									animRecvItemDestY += 2;
-									animRecvItemDestY += (player->inventoryUI.bCompactView ? -2 : 0);
-									animRecvItem = 1.0;
-								}
-							}
-						}
-						if ( animRecvItem < .999 )
-						{
-							recvItemUid = 0;
-						}
-					}
-				}
-			}
-		}
-		else if ( player->GUI.activeModule == Player::GUI_t::MODULE_INVENTORY
-			&& itemActionType == MAIL_ACTION_OK )
-		{
-			if ( auto slotFrame = player->inventoryUI.getInventorySlotFrame(player->inventoryUI.getSelectedSlotX(),
-				player->inventoryUI.getSelectedSlotY()) )
-			{
-				for ( node_t* node = stats[playernum]->inventory.first; node != NULL; node = node->next )
-				{
-					Item* item = (Item*)node->element;
-					if ( !item )
-					{
-						continue;
-					}
-					if ( itemCategory(item) == SPELL_CAT )
-					{
-						continue;
-					}
-
-					if ( item->x == player->inventoryUI.getSelectedSlotX()
-						&& item->y == player->inventoryUI.getSelectedSlotY()
-						&& item->x >= 0 && item->x < player->inventoryUI.getPlayerItemInventoryX()
-						&& item->y >= 0 && item->y < player->inventoryUI.getPlayerItemInventoryY() )
-					{
-						if ( sendItem1Uid == item->uid )
-						{
-							sendItem1Uid = 0;
-							animSendItem1 = 0.0;
-							animSendItem1Frame->setDisabled(true);
-							Player::soundCancel();
-						}
-						else
-						{
-							if ( sendItem1Uid == 0 || true )
-							{
-								if ( !parentGUI.isItemMailable(item) )
-								{
-									continue;
-								}
-								animSendItem1 = 1.0;
-								getInventoryItemMailboxAnimSlotPos(slotFrame, player, item->x, item->y, animSendItem1StartX, animSendItem1StartY, mailItemAnimOffsetY);
-								sendItem1Uid = item->uid;
-								//alchemyResultPotion.type = POTION_EMPTY;
-								playSound(139, 64); // click sound
-							}
-						}
-						break;
-					}
-				}
-			}
-		}
-	}
-}
-
-void GenericGUIMenu::mailboxClaimItem()
-{
-	auto& item = mailboxGUI.mailReceiveItem;
-
-	Item* claimedItem = newItem(item.type, item.status, item.beatitude, item.count, item.appearance, item.identified, nullptr);
-	Item* pickedUp = itemPickup(gui_player, claimedItem);
-	if ( pickedUp )
-	{
-		mailboxGUI.recvItemUid = pickedUp->uid;
-		messagePlayer(gui_player, MESSAGE_MISC, Language::get(504), claimedItem->description());
-		//mailboxGUI.animPotionResultCount = alchemyGUI.alchemyResultPotion.count;
-		playSoundEntity(players[gui_player]->entity, 35 + local_rng.rand() % 3, 64);
-	}
-
-	free(claimedItem);
-	claimedItem = nullptr;
-
-	mailboxGUI.mailReceiveItem.type = POTION_EMPTY;
-}
-
-void GenericGUIMenu::MailboxGui_t::createMailMenu()
-{
-	const int player = parentGUI.getPlayer();
-	if ( !gui || !mailFrame || !players[player]->inventoryUI.frame )
-	{
-		return;
-	}
-	if ( mailGUIHasBeenCreated() )
-	{
-		return;
-	}
-
-	SDL_Rect basePos{ 0, 0, mailBaseWidth, 308 };
-	mailSlotFrames.clear();
-
-	const int inventorySlotSize = players[player]->inventoryUI.getSlotSize();
-
-	/*{
-		auto notificationFrame = alchFrame->addFrame("notification");
-		notificationFrame->setHollow(false);
-		notificationFrame->setBorder(0);
-		notificationFrame->setInheritParentFrameOpacity(false);
-		notificationFrame->setDisabled(true);
-		notificationFrame->setSize(SDL_Rect{ 0, 0, 180, 56 });
-
-		auto notifBg = notificationFrame->addImage(SDL_Rect{ 0, 0, 180, 56 }, 0xFFFFFFFF,
-			"*#images/ui/Alchemy/Alchemy_Notification_00.png", "notif bg");
-
-		auto notifIcon = notificationFrame->addImage(SDL_Rect{ 8, 56 / 2 - players[player]->inventoryUI.getItemSpriteSize() / 2,
-			players[player]->inventoryUI.getItemSpriteSize(),
-			players[player]->inventoryUI.getItemSpriteSize() }, 0xFFFFFFFF,
-			"", "notif icon");
-
-		auto title = notificationFrame->addField("notif title", 128);
-		title->setFont("fonts/pixel_maz_multiline.ttf#16#2");
-		title->setText("New Title Unlocked!");
-		title->setHJustify(Field::justify_t::LEFT);
-		title->setVJustify(Field::justify_t::TOP);
-		title->setSize(SDL_Rect{ notifIcon->pos.x + notifIcon->pos.w, 8, notificationFrame->getSize().w, 24 });
-		title->setColor(makeColor(255, 255, 0, 255));
-
-		auto body = notificationFrame->addField("notif body", 128);
-		body->setFont("fonts/pixel_maz_multiline.ttf#16#2");
-		body->setText("Blah Blah Blah!");
-		body->setHJustify(Field::justify_t::LEFT);
-		body->setVJustify(Field::justify_t::TOP);
-		body->setSize(SDL_Rect{ notifIcon->pos.x + notifIcon->pos.w, 8 + 18, notificationFrame->getSize().w, 24 });
-		body->setColor(makeColor(255, 255, 255, 255));
-	}*/
-
-	{
-		auto bgFrame = mailFrame->addFrame("mail base");
-		bgFrame->setSize(basePos);
-		bgFrame->setHollow(false);
-		bgFrame->setDisabled(true);
-		auto bg = bgFrame->addImage(SDL_Rect{ 0, 0, basePos.w, basePos.h },
-			makeColor(255, 255, 255, 255),
-			"*#images/ui/Shrines/pillar_box/PillarBox_Base_00.png", "mail base img");
-
-		/*auto alembicItemIcon = bgFrame->addImage(SDL_Rect{ 11, 23, 36, 36 }, 0xFFFFFFFF,
-			"", "alchemy item icon");
-		alembicItemIcon->disabled = true;
-
-		auto alembicAlchemyBadge = bgFrame->addImage(SDL_Rect{ 8, 6, 190, 60 }, 0xFFFFFFFF,
-			"*#images/ui/Alchemy/Alchemy_Badge.png", "alchemy badge");*/
-
-		auto headerFont = "fonts/pixel_maz_multiline.ttf#16#2";
-		auto mailTitle = bgFrame->addField("mail title", 128);
-		mailTitle->setFont(headerFont);
-		mailTitle->setText("");
-		mailTitle->setHJustify(Field::justify_t::CENTER);
-		mailTitle->setVJustify(Field::justify_t::TOP);
-		mailTitle->setSize(SDL_Rect{ 0, 0, 0, 0 });
-		mailTitle->setTextColor(hudColors.characterSheetLightNeutral);
-		mailTitle->setOutlineColor(makeColor(29, 16, 11, 255));
-		/*auto alembicStatus = bgFrame->addField("alchemy alembic status", 128);
-		alembicStatus->setFont(headerFont);
-		alembicStatus->setText("");
-		alembicStatus->setHJustify(Field::justify_t::CENTER);
-		alembicStatus->setVJustify(Field::justify_t::TOP);
-		alembicStatus->setSize(SDL_Rect{ 0, 0, 0, 0 });
-		alembicStatus->setTextColor(hudColors.characterSheetLightNeutral);
-		alembicStatus->setOutlineColor(makeColor(29, 16, 11, 255));*/
-
-		auto itemFont = "fonts/pixel_maz_multiline.ttf#16#2";
-		{
-			auto itemDisplayTooltip = bgFrame->addFrame("mail display tooltip");
-			itemDisplayTooltip->setSize(SDL_Rect{ 0, 0, 186, 108 });
-			itemDisplayTooltip->setHollow(true);
-			itemDisplayTooltip->setInheritParentFrameOpacity(false);
-			{
-				auto itemNameText = itemDisplayTooltip->addField("item display name", 1024);
-				itemNameText->setFont(itemFont);
-				itemNameText->setText("");
-				itemNameText->setHJustify(Field::justify_t::LEFT);
-				itemNameText->setVJustify(Field::justify_t::TOP);
-				itemNameText->setSize(SDL_Rect{ 0, 0, 0, 0 });
-				itemNameText->setTextColor(hudColors.characterSheetLightNeutral);
-
-				auto itemDisplayTextBg = itemDisplayTooltip->addImage(SDL_Rect{ 0, 0, 186, 42 },
-					0xFFFFFFFF, "*#images/ui/Alchemy/Alchemy_LabelName_2Row_00.png", "item text img");
-			}
-		}
-
-		{
-			auto closeBtn = bgFrame->addButton("close mail button");
-			SDL_Rect closeBtnPos{ basePos.w - 0 - 26, 0, 26, 26 };
-			closeBtn->setSize(closeBtnPos);
-			closeBtn->setColor(makeColor(255, 255, 255, 255));
-			closeBtn->setHighlightColor(makeColor(255, 255, 255, 255));
-			closeBtn->setText("X");
-			closeBtn->setFont(itemFont);
-			closeBtn->setHideGlyphs(true);
-			closeBtn->setHideKeyboardGlyphs(true);
-			closeBtn->setHideSelectors(true);
-			closeBtn->setMenuConfirmControlType(0);
-			closeBtn->setBackground("*#images/ui/Alchemy/Button_X_00.png");
-			closeBtn->setBackgroundHighlighted("*#images/ui/Alchemy/Button_XHigh_00.png");
-			closeBtn->setBackgroundActivated("*#images/ui/Alchemy/Button_XPress_00.png");
-			closeBtn->setTextHighlightColor(makeColor(201, 162, 100, 255));
-			closeBtn->setCallback([](Button& button) {
-				GenericGUI[button.getOwner()].closeGUI();
-				Player::soundCancel();
-				});
-			closeBtn->setTickCallback(genericgui_deselect_fn);
-
-			auto closeGlyph = bgFrame->addImage(SDL_Rect{ 0, 0, 0, 0 },
-				0xFFFFFFFF, "", "close mail glyph");
-			closeGlyph->disabled = true;
-			closeGlyph->ontop = true;
-
-			/*auto brewBtn = bgFrame->addButton("brew button");
-			SDL_Rect brewPos{ basePos.w - 18 - 64, basePos.h - 20 - 46, 64, 46 };
-			brewBtn->setSize(brewPos);
-			brewBtn->setColor(makeColor(255, 255, 255, 255));
-			brewBtn->setHighlightColor(makeColor(255, 255, 255, 255));
-			brewBtn->setText("Brew");
-			brewBtn->setFont(itemFont);
-			brewBtn->setHideGlyphs(true);
-			brewBtn->setHideKeyboardGlyphs(true);
-			brewBtn->setHideSelectors(true);
-			brewBtn->setMenuConfirmControlType(0);
-			brewBtn->setBackground("*#images/ui/Alchemy/Alchemy_ButtonBrew_Base_00.png");
-			brewBtn->setBackgroundHighlighted("*#images/ui/Alchemy/Alchemy_ButtonBrew_High_00.png");
-			brewBtn->setBackgroundActivated("*#images/ui/Alchemy/Alchemy_ButtonBrew_Press_00.png");
-			brewBtn->setTextHighlightColor(makeColor(201, 162, 100, 255));
-			brewBtn->setCallback([](Button& button) {
-				int player = button.getOwner();
-				auto& alchemyGUI = GenericGUI[player].alchemyGUI;
-				alchemyGUI.recipes.activateRecipeIndex = -1;
-				alchemyGUI.potion1Uid = 0;
-				alchemyGUI.animPotion1 = 0.0;
-				alchemyGUI.potion2Uid = 0;
-				alchemyGUI.animPotion2 = 0.0;
-				alchemyGUI.alchemyResultPotion.type = POTION_EMPTY;
-				alchemyGUI.potionResultUid = 0;
-				alchemyGUI.animPotionResult = 0.0;
-				alchemyGUI.animRecipeAutoAddToSlot1Uid = 0;
-				alchemyGUI.animRecipeAutoAddToSlot2Uid = 0;
-				Player::soundCancel();
-				});
-			brewBtn->setTickCallback(genericgui_deselect_fn);
-
-			auto brewGlyph = bgFrame->addImage(SDL_Rect{ 0, 0, 0, 0 },
-				0xFFFFFFFF, "", "brew glyph");
-			brewGlyph->disabled = true;
-			brewGlyph->ontop = true;*/
-		}
-
-		{
-			Frame* slotFrame = mailFrame->addFrame("mail send frame");
-			SDL_Rect slotPos{ 0, 0, players[player]->inventoryUI.getSlotSize(), players[player]->inventoryUI.getSlotSize() };
-			slotFrame->setSize(slotPos);
-			slotFrame->setDisabled(true);
-			slotFrame->setInheritParentFrameOpacity(false);
-			createPlayerInventorySlotFrameElements(slotFrame);
-			mailSlotFrames[MAIL_SLOT_SEND + 0 * 100] = slotFrame;
-
-			slotFrame = mailFrame->addFrame("mail recv frame");
-			slotFrame->setSize(slotPos);
-			slotFrame->setDisabled(true);
-			slotFrame->setInheritParentFrameOpacity(false);
-			createPlayerInventorySlotFrameElements(slotFrame);
-			mailSlotFrames[MAIL_SLOT_RECV + 0 * 100] = slotFrame;
-		}
-	}
-
-	auto activateSelectionGlyph = mailFrame->addImage(SDL_Rect{ 0, 0, 0, 0 },
-		0xFFFFFFFF, "", "activate glyph");
-	activateSelectionGlyph->disabled = true;
-	activateSelectionGlyph->ontop = true;
-	auto activateSelectionPrompt = mailFrame->addField("activate prompt", 64);
-	activateSelectionPrompt->setFont("fonts/pixel_maz_multiline.ttf#16#2");
-	activateSelectionPrompt->setText("");
-	activateSelectionPrompt->setHJustify(Field::justify_t::LEFT);
-	activateSelectionPrompt->setVJustify(Field::justify_t::TOP);
-	activateSelectionPrompt->setSize(SDL_Rect{ 0, 0, 0, 0 });
-	activateSelectionPrompt->setColor(makeColor(255, 255, 255, 255));
-	activateSelectionPrompt->setDisabled(true);
-	activateSelectionPrompt->setOntop(true);
-}
-
-void GenericGUIMenu::MailboxGui_t::selectMailSlot(const int x, const int y)
-{
-	selectedMailSlotX = x;
-	selectedMailSlotY = y;
-}
-
-Frame* GenericGUIMenu::MailboxGui_t::getMailSlotFrame(int x, int y) const
-{
-	if ( mailFrame )
-	{
-		int key = x + y * 100;
-		if ( mailSlotFrames.find(key) != mailSlotFrames.end() )
-		{
-			return mailSlotFrames.at(key);
-		}
-	}
-	return nullptr;
-}
-
-bool GenericGUIMenu::MailboxGui_t::inventoryItemAllowedInGUI(Item* item)
-{
-	if ( !item ) { return false; }
-	if ( item->status == BROKEN )
-	{
-		return false;
-	}
-
-	if ( item->type == READABLE_BOOK || itemCategory(item) == SCROLL )
-	{
-		return true;
-	}
-	/*if ( currentView == ALCHEMY_VIEW_BREW || currentView == ALCHEMY_VIEW_RECIPES )
-	{
-		if ( itemCategory(item) == POTION && item->type != POTION_EMPTY )
-		{
-			return true;
-		}
-	}
-	else if ( currentView == ALCHEMY_VIEW_COOK || currentView == ALCHEMY_VIEW_RECIPES_COOK )
-	{
-		Item* item1 = potion1Uid != 0 ? uidToItem(potion1Uid) : nullptr;
-		Item* item2 = potion2Uid != 0 ? uidToItem(potion2Uid) : nullptr;
-
-		if ( GenericGUIMenu::isItemRationSeasoning(item->type) || item->type == TOOL_TOWEL || item->type == POTION_WATER )
-		{
-			if ( !item1 && !item2 )
-			{
-				return true;
-			}
-			if ( (item1 && item1->type == FOOD_RATION) || (item2 && item2->type == FOOD_RATION) )
-			{
-				return true;
-			}
-			if ( (item->type == TOOL_TOWEL || item->type == POTION_WATER || GenericGUIMenu::isItemRationSeasoning(item->type))
-				&&
-				((item1 && item1->type == TOOL_TOWEL) || (item2 && item2->type == TOOL_TOWEL)
-					|| (item1 && item1->type == POTION_WATER) || (item2 && item2->type == POTION_WATER)
-					|| (item1 && GenericGUIMenu::isItemRationSeasoning(item1->type))
-					|| (item2 && GenericGUIMenu::isItemRationSeasoning(item2->type))) )
-			{
-				return true;
-			}
-		}
-		else if ( itemCategory(item) == FOOD )
-		{
-			if ( item->type == FOOD_RATION )
-			{
-				if ( !item1 && !item2 )
-				{
-					return true;
-				}
-				if ( (item1 && itemCategory(item1) == FOOD && item1->type != FOOD_RATION)
-					|| (item2 && itemCategory(item2) == FOOD && item2->type != FOOD_RATION) )
-				{
-					return false;
-				}
-				return true;
-			}
-			else if ( GenericGUIMenu::isItemRation(item->type) )
-			{
-				return false;
-			}
-			else
-			{
-				if ( !item1 && !item2 )
-				{
-					return true;
-				}
-				if ( (item1 && itemCategory(item1) == FOOD && item1->type != FOOD_RATION)
-					|| (item2 && itemCategory(item2) == FOOD && item2->type != FOOD_RATION) )
-				{
-					return true;
-				}
-			}
-		}
-	}*/
-
-	return false;
-}
-
-void GenericGUIMenu::MailboxGui_t::setItemDisplayNameAndPrice(Item* item, const bool isTooltipForRecvItem)
-{
-	itemActionType = MAIL_ACTION_NONE;
-	if ( !item || item->type == SPELL_ITEM )
-	{
-		clearItemDisplayed();
-	}
-	if ( !item )
-	{
-		return;
-	}
-
-	char buf[1024];
-	if ( !item->identified )
-	{
-		if ( isTooltipForRecvItem )
-		{
-			snprintf(buf, sizeof(buf), "%s (?)", Language::get(4161));
-		}
-		else
-		{
-			snprintf(buf, sizeof(buf), "%s %s (?)", ItemTooltips.getItemStatusAdjective(item->type, item->status).c_str(), item->getName());
-		}
-	}
-	else
-	{
-		snprintf(buf, sizeof(buf), "%s %s (%+d)", ItemTooltips.getItemStatusAdjective(item->type, item->status).c_str(), item->getName(), item->beatitude);
-	}
-
-	auto activateSelectionPrompt = mailFrame->findField("activate prompt");
-	activateSelectionPrompt->setText("");
-
-	int player = parentGUI.getPlayer();
-	if ( isTooltipForRecvItem )
-	{
-		if ( item->type != POTION_EMPTY )
-		{
-			itemActionType = MAIL_ACTION_OK;
-		}
-	}
-	else if ( itemCategory(item) == SCROLL || item->type == READABLE_BOOK )
-	{
-		bool isEquipped = itemIsEquipped(item, player);
-		if ( (!item->identified || isEquipped) && !isTooltipForRecvItem )
-		{
-			itemActionType = MAIL_ACTION_UNIDENTIFIED;
-		}
-		else
-		{
-			itemActionType = MAIL_ACTION_OK;
-		}
-		Item* basePotion = nullptr;
-		Item* secondaryPotion = nullptr;
-		if ( isEquipped )
-		{
-			strcat(buf, "\n");
-			strcat(buf, Language::get(4165));
-		}
-		else if ( item->identified )
-		{
-			/*if ( parentGUI.isItemBaseIngredient(item->type) )
-			{
-				strcat(buf, "\n");
-				strcat(buf, Language::get(4156));
-			}
-			else if ( parentGUI.isItemSecondaryIngredient(item->type) )
-			{
-				strcat(buf, "\n");
-				strcat(buf, Language::get(4157));
-			}
-			else
-			{
-				strcat(buf, "\n");
-				strcat(buf, Language::get(4158));
-			}*/
-		}
-		else
-		{
-			/*if ( !item->identified )
-			{
-				if ( isTooltipForResultPotion )
-				{
-					strcat(buf, "\n");
-					strcat(buf, Language::get(4162));
-				}
-				else
-				{
-					strcat(buf, "\n");
-					strcat(buf, Language::get(4160));
-				}
-			}
-			else
-			{
-				strcat(buf, "\n");
-				strcat(buf, Language::get(4155));
-			}*/
-		}
-	}
-	else
-	{
-		itemActionType = MAIL_ACTION_INVALID_ITEM;
-	}
-	if ( itemDesc != buf )
-	{
-		itemRequiresTitleReflow = true;
-	}
-	itemDesc = buf;
-	itemType = item->type;
-	if ( itemActionType == MAIL_ACTION_OK )
-	{
-		if ( !isTooltipForRecvItem )
-		{
-			if ( item->uid == sendItem1Uid )
-			{
-				activateSelectionPrompt->setText(Language::get(4173));
-			}
-			else
-			{
-				activateSelectionPrompt->setText(Language::get(4172));
-			}
-		}
-		else if ( isTooltipForRecvItem )
-		{
-			bool usingGamepad = inputs.hasController(player) && !inputs.getVirtualMouse(player)->draw_cursor;
-			if ( !usingGamepad )
-			{
-				activateSelectionPrompt->setText(Language::get(6988));
-			}
-		}
-	}
-}
-
-bool GenericGUIMenu::MailboxGui_t::warpMouseToSelectedMailItem(Item* snapToItem, Uint32 flags)
-{
-	if ( mailGUIHasBeenCreated() )
-	{
-		int x = getSelectedMailSlotX();
-		int y = getSelectedMailSlotY();
-		if ( snapToItem )
-		{
-			x = snapToItem->x;
-			y = snapToItem->y;
-		}
-
-		if ( auto slot = getMailSlotFrame(x, y) )
-		{
-			int playernum = parentGUI.getPlayer();
-			auto player = players[playernum];
-			if ( !isInteractable )
-			{
-				//messagePlayer(0, "[Debug]: select item queued");
-				player->inventoryUI.cursor.queuedModule = Player::GUI_t::MODULE_MAILBOX;
-				player->inventoryUI.cursor.queuedFrameToWarpTo = slot;
-				return false;
-			}
-			else
-			{
-				//messagePlayer(0, "[Debug]: select item warped");
-				player->inventoryUI.cursor.queuedModule = Player::GUI_t::MODULE_NONE;
-				player->inventoryUI.cursor.queuedFrameToWarpTo = nullptr;
-				slot->warpMouseToFrame(playernum, flags);
-			}
-			return true;
-		}
-	}
-	return false;
-}
-
-void GenericGUIMenu::MailboxGui_t::clearItemDisplayed()
-{
-	itemType = -1;
-	itemActionType = MAIL_ACTION_NONE;
-}
-
-bool GenericGUIMenu::isItemMailable(const Item* item)
-{
-	if ( !item )
-	{
-		return false;
-	}
-
-	if ( !mailboxGUI.inventoryItemAllowedInGUI(const_cast<Item*>(item)) )
-	{
-		return false;
-	}
-
-	if ( itemIsEquipped(item, gui_player) )
-	{
-		return false; // don't want to deal with client/server desync problems here.
-	}
-
-	return true;
 }

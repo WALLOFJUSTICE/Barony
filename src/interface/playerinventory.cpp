@@ -8192,6 +8192,9 @@ int Player::Inventory_t::getKeyAmountForWallLock(Entity& entity) const
 	case 7:
 		key = KEY_MACHINE;
 		break;
+	case 8:
+		key = KEY_VOID;
+		break;
 	default:
 		break;
 	}
@@ -8238,6 +8241,9 @@ Item* Player::Inventory_t::hasKeyForWallLock(Entity& entity) const
 		break;
 	case 7:
 		key = KEY_MACHINE;
+		break;
+	case 8:
+		key = KEY_VOID;
 		break;
 	default:
 		break;
@@ -11988,7 +11994,7 @@ std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int playe
 		options.push_back(PROMPT_APPRAISE);
 		options.push_back(PROMPT_DROP);
 	}
-	else if ( item->type >= KEY_STONE && item->type <= KEY_MACHINE )
+	else if ( (item->type >= KEY_STONE && item->type <= KEY_MACHINE) || item->type == KEY_VOID )
 	{
 		options.push_back(PROMPT_INSPECT);
 		options.push_back(PROMPT_APPRAISE);

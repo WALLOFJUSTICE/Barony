@@ -195,7 +195,7 @@ char boulderTrapPropertyNames[3][42] =
 
 char pedestalPropertyNames[5][35] =
 {
-	"Orb Type (0-6)",
+	"Orb Type (0-7)",
 	"Pre-loaded with Orb (0-1)",
 	"Inverted power generation (0-1)",
 	"Pedestal start beneath ground(0-1)",
@@ -352,7 +352,7 @@ char textSourcePropertyNames[10][45] =
 	"Send message once only (0 - 1)"
 };
 
-char customPortalPropertyNames[7][64] =
+char customPortalPropertyNames[8][64] =
 {
 	"Model texture to use (0-9999)",
 	"Animation frames (0-9)",
@@ -360,7 +360,8 @@ char customPortalPropertyNames[7][64] =
 	"Levels to advance (-99 - 99)",
 	"Levels.json ID or filename, e.g @hamlet, hamlet.lmp or @auto",
 	"Requires power to be visible (0-1)",
-	"Exit toggle between secret levels file (0-1)"
+	"Exit toggle between secret levels file (0-1)",
+	"Direction (0-3)"
 };
 
 char signalTimerPropertyNames[6][55] =
@@ -444,7 +445,7 @@ char statuePropertyNames[2][16] =
 
 char wallLockPropertyNames[6][32] =
 {
-	"Material (0 - 7)",
+	"Material (0 - 8)",
 	"Invert Power (0 - 1)",
 	"Key Turnable (0 - 1)",
 	"Lockpickable (-1 - 100)",
@@ -5842,7 +5843,7 @@ int main(int argc, char** argv)
 							{
 								if ( i == 0 )
 								{
-									if ( propertyInt > 6 || propertyInt < 0 )
+									if ( propertyInt > 7 || propertyInt < 0 )
 									{
 										propertyPageError(i, 0); // reset to default 0 blue.
 									}
@@ -5876,6 +5877,10 @@ int main(int argc, char** argv)
 										else if ( propertyInt == 6 )
 										{
 											strcpy(tmpStr, "any");
+										}
+										else if ( propertyInt == 7 )
+										{
+											strcpy(tmpStr, "black/white");
 										}
 										printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, tmpStr);
 									}
@@ -7898,6 +7903,35 @@ int main(int argc, char** argv)
 										}
 									}
 								}
+								else if ( i == 7 )
+								{
+									if ( propertyInt > 3 || propertyInt < 0 )
+									{
+										propertyPageError(i, 0); // reset to default 0.
+									}
+									else
+									{
+										char tmpStr[32] = "";
+										switch ( propertyInt )
+										{
+										case 0:
+											strcpy(tmpStr, "East");
+											break;
+										case 1:
+											strcpy(tmpStr, "South");
+											break;
+										case 2:
+											strcpy(tmpStr, "West");
+											break;
+										case 3:
+											strcpy(tmpStr, "North");
+											break;
+										default:
+											break;
+										}
+										printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, tmpStr);
+									}
+								}
 								else
 								{
 									// enter other row entries here
@@ -9585,7 +9619,7 @@ int main(int argc, char** argv)
 							{
 								if ( i == 0 )
 								{
-									if ( propertyInt > 7 || propertyInt < 0 )
+									if ( propertyInt > 8 || propertyInt < 0 )
 									{
 										propertyPageError(i, 0); // reset to default 0.
 									}
@@ -9616,6 +9650,9 @@ int main(int argc, char** argv)
 											break;
 										case 7:
 											printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, "machine");
+											break;
+										case 8:
+											printTextFormattedColor(font8x8_bmp, inputFieldFeedback_x, inputField_y, color, "void");
 											break;
 										default:
 											break;

@@ -86,6 +86,7 @@ struct HUDFlail_t
 HUDFlail_t HUDFlail[MAXPLAYERS];
 HUDFlail_t HUDGreataxe[MAXPLAYERS];
 HUDFlail_t HUDFalshion[MAXPLAYERS];
+HUDFlail_t HUDAnelace[MAXPLAYERS];
 std::vector<Uint32> magicstaffLastChargeTick(MAXPLAYERS, 0);
 
 #define HUDARM_PLAYERNUM my->skill[11]
@@ -1282,6 +1283,20 @@ void actHudWeapon(Entity* my)
 			HUDWEAPON_OVERCHARGE = 0;
 		}
 	}
+	if ( !anelace )
+	{
+		HUDAnelace[HUDWEAPON_PLAYERNUM].needsInit = true;
+	}
+	if ( anelace && HUDAnelace[HUDWEAPON_PLAYERNUM].needsInit )
+	{
+		if ( !(HUDWEAPON_CHOP == 0) )
+		{
+			HUDAnelace[HUDWEAPON_PLAYERNUM].needsInit = false;
+			HUDWEAPON_CHOP = 0;
+			HUDWEAPON_CHARGE = 0;
+			HUDWEAPON_OVERCHARGE = 0;
+		}
+	}
 
 	if ( !(HUDWEAPON_CHOP == 5) )
 	{
@@ -1409,9 +1424,9 @@ void actHudWeapon(Entity* my)
 					if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == IRON_SPEAR 
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == ARTIFACT_SPEAR
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BONE_SPEAR
-						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SILVER_GLAIVE
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == LANCE_SPEAR
-						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_TRIDENT )
+						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_TRIDENT
+						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == BLACKIRON_TRIDENT_UNIQUE )
 					{
 						HUDWEAPON_CHOP = 7; // spear lunges
 					}
@@ -3019,7 +3034,9 @@ void actHudWeapon(Entity* my)
 					HUDWEAPON_CHOP = 1;  // everything else can't
 				}
 				else if ( weaponSkill == PRO_SWORD 
-					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_HALBERD )
+					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_HALBERD
+					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SILVER_GLAIVE
+					|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == SILVER_GLAIVE_UNIQUE )
 				{
 					HUDWEAPON_CHOP = 7;  // swords + halberds can stab
 				}
@@ -3439,9 +3456,9 @@ void actHudWeapon(Entity* my)
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != CRYSTAL_SPEAR 
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != IRON_SPEAR 
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_TRIDENT
+						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BLACKIRON_TRIDENT_UNIQUE
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != BONE_SPEAR
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != LANCE_SPEAR
-						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != SILVER_GLAIVE
 						&& stats[HUDWEAPON_PLAYERNUM]->weapon->type != ARTIFACT_SPEAR )
 					{
 						HUDWEAPON_CHOP = 1;
