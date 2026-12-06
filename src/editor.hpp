@@ -202,8 +202,8 @@ void buttonCloseSpriteSubwindow(button_t* my);
 void buttonMonsterItems(button_t* my);
 void initMonsterPropertiesWindow();
 void buttonOpenDirectory(button_t* my);
-void buttonOpenPrevMap(button_t* my, std::string include_prefix);
-void buttonOpenNextMap(button_t* my, std::string include_prefix);
+void buttonOpenPrevMap(button_t* my, std::string include_prefix, bool skipSubmaps = false);
+void buttonOpenNextMap(button_t* my, std::string include_prefix, bool skipSubmaps = false);
 
 extern char itemName[128];
 extern int itemSelect;

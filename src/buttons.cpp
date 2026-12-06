@@ -1982,7 +1982,7 @@ void buttonCloseSubwindow(button_t* my)
 	strcpy(filename, oldfilename);
 }
 
-void buttonOpenNextMap(button_t* my, std::string include_prefix)
+void buttonOpenNextMap(button_t* my, std::string include_prefix, bool skipSubmaps)
 {
 	buttonCloseSubwindow(my);
 	
@@ -2011,6 +2011,19 @@ void buttonOpenNextMap(button_t* my, std::string include_prefix)
 						f.erase(find, strlen(".lmp"));
 					}
 
+					if ( include_prefix == "" && skipSubmaps )
+					{
+						if ( f.size() >= 2 )
+						{
+							if ( !((f[f.size() - 1] >= '0' && f[f.size() - 1] <= '9')
+								&& (f[f.size() - 2] >= '0' && f[f.size() - 2] <= '9')) )
+							{
+								searchStr = *it;
+								continue;
+							}
+						}
+					}
+
 					if ( include_prefix != "" && (f == include_prefix || f.find(include_prefix) == std::string::npos) )
 					{
 						// end of submap list
@@ -2035,7 +2048,7 @@ void buttonOpenNextMap(button_t* my, std::string include_prefix)
 	messagetime = 60; // 60*50 ms = 3000 ms (3 seconds)
 }
 
-void buttonOpenPrevMap(button_t* my, std::string include_prefix)
+void buttonOpenPrevMap(button_t* my, std::string include_prefix, bool skipSubmaps)
 {
 	buttonCloseSubwindow(my);
 
@@ -2063,6 +2076,20 @@ void buttonOpenPrevMap(button_t* my, std::string include_prefix)
 					{
 						f.erase(find, strlen(".lmp"));
 					}
+
+					if ( include_prefix == "" && skipSubmaps )
+					{
+						if ( f.size() >= 2 )
+						{
+							if ( !((f[f.size() - 1] >= '0' && f[f.size() - 1] <= '9')
+								&& (f[f.size() - 2] >= '0' && f[f.size() - 2] <= '9')) )
+							{
+								searchStr = *it;
+								continue;
+							}
+						}
+					}
+
 					if ( include_prefix != "" && (f == include_prefix || f.find(include_prefix) == std::string::npos) )
 					{
 						// end of submap list

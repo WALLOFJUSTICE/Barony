@@ -11406,7 +11406,14 @@ int main(int argc, char** argv)
 					}
 					else
 					{
-						buttonOpenPrevMap(nullptr, "");
+						if ( keystatus[SDLK_LSHIFT] || keystatus[SDLK_RSHIFT] )
+						{
+							buttonOpenPrevMap(nullptr, "", true);
+						}
+						else
+						{
+							buttonOpenPrevMap(nullptr, "");
+						}
 					}
 				}
 				if ( keystatus[SDLK_F8] )
@@ -11425,7 +11432,14 @@ int main(int argc, char** argv)
 					}
 					else
 					{
-						buttonOpenNextMap(nullptr, "");
+						if ( keystatus[SDLK_LSHIFT] || keystatus[SDLK_RSHIFT] )
+						{
+							buttonOpenNextMap(nullptr, "", true);
+						}
+						else
+						{
+							buttonOpenNextMap(nullptr, "");
+						}
 					}
 				}
 			}
