@@ -1233,18 +1233,102 @@ bool item_PotionGrease(Item*& item, Entity* entity, Entity* usedBy)
 	}
 	if ( entity->setEffect(EFF_MAGIC_GREASE, true, duration, true) )
 	{
-		entity->setEffect(EFF_GREASY, true, 5 * TICKS_PER_SECOND, false);
+		if ( item->type == FOOD_GRYPHON_EGG )
+		{
+			if ( entity->behavior == &actMonster )
+			{
+				entity->setEffect(EFF_BLIND, true, 15 * TICKS_PER_SECOND, false);
+			}
+			else
+			{
+				entity->setEffect(EFF_MESSY, true, 15 * TICKS_PER_SECOND, false);
+			}
+
+			for ( auto node = map.creatures->first; node; node = node->next )
+			{
+				if ( Entity* entity2 = (Entity*)node->element )
+				{
+					if ( entity2 != entity )
+					{
+						if ( Stat* entitystats = entity2->getStats() )
+						{
+							if ( entitystats->type == GRYPHON )
+							{
+								bool found = false;
+								for ( int i = 0; i < 20; ++i )
+								{
+									std::string str = "gryphon_target_";
+									str += std::to_string(i);
+									if ( entitystats->getAttribute(str) != "" )
+									{
+										Uint32 uid = std::stoul(entitystats->getAttribute(str));
+										if ( uid == entity->getUID() )
+										{
+											found = true;
+											break;
+										}
+									}
+								}
+
+								if ( !found )
+								{
+									for ( int i = 0; i < 20; ++i )
+									{
+										std::string str = "gryphon_target_";
+										str += std::to_string(i);
+										if ( entitystats->getAttribute(str) != "" )
+										{
+											Uint32 uid = std::stoul(entitystats->getAttribute(str));
+											if ( !uidToEntity(uid) )
+											{
+												entitystats->setAttribute(str, std::to_string(entity->getUID()));
+												break;
+											}
+										}
+										else if ( entitystats->getAttribute(str) == "" )
+										{
+											entitystats->setAttribute(str, std::to_string(entity->getUID()));
+											break;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		else
+		{
+			entity->setEffect(EFF_GREASY, true, 5 * TICKS_PER_SECOND, false);
+		}
 		if ( usedBy && entity != usedBy )
 		{
-			if ( usedBy->behavior == &actPlayer )
+			if ( item->type == FOOD_GRYPHON_EGG )
 			{
-				Uint32 color = makeColorRGB(0, 255, 0);
-				messagePlayerMonsterEvent(usedBy->skill[2], color, *stats, Language::get(6244), Language::get(6243), MSG_COMBAT);
+				if ( usedBy->behavior == &actPlayer )
+				{
+					Uint32 color = makeColorRGB(0, 255, 0);
+					messagePlayerMonsterEvent(usedBy->skill[2], color, *stats, Language::get(7556), Language::get(7557), MSG_COMBAT);
+				}
+				if ( entity->behavior == &actPlayer )
+				{
+					Uint32 color = makeColorRGB(255, 0, 0);
+					messagePlayerColor(entity->skill[2], MESSAGE_COMBAT, color, Language::get(7555));
+				}
 			}
-			if ( entity->behavior == &actPlayer )
+			else
 			{
-				Uint32 color = makeColorRGB(255, 0, 0);
-				messagePlayerColor(entity->skill[2], MESSAGE_COMBAT, color, Language::get(6236));
+				if ( usedBy->behavior == &actPlayer )
+				{
+					Uint32 color = makeColorRGB(0, 255, 0);
+					messagePlayerMonsterEvent(usedBy->skill[2], color, *stats, Language::get(6244), Language::get(6243), MSG_COMBAT);
+				}
+				if ( entity->behavior == &actPlayer )
+				{
+					Uint32 color = makeColorRGB(255, 0, 0);
+					messagePlayerColor(entity->skill[2], MESSAGE_COMBAT, color, Language::get(6236));
+				}
 			}
 		}
 	}
@@ -5799,6 +5883,7 @@ int Item::getBaseFoodSatiation(ItemType type)
 			hungerIncrease = 600;
 			break;
 		case FOOD_FISH:
+		case FOOD_GRYPHON_EGG:
 			hungerIncrease = 500;
 			break;
 		case FOOD_TOMALLEY:
@@ -5921,7 +6006,14 @@ void item_Food(Item*& item, int player)
 
 	if ( multiplayer == CLIENT )
 	{
-		foodUseAbundanceEffect(item, player);
+		if ( item->beatitude < 0 && (item->type == FOOD_CREAMPIE || item->type == FOOD_GRYPHON_EGG) )
+		{
+			// no save
+		}
+		else
+		{
+			foodUseAbundanceEffect(item, player);
+		}
 		consumeItem(item, player);
 		return;
 	}
@@ -5940,7 +6032,14 @@ void item_Food(Item*& item, int player)
 	}
 	else
 	{
-		playSoundEntity(players[player]->entity, 50 + local_rng.rand() % 2, 64);
+		if ( item->beatitude < 0 && (item->type == FOOD_CREAMPIE || item->type == FOOD_GRYPHON_EGG) )
+		{
+			// no sound
+		}
+		else
+		{
+			playSoundEntity(players[player]->entity, 50 + local_rng.rand() % 2, 64);
+		}
 	}
 
 	// chance of rottenness
@@ -5974,13 +6073,21 @@ void item_Food(Item*& item, int player)
 	{
 		pukeChance = 100; // insectoids can eat anything.
 	}
-	else if ( item->beatitude < 0 && item->type != FOOD_CREAMPIE && pukeChance == 100 )
+	else if ( item->beatitude < 0 && (item->type != FOOD_CREAMPIE && item->type != FOOD_GRYPHON_EGG) && pukeChance == 100 )
 	{
 		pukeChance = 99; // make it so you will vomit
 	}
 
 	if ( item->beatitude < 0 && item->type == FOOD_CREAMPIE )
 	{
+		for ( int i = 0; i < 5; ++i )
+		{
+			if ( Entity* gib = spawnGib(players[player]->entity, 863) )
+			{
+				serverSpawnGibForClient(gib);
+			}
+		}
+		playSoundEntity(players[player]->entity, 764, 128);
 		messagePlayer(player, MESSAGE_COMBAT | MESSAGE_STATUS, Language::get(909));
 		if ( players[player] && players[player]->entity && players[player]->entity->setEffect(EFF_MESSY, true, 600, false) )
 		{
@@ -5996,11 +6103,95 @@ void item_Food(Item*& item, int player)
 				}
 			}
 		}
-		foodUseAbundanceEffect(item, player);
+		//foodUseAbundanceEffect(item, player);
 		consumeItem(item, player);
 		return;
 	}
-	if (((item->beatitude < 0 && item->type != FOOD_CREAMPIE) || (local_rng.rand() % pukeChance == 0)) && pukeChance < 100)
+	if ( item->beatitude < 0 && item->type == FOOD_GRYPHON_EGG )
+	{
+		for ( int i = 0; i < 5; ++i )
+		{
+			if ( Entity* gib = spawnGib(players[player]->entity, 863) )
+			{
+				serverSpawnGibForClient(gib);
+			}
+		}
+		playSoundEntity(players[player]->entity, 764, 128);
+		messagePlayer(player, MESSAGE_COMBAT | MESSAGE_STATUS, Language::get(7555));
+		if ( players[player] && players[player]->entity && players[player]->entity->setEffect(EFF_MESSY, true, 600, false) )
+		{
+			//messagePlayer(player, MESSAGE_COMBAT | MESSAGE_STATUS, Language::get(910));
+		}
+		else
+		{
+			if ( stats[player]->mask && stats[player]->mask->type == MASK_HAZARD_GOGGLES )
+			{
+				if ( !(players[player]->entity->behavior == &actPlayer && players[player]->entity->effectShapeshift != NOTHING) )
+				{
+					messagePlayerColor(player, MESSAGE_STATUS, makeColorRGB(0, 255, 0), Language::get(6088));
+				}
+			}
+		}
+
+		if ( players[player]->entity )
+		{
+			for ( auto node = map.creatures->first; node; node = node->next )
+			{
+				if ( Entity* entity2 = (Entity*)node->element )
+				{
+					if ( Stat* entitystats = entity2->getStats() )
+					{
+						if ( entitystats->type == GRYPHON )
+						{
+							bool found = false;
+							for ( int i = 0; i < 20; ++i )
+							{
+								std::string str = "gryphon_target_";
+								str += std::to_string(i);
+								if ( entitystats->getAttribute(str) != "" )
+								{
+									Uint32 uid = std::stoul(entitystats->getAttribute(str));
+									if ( uid == players[player]->entity->getUID() )
+									{
+										found = true;
+										break;
+									}
+								}
+							}
+
+							if ( !found )
+							{
+								for ( int i = 0; i < 20; ++i )
+								{
+									std::string str = "gryphon_target_";
+									str += std::to_string(i);
+									if ( entitystats->getAttribute(str) != "" )
+									{
+										Uint32 uid = std::stoul(entitystats->getAttribute(str));
+										if ( !uidToEntity(uid) )
+										{
+											entitystats->setAttribute(str, std::to_string(players[player]->entity->getUID()));
+											break;
+										}
+									}
+									else if ( entitystats->getAttribute(str) == "" )
+									{
+										entitystats->setAttribute(str, std::to_string(players[player]->entity->getUID()));
+										break;
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		//foodUseAbundanceEffect(item, player);
+		consumeItem(item, player);
+		return;
+	}
+	if (((item->beatitude < 0 && (item->type != FOOD_CREAMPIE && item->type != FOOD_GRYPHON_EGG)) || (local_rng.rand() % pukeChance == 0)) && pukeChance < 100)
 	{
 		if (players[player] && players[player]->entity && !(svFlags & SV_FLAG_HUNGER))
 		{
@@ -6112,6 +6303,7 @@ void item_Food(Item*& item, int player)
 			case FOOD_RATION_SWEET:
 			case FOOD_SHROOM:
 			case FOOD_NUT:
+			case FOOD_GRYPHON_EGG:
 				hungerIncrease = Item::getBaseFoodSatiation(item->type);
 				break;
 			case FOOD_BLOOD:
@@ -6219,6 +6411,7 @@ void item_Food(Item*& item, int player)
 						break;
 					case FOOD_MEAT:
 					case FOOD_FISH:
+					case FOOD_GRYPHON_EGG:
 						manaRegenPercent = 0.5;
 						break;
 					case FOOD_RATION:
@@ -7351,7 +7544,19 @@ void item_FoodAutomaton(Item*& item, int player)
 		{
 			messagePlayer(player, MESSAGE_COMBAT | MESSAGE_STATUS, Language::get(910));
 		}
-		foodUseAbundanceEffect(item, player);
+		//foodUseAbundanceEffect(item, player);
+		consumeItem(item, player);
+		return;
+	}
+
+	if ( item->beatitude < 0 && item->type == FOOD_GRYPHON_EGG )
+	{
+		messagePlayer(player, MESSAGE_STATUS | MESSAGE_COMBAT, Language::get(7555));
+		if ( players[player]->entity && players[player]->entity->setEffect(EFF_MESSY, true, 600, false) )
+		{
+			
+		}
+		//foodUseAbundanceEffect(item, player);
 		consumeItem(item, player);
 		return;
 	}
@@ -7390,6 +7595,7 @@ void item_FoodAutomaton(Item*& item, int player)
 		case FOOD_RATION_SWEET:
 		case FOOD_SHROOM:
 		case FOOD_NUT:
+		case FOOD_GRYPHON_EGG:
 			if ( svFlags & SV_FLAG_HUNGER )
 			{
 				messagePlayer(player, MESSAGE_STATUS, Language::get(3697)); // no effect.
@@ -7629,6 +7835,7 @@ bool itemIsConsumableByAutomaton(const Item& item)
 		case FOOD_RATION_SWEET:
 		case FOOD_SHROOM:
 		case FOOD_NUT:
+		case FOOD_GRYPHON_EGG:
 
 		case GEM_ROCK:
 		case GEM_GLASS:

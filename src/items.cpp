@@ -3184,7 +3184,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		playSoundPlayer(player, 90, 64);
 		return;
 	}
-	if ( item->type == FOOD_CREAMPIE && player >= 0 && players[player]->isLocalPlayer() && itemIsEquipped(item, player) )
+	if ( (item->type == FOOD_CREAMPIE || item->type == FOOD_GRYPHON_EGG) && player >= 0 && players[player]->isLocalPlayer() && itemIsEquipped(item, player) )
 	{
 		messagePlayer(player, MESSAGE_EQUIPMENT, Language::get(3874)); // can't eat while equipped.
 		playSoundPlayer(player, 90, 64);
@@ -4140,6 +4140,7 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case FOOD_RATION_SWEET:
 		case FOOD_SHROOM:
 		case FOOD_NUT:
+		case FOOD_GRYPHON_EGG:
 			item_Food(item, player);
 			break;
 		case FOOD_TIN:
@@ -5514,6 +5515,10 @@ Sint32 Item::potionGetEffectDurationMinimum(Entity* my, Stat* myStats) const
 	{
 		return 500;
 	}
+	if ( type == FOOD_GRYPHON_EGG )
+	{
+		return 750;
+	}
 
 	if ( itemCategory(this) != POTION )
 	{
@@ -5591,6 +5596,10 @@ Sint32 Item::potionGetEffectDurationMaximum(Entity* my, Stat* myStats) const
 	if ( type == GREASE_BALL )
 	{
 		return 750;
+	}
+	if ( type == FOOD_GRYPHON_EGG )
+	{
+		return 1000;
 	}
 
 	if ( itemCategory(this) != POTION )
@@ -6986,6 +6995,21 @@ bool Item::isThisABetterWeapon(const Item& newWeapon, const Item* const weaponAl
 {
 	if ( !weaponAlreadyHave )
 	{
+		int player = -1;
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( stats[i] == &wielder )
+			{
+				player = i;
+				break;
+			}
+		}
+
+		if ( player >= 0 )
+		{
+			return true;
+		}
+
 		//Any thing is better than no thing!
 		if ( wielder.type == AUTOMATON )
 		{
@@ -7011,19 +7035,37 @@ bool Item::isThisABetterWeapon(const Item& newWeapon, const Item* const weaponAl
 
 bool Item::isThisABetterArmor(const Item& newArmor, const Item* const armorAlreadyHave, Stat& wielder)
 {
+	int player = -1;
 	for ( int i = 0; i < MAXPLAYERS; ++i )
 	{
-		if ( FollowerMenu[i].entityToInteractWith )
+		if ( stats[i] == &wielder )
 		{
-			if ( newArmor.interactNPCUid == FollowerMenu[i].entityToInteractWith->interactedByMonster )
+			player = i;
+			break;
+		}
+	}
+
+	if ( player < 0 )
+	{
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( FollowerMenu[i].entityToInteractWith )
 			{
-				return true;
+				if ( newArmor.interactNPCUid == FollowerMenu[i].entityToInteractWith->interactedByMonster )
+				{
+					return true;
+				}
 			}
 		}
 	}
 
 	if ( !armorAlreadyHave )
 	{
+		if ( player >= 0 )
+		{
+			return true;
+		}
+
 		//Some thing is better than no thing!
 		if ( wielder.type == AUTOMATON )
 		{

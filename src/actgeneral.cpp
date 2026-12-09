@@ -1458,6 +1458,62 @@ void Entity::colliderOnDestroy()
 		{
 			spawnLeafPile(2730, this->x, this->y, false);
 		}
+		else if ( find->second.name == "gryphon_nest" )
+		{
+			auto& rng = this->entity_rng ? *this->entity_rng : local_rng;
+			int roll = 1 + rng.rand() % 3;
+			int numitems = 0;
+			while ( roll )
+			{
+				--roll;
+				dropItemMonster(newItem(FOOD_GRYPHON_EGG, EXCELLENT, -1 + rng.rand() % 3, 1, 0, false, nullptr), this, nullptr);
+				++numitems;
+			}
+			roll = 2;
+			while ( roll && numitems < 3 )
+			{
+				--roll;
+				if ( rng.rand() % 5 == 0 )
+				{
+					if ( rng.rand() % 5 == 0 )
+					{
+						if ( rng.rand() % 2 == 0 )
+						{
+							dropItemMonster(newItem(GEM_AQUAMARINE, (Status)(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, 0, false, nullptr), this, nullptr);
+						}
+						else
+						{
+							dropItemMonster(newItem(GEM_SAPPHIRE, (Status)(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, 0, false, nullptr), this, nullptr);
+						}
+					}
+					else
+					{
+						dropItemMonster(newItem(GEM_GLASS, (Status)(DECREPIT + rng.rand() % 4), -1 + rng.rand() % 3, 1, 4, false, nullptr), this, nullptr);
+					}
+				}
+				else
+				{
+					int count = 5 + rng.rand() % 5;
+					dropItemMonster(newItem(BONE_THROWING, DECREPIT, -1 + rng.rand() % 3, 3 + rng.rand() % 6, 0, false, nullptr), this, nullptr, count);
+				}
+				++numitems;
+			}
+
+			for ( auto node = map.entities->first; node; node = node->next )
+			{
+				if ( Entity* entity = (Entity*)node->element )
+				{
+					if ( entity->behavior == &actSummonTrap && entity->skill[0] == GRYPHON )
+					{
+						if ( entity->skill[3] == 1 && entity->skill[4] == 0 ) //SUMMONTRAP_SPAWNCYCLES, SUMMONTRAP_INVERT
+						{
+							entity->skill[4] = 1; // invert power to force spawn
+							break;
+						}
+					}
+				}
+			}
+		}
 		else if ( find->second.name == "keep_shrine" )
 		{
 			createParticleFociSorcery(this, SPELL_NONE, true, true);
@@ -2320,6 +2376,13 @@ void actColliderDecoration(Entity* my)
 				}
 			}
 			else if ( my->sprite == 1197 || my->sprite == 1198 )
+			{
+				if ( my->z > 7.49 || my->z < 7.51 )
+				{
+					checkWallDeletion = true;
+				}
+			}
+			else if ( my->sprite == 1624 )
 			{
 				if ( my->z > 7.49 || my->z < 7.51 )
 				{

@@ -312,6 +312,37 @@ void TreasureRoomGenerator::init()
 					}
 				}
 			}
+
+			// mail spawns
+			{
+				auto& floors_stations = station_floors[j];
+				std::vector<unsigned int> chances = { 0, 7, 10, 10, 7 };
+				if ( j == 0 ) // normal track, less chance for any mailbox
+				{
+					chances[0] = 20;
+				}
+
+				int index = -1;
+				for ( auto& chance : chances )
+				{
+					++index;
+					if ( index == 0 ) { continue; }
+
+					auto find = floors_stations.find(i + index);
+					if ( find != floors_stations.end() )
+					{
+						chance = std::max(1, (int)chance - (int)(3 * (int)find->second.size()));
+					}
+				}
+
+				int res1 = treasure_rng.discrete(chances.data(), chances.size());
+				chances[res1] = 0;
+				int res2 = treasure_rng.discrete(chances.data(), chances.size());
+				chances[res2] = 0;
+
+				floors_stations[i + res1].push_back("mailbox1");
+				floors_stations[i + res2].push_back("mailbox2");
+			}
 		}
 	}
 
@@ -2275,6 +2306,82 @@ int generateDungeon(char* levelset, Uint32 seed)
 		}
 		levellimit = (map.width * map.height);
 
+		std::vector<unsigned int> room_walls(numlevels, 0);
+		int prev_room_walls = 0;
+		int citadel_paths = 0;
+		if ( !strncmp(map.name, "Citadel", 7) )
+		{
+			// traverse the map list to the picked level
+			int c = -1;
+			node = mapList.first;
+			while ( node && c < numlevels )
+			{
+				++c;
+				if ( node_t* node2 = ((list_t*)node->element)->first )
+				{
+					if ( map_t* tempMap = (map_t*)node2->element )
+					{
+						bool left = false;
+						bool right = false;
+						bool up = false;
+						bool down = false;
+						for ( int y0 = 0; y0 < tempMap->height; y0++ )
+						{
+							// left wall
+							int x0 = 0;
+							int tile = tempMap->tiles[OBSTACLELAYER + y0 * MAPLAYERS + x0 * MAPLAYERS * tempMap->height];
+							if ( tile && tile != 201 )
+							{
+								left = true;
+							}
+
+							// right wall
+							x0 = tempMap->width - 1;
+							tile = tempMap->tiles[OBSTACLELAYER + y0 * MAPLAYERS + x0 * MAPLAYERS * tempMap->height];
+							if ( tile && tile != 201 )
+							{
+								right = true;
+							}
+						}
+						for ( int x0 = 1; x0 < tempMap->width - 1; x0++ )
+						{
+							// up wall
+							int y0 = 0;
+							int tile = tempMap->tiles[OBSTACLELAYER + y0 * MAPLAYERS + x0 * MAPLAYERS * tempMap->height];
+							if ( tile && tile != 201 )
+							{
+								up = true;
+							}
+
+							// down wall
+							y0 = tempMap->height - 1;
+							tile = tempMap->tiles[OBSTACLELAYER + y0 * MAPLAYERS + x0 * MAPLAYERS * tempMap->height];
+							if ( tile && tile != 201 )
+							{
+								down = true;
+							}
+						}
+						if ( up )
+						{
+							room_walls[c]++;
+						}
+						if ( down )
+						{
+							room_walls[c]++;
+						}
+						if ( left )
+						{
+							room_walls[c]++;
+						}
+						if ( right )
+						{
+							room_walls[c]++;
+						}
+					}
+				}
+				node = node->next;
+			}
+		}
 
 		if ( secretlevelexit )
 		{
@@ -2445,26 +2552,125 @@ int generateDungeon(char* levelset, Uint32 seed)
 				{
 					break;
 				}
-				levelnum = map_rng.rand() % (numlevels); // draw randomly from the pool
 
-				// traverse the map list to the picked level
-				node = mapList.first;
-				i = 0;
-				j = -1;
-				while (1)
+				bool picked = false;
+				if ( !strncmp(map.name, "Citadel", 7) )
 				{
-					if (possiblerooms[i])
+					static ConsoleVariable<bool> cvar_citadeltest("/citadeltest", true);
+					if ( *cvar_citadeltest || !(svFlags & SV_FLAG_CHEATS) )
 					{
-						++j;
-						if (j == levelnum)
+						std::vector<unsigned int> chances = room_walls;
+						int index = -1;
+						bool anychances = false;
+						for ( auto& weight : chances )
 						{
-							break;
+							++index;
+							if ( !possiblerooms[index] )
+							{
+								weight = 0;
+								continue;
+							}
+
+
+							if ( citadel_paths % 7 == 2 )
+							{
+								if ( index != 31 && possiblerooms[31] )
+								{
+									weight = 0;
+								}
+								else
+								{
+									weight = 1;
+									anychances = true;
+								}
+								continue;
+							}
+							else
+							{
+								if ( index == 31 )
+								{
+									weight = 0;
+									continue;
+								}
+							}
+
+							if ( prev_room_walls != 0 )
+							{
+								if ( weight <= 2 )
+								{
+									weight = 4;
+								}
+								else
+								{
+									weight = 1;
+								}
+							}
+							else
+							{
+								weight = (10 - 2 * weight);
+							}
+							anychances = true;
+						}
+						if ( chances.size() && anychances )
+						{
+							int pick = map_rng.discrete(chances.data(), chances.size()); // draw randomly from the pool
+							++citadel_paths;
+
+							// traverse the map list to the picked level
+							node = mapList.first;
+							j = -1;
+							while ( 1 )
+							{
+								++j;
+
+								if ( j == pick )
+								{
+									break;
+								}
+
+								node = node->next;
+							}
+							levelnum = pick - 1;
+							levelnum2 = pick;
+
+							picked = true;
 						}
 					}
-					node = node->next;
-					++i;
 				}
-				levelnum2 = i;
+
+				if ( !picked )
+				{
+					levelnum = map_rng.rand() % (numlevels); // draw randomly from the pool
+
+					// traverse the map list to the picked level
+					node = mapList.first;
+					i = 0;
+					j = -1;
+					while (1)
+					{
+						if (possiblerooms[i])
+						{
+							++j;
+							if (j == levelnum)
+							{
+								break;
+							}
+						}
+						node = node->next;
+						++i;
+					}
+					levelnum2 = i;
+				}
+
+
+				if ( !strncmp(map.name, "Citadel", 7) )
+				{
+					if ( levelnum2 < room_walls.size() )
+					{
+						prev_room_walls = room_walls[levelnum2];
+					}
+				}
+
 				node = ((list_t*)node->element)->first;
 				doorNode = node->next;
 				tempMap = (map_t*)node->element;
@@ -6844,6 +7050,52 @@ int generateDungeon(char* levelset, Uint32 seed)
 	{
 		numBreakables = std::min(25, numpossiblelocations / 10);
 	}
+
+	int fortress_nest = 0;
+	if ( levelData.id.find("fortress") != std::string::npos )
+	{
+		BaronyRNG nest_rng;
+		nest_rng.seedBytes(&uniqueGameKey, sizeof(uniqueGameKey));
+
+		int rng_rolls = 8;
+		int startlvl = 11;
+		if ( levelData.id.find("fortress2") != std::string::npos )
+		{
+			startlvl = 26;
+			rng_rolls = 16;
+		}
+
+		while ( rng_rolls )
+		{
+			--rng_rolls;
+			nest_rng.rand();
+		}
+
+		std::vector<unsigned int> nest_chances = { 1, 1, 1, 1 };
+		int pick1 = nest_rng.discrete(nest_chances.data(), nest_chances.size());
+		nest_chances[pick1] = 0;
+		int pick2 = nest_rng.discrete(nest_chances.data(), nest_chances.size());
+		pick1 += startlvl;
+		pick2 += startlvl;
+		if ( currentlevel == pick1 || currentlevel == pick2 )
+		{
+			if ( currentlevel == pick2 )
+			{
+				fortress_nest = 2;
+			}
+			else
+			{
+				fortress_nest = 1 + nest_rng.rand() % 2;
+			}
+			numBreakables += fortress_nest;
+		}
+		else
+		{
+			fortress_nest = 0 + nest_rng.rand() % 2;
+			numBreakables += fortress_nest;
+		}
+	}
+
 	struct BreakableNode_t
 	{
 		BreakableNode_t(int _walls, int _x, int _y, int _dir, int _id = -1)
@@ -7241,26 +7493,29 @@ int generateDungeon(char* levelset, Uint32 seed)
 						}
 					}
 				}
-				//else if ( stationSpawn == "mailbox" )
-				//{
-				//	Entity* stationEntity = newEntity(302 + map_rng.rand() % 2, 1, map.entities, nullptr); // mailbox
-				//	stationEntity->x = x * 16.0;
-				//	stationEntity->y = y * 16.0;
-				//	stationEntity->workStationDir = top.dir / 2;
+				else if ( stationSpawn == "mailbox1" || stationSpawn == "mailbox2" )
+				{
+					if ( !shoplevel )
+					{
+						Entity* stationEntity = newEntity(302 + map_rng.rand() % 2, 1, map.entities, nullptr); // mailbox
+						stationEntity->x = x * 16.0;
+						stationEntity->y = y * 16.0;
+						stationEntity->workStationDir = top.dir / 2;
 
-				//	stationLocations.erase(stationLocations.begin() + pickedPos);
-				//	posChances.erase(posChances.begin() + pickedPos);
-				//	possiblelocations[y + x * map.height] = false;
-				//	--numpossiblelocations;
+						stationLocations.erase(stationLocations.begin() + pickedPos);
+						posChances.erase(posChances.begin() + pickedPos);
+						possiblelocations[y + x * map.height] = false;
+						--numpossiblelocations;
 
-				//	if ( *cvar_debug_station_spawn )
-				//	{
-				//		if ( (svFlags & SV_FLAG_CHEATS) )
-				//		{
-				//			messagePlayer(clientnum, MESSAGE_DEBUG, "[STATIONS]: %s generated at x:%d y:%d", stationSpawn.c_str(), x, y);
-				//		}
-				//	}
-				//}
+						if ( *cvar_debug_station_spawn )
+						{
+							if ( (svFlags & SV_FLAG_CHEATS) )
+							{
+								messagePlayer(clientnum, MESSAGE_DEBUG, "[STATIONS]: %s generated at x:%d y:%d", stationSpawn.c_str(), x, y);
+							}
+						}
+					}
+				}
 				else if ( stationSpawn == "anvil" )
 				{
 					Entity* stationEntity = newEntity(313, 1, map.entities, nullptr); // workbench
@@ -8052,27 +8307,67 @@ int generateDungeon(char* levelset, Uint32 seed)
 
 		if ( !strncmp(map.filename, "fortress", 8) )
 		{
-			if ( levelData.id == "fortress1_1"
+			bool mushroomWeightAdjust = levelData.id == "fortress1_1"
 				|| levelData.id == "fortress1_2"
 				|| levelData.id == "fortress1_3"
-				|| levelData.id == "fortress1_4" )
+				|| levelData.id == "fortress1_4";
+
+			int index = -1;
+			for ( auto id : ids )
 			{
-				int index = -1;
-				for ( auto id : ids )
+				++index;
+				auto findData = EditorEntityData_t::colliderData.find(id);
+				if ( findData != EditorEntityData_t::colliderData.end() )
 				{
-					++index;
-					auto findData = EditorEntityData_t::colliderData.find(id);
-					if ( findData != EditorEntityData_t::colliderData.end() )
+					if ( findData->second.name.find("mushroom_spell") != std::string::npos )
 					{
-						if ( findData->second.name.find("mushroom_spell") != std::string::npos )
+						if ( mushroomWeightAdjust )
 						{
 							chances[index] = std::max((int)chances[index] - 2, 1);
+						}
+					}
+					else if ( findData->second.name == "gryphon_nest" )
+					{
+						chances[index] = 0;
+						if ( fortress_nest > 0 )
+						{
+							std::vector<unsigned int> nest_chances;
+							for ( auto& b : breakableLocations )
+							{
+								if ( b.walls == 2 && b.id == -1 )
+								{
+									nest_chances.push_back(1);
+								}
+								else
+								{
+									nest_chances.push_back(0);
+								}
+							}
+
+							while ( fortress_nest )
+							{
+								bool anychances = false;
+								for ( auto c : nest_chances )
+								{
+									if ( c > 0 )
+									{
+										anychances = true;
+									}
+								}
+
+								if ( !anychances ) { break; }
+
+								int pick = map_rng.discrete(nest_chances.data(), nest_chances.size());
+								breakableLocations[pick].id = id;
+								--fortress_nest;
+							}
 						}
 					}
 				}
 			}
 		}
 
+		int nest_index = editorEntityData.colliderNameIndexes["gryphon_nest"];
 		Monster lastMonsterEvent = NOTHING;
 		int lastSpellEvent = 0;
 		while ( !breakableLocations.empty() )
@@ -8194,7 +8489,11 @@ int generateDungeon(char* levelset, Uint32 seed)
 					}
 				}
 
-				if ( !map.tiles[index] && map_rng.rand() % 2 == 1 )
+				if ( findData->first == nest_index )
+				{
+					// nothing yet
+				}
+				else if ( !map.tiles[index] && map_rng.rand() % 2 == 1 )
 				{
 					// nothing over pits 50%
 				}
@@ -8593,6 +8892,13 @@ int generateDungeon(char* levelset, Uint32 seed)
 			}
 		}
 
+		bool fortressKey = false;
+		if ( !strncmp(map.filename, "fortress", 8) )
+		{
+			fortressKey = true;
+			chances[KEY_GEN_BREAKABLE] = 200;
+		}
+
 		Entity* playerStart = nullptr;
 		for ( node = map.entities->first; node != NULL; node = node->next )
 		{
@@ -8756,6 +9062,12 @@ int generateDungeon(char* levelset, Uint32 seed)
 						else
 						{
 							tileWeight = 1;
+						}
+						if ( fortressKey
+							&& pair.first->sprite == 179
+							&& pair.first->colliderDamageTypes == editorEntityData.colliderNameIndexes["gryphon_nest"] )
+						{
+							tileWeight = 10;
 						}
 						pair.second = tileWeight;
 					}
@@ -9204,12 +9516,61 @@ int generateDungeon(char* levelset, Uint32 seed)
 			// failsafe if no objects available
 			std::vector<int> goodSpots;
 			std::vector<int> goodDeadEnds;
+			if ( !strncmp(map.filename, "fortress", 8) )
+			{
+				if ( levelData.id.find("fortress2") != std::string::npos )
+				{
+					int roll = uniqueGameKey % 3;
+					if ( levelData.id == "fortress2_2"
+						|| levelData.id == "fortress2_3"
+						|| (levelData.id == "fortress2_1" && roll == 1)
+						|| (levelData.id == "fortress2_4" && roll == 2) )
+					{
+						// place gryphon spawner
+						std::vector<std::pair<int, int>> coords =
+						{
+							{1, 1},
+							{1, 13},
+							{1, 24},
+							{1, 46},
+							{12, 1},
+							{23, 1},
+							{34, 1},
+							{46, 1},
+							{46, 13},
+							{46, 24},
+							{46, 35},
+							{46, 46},
+							{12, 46},
+							{23, 46},
+							{34, 46},
+						};
+
+						int pick = map_rng.rand() % coords.size();
+
+						Entity* summonTrap = newEntity(97, 1, map.entities, nullptr);
+						summonTrap->x = coords[pick].first * 16.0;
+						summonTrap->y = coords[pick].second * 16.0;
+						setSpriteAttributes(summonTrap, nullptr, nullptr);
+						summonTrap->skill[0] = GRYPHON;
+
+						char buf[256] = "";
+						snprintf(buf, sizeof(buf), "@script @power=%d,%d @triggerif=always", coords[pick].first, coords[pick].second);
+						Entity* script = textSourceScript.createScriptEntityInMapGen(coords[pick].first, coords[pick].second, buf);
+						script->textSourceDelay = 4 * 60 * TICKS_PER_SECOND;
+						int addSeconds = map_rng.rand() % 120;
+						script->textSourceDelay += addSeconds * TICKS_PER_SECOND;
+					}
+				}
+			}
 			for ( int x = 0; x < map.width; ++x )
 			{
 				for ( int y = 0; y < map.height; ++y )
 				{
 					if ( possiblelocations[y + x * map.height] == true && treasureRoomLocations[x + y * map.width] == false
-						&& map.tiles[(y)*MAPLAYERS + (x)*MAPLAYERS * map.height] && !shoparea[y + x * map.height] )
+						&& map.tiles[(y)*MAPLAYERS + (x)*MAPLAYERS * map.height] 
+						&& !map.tiles[OBSTACLELAYER + (y)*MAPLAYERS + (x)*MAPLAYERS * map.height]
+						&& !shoparea[y + x * map.height] )
 					{
 						goodSpots.push_back(x + 10000 * y);
 

@@ -2265,7 +2265,8 @@ void drawStatusNew(const int player)
 						}
 						else if ( !disableItemUsage && (itemCategory(item) == POTION || itemCategory(item) == SPELLBOOK 
 							|| itemCategory(item) == SPELL_CAT
-							|| item->type == FOOD_CREAMPIE) &&
+							|| item->type == FOOD_CREAMPIE
+							|| item->type == FOOD_GRYPHON_EGG) &&
 							(/*keystatus[SDLK_LALT] || keystatus[SDLK_RALT]*/Input::inputs[player].binary("Alternate Use Modifier") ))
 						{
 							Input::inputs[player].consumeBinaryToggle("MenuRightClick");
@@ -3341,7 +3342,8 @@ void drawStatusNew(const int player)
 			}
 			else if ( (/*keystatus[SDLK_LALT] || keystatus[SDLK_RALT]*/ input.binary("Alternate Use Modifier"))
 				&& (itemCategory(item) == POTION || itemCategory(item) == SPELLBOOK || itemCategory(item) == SPELL_CAT
-				|| item->type == FOOD_CREAMPIE) )
+				|| item->type == FOOD_CREAMPIE
+				|| item->type == FOOD_GRYPHON_EGG) )
 			{
 				badpotion = true;
 				learnedSpell = true;

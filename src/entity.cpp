@@ -671,6 +671,40 @@ int Entity::entityLightAfterReductions(Stat& myStats, Entity* observer)
 	{
 		if ( Stat* observerStats = observer->getStats() )
 		{
+			if ( observerStats->type == GRYPHON )
+			{
+				if ( (observerStats->getAttributeInt("gryphon_retreat") > 0 
+						|| observerStats->getAttributeInt("gryphon_sleep") > 0
+						|| observerStats->getAttributeInt("gryphon_return") == 1)
+					&& observer->monsterSpecialState == GRYPHON_SKYBOX )
+				{
+					return 0;
+				}
+				else
+				{
+					if ( observer->monsterSpecialState == GRYPHON_SKYBOX || observer->monsterSpecialState == GRYPHON_FLY )
+					{
+						light = std::max(light, 7 * 16);
+					}
+					else
+					{
+						light = std::max(light, 5 * 16);
+					}
+					if ( observerStats->getAttribute("gryphon_hunt_target") != "" )
+					{
+						Uint32 uid = std::stoul(observerStats->getAttribute("gryphon_hunt_target"));
+						if ( uid == this->getUID() )
+						{
+							light = std::max(light, 9 * 16);
+						}
+						else
+						{
+							light = 16;
+						}
+					}
+				}
+			}
+
 			if ( observerStats->getAttribute("FIND_TARGET_OVERRIDE_SIGHT_TICKS") != "" )
 			{
 				int sightTicks = std::stoi(observerStats->getAttribute("FIND_TARGET_OVERRIDE_SIGHT_TICKS"));
@@ -2164,6 +2198,10 @@ void Entity::effectTimes()
 						messagePlayer(player, MESSAGE_STATUS, Language::get(603));
 						break;
 					case EFF_FAST:
+						if ( myStats->type == GRYPHON )
+						{
+							updateClient = true;
+						}
 						messagePlayer(player, MESSAGE_STATUS, Language::get(604));
 						break;
 					case EFF_PARALYZED:
@@ -13134,6 +13172,7 @@ fireagain:
 				|| itemCategory(myStats->weapon) == GEM 
 				|| itemCategory(myStats->weapon) == THROWN
 				|| myStats->weapon->type == FOOD_CREAMPIE
+				|| myStats->weapon->type == FOOD_GRYPHON_EGG
 				|| itemIsThrowableTinkerTool(myStats->weapon)
 				|| myStats->weapon->type == TOOL_DUCK )
 			{
@@ -19602,6 +19641,7 @@ fireagain:
 								|| (local_rng.rand() % 4 == 0 && pose == MONSTER_POSE_GOLEM_SMASH)
 								|| (local_rng.rand() % 4 == 0 && pose == PLAYER_POSE_GOLEM_SMASH)
 								|| myStats->type == STAREMASTER
+								|| (local_rng.rand() % 5 == 0 && myStats->type == GRYPHON)
 								|| boneBreak
 								|| hitstats->getEffectActive(EFF_RUPTURE)
 								|| (thornsEffect < 0 && behavior == &actPlayer)
@@ -19621,6 +19661,13 @@ fireagain:
 								else if ( (myStats->type == VAMPIRE && this->behavior == &actMonster) || myStats->getEffectActive(EFF_VAMPIRICAURA) )
 								{
 									if ( local_rng.rand() % 2 == 0 ) // 50% for heavy bleed effect.
+									{
+										heavyBleedEffect = true;
+									}
+								}
+								else if ( myStats->type == GRYPHON )
+								{
+									if ( local_rng.rand() % 4 == 0 ) // 25% for heavy bleed effect.
 									{
 										heavyBleedEffect = true;
 									}
@@ -20701,6 +20748,13 @@ bool Entity::teleport(int tele_x, int tele_y)
 			messagePlayer(player, MESSAGE_HINT, Language::get(707));
 			return false;
 		}
+	}
+
+	if ( getRace() == STAREMASTER )
+	{
+		x = oldx;
+		y = oldy;
+		return false;
 	}
 
 	// play sound effect
@@ -23022,9 +23076,23 @@ bool Entity::checkEnemy(Entity* your)
 			{
 				result = true;
 			}
-			else if ( myStats->type == GRYPHON && your->behavior == &actPlayer )
+			else if ( myStats->type == GRYPHON )
 			{
-				result = true;
+				if ( your->behavior == &actPlayer )
+				{
+					result = true;
+				}
+				else
+				{
+					std::string str = std::to_string(your->getUID());
+					for ( auto& attr : myStats->attributes )
+					{
+						if ( attr.second == str && attr.first.find("gryphon_target_") != std::string::npos )
+						{
+							result = true;
+						}
+					}
+				}
 			}
 			else if ( yourStats->type == GRYPHON && behavior == &actPlayer )
 			{
@@ -27370,6 +27438,10 @@ void Entity::handleHumanoidWeaponLimb(Entity* weaponLimb, Entity* weaponArmLimb)
 	{
 		weaponLimb->focalz += 1;
 	}
+	else if ( weaponLimb->sprite == items[FOOD_GRYPHON_EGG].index )
+	{
+		weaponLimb->focalx += 1;
+	}
 	else if ( weaponLimb->sprite == items[BLACKIRON_DART].index
 		|| weaponLimb->sprite == items[BLACKIRON_DART_FRENZY].index )
 	{
@@ -28699,6 +28771,7 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 				if ( myStats->type == LICH || myStats->type == DEVIL
 					|| myStats->type == LICH_FIRE || myStats->type == LICH_ICE
 					|| myStats->type == DRAGON
+					|| myStats->type == GRYPHON
 					|| myStats->type == SHADOW )
 				{
 					return false;
@@ -29275,6 +29348,10 @@ void Entity::monsterAcquireAttackTarget(const Entity& target, Sint32 state, bool
 		|| ((myStats->getEffectActive(EFF_COMMAND) >= 1 && myStats->getEffectActive(EFF_COMMAND) < MAXPLAYERS + 1)) )
 	{
 		serverUpdateEntitySkill(this, 1); // update monsterTarget for player leaders.
+	}
+	else if ( myStats->type == GRYPHON && monsterState != oldMonsterState )
+	{
+		serverUpdateEntitySkill(this, 1); // update monsterTarget
 	}
 
 	if ( !hadOldTarget && myStats->type == SHADOW )
@@ -30865,6 +30942,10 @@ bool Entity::shouldRetreat(Stat& myStats)
 	}
 	else if ( myStats.type == GRYPHON )
 	{
+		if ( myStats.getAttributeInt("gryphon_retreat") > 0 )
+		{
+			return true;
+		}
 		return false;
 	}
 	else if ( myStats.type == WATER_ELEMENTAL )
@@ -31069,6 +31150,10 @@ bool Entity::backupWithRangedWeapon(Stat& myStats, int dist, int hasrangedweapon
 		return false;
 	}
 	if ( myStats.type == SPIDER && monsterSpecialState > 0 )
+	{
+		return false;
+	}
+	if ( myStats.type == SHADOW && myStats.weapon && itemCategory(myStats.weapon) == SPELLBOOK )
 	{
 		return false;
 	}
@@ -38126,6 +38211,24 @@ void Entity::creatureHandleLiftZ()
 		case MONSTER_UNUSED_15:
 		default:
 			break;
+	}
+
+	if ( type == GREMLIN && myStats && myStats->getAttribute("gryphon_abducted") != "" )
+	{
+		Uint32 uid = std::stoul(myStats->getAttribute("gryphon_abducted"));
+		if ( Entity* gryphon = uidToEntity(uid) )
+		{
+			if ( gryphon->bodyparts.size() > 0 && gryphon->monsterSpecialState == GRYPHON_SKYBOX )
+			{
+				z -= (this->z - gryphon->bodyparts[0]->z - 12.0);
+			}
+			myStats->setEffectActive(EFF_PARALYZED, 1);
+			myStats->EFFECTS_TIMERS[EFF_PARALYZED] = std::max(1 * TICKS_PER_SECOND, myStats->EFFECTS_TIMERS[EFF_PARALYZED]);
+		}
+		else
+		{
+			myStats->setAttribute("gryphon_abducted", "");
+		}
 	}
 }
 

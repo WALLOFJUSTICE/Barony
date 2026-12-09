@@ -21,6 +21,7 @@
 #include "player.hpp"
 #include "magic/magic.hpp"
 #include "prng.hpp"
+#include "paths.hpp"
 
 void initGryphon(Entity* my, Stat* myStats)
 {
@@ -31,11 +32,54 @@ void initGryphon(Entity* my, Stat* myStats)
 	my->initMonster(2430);
 	my->z = 0.0;
 
+	char buf[64];
+	snprintf(buf, sizeof(buf), "%lu", my->getUID());
+	fmod_result = fmod_system->createChannelGroup(buf, &my->entity_group_sound);
+	FMODErrorCheck();
+	if ( auto chan = my->entity_group_sound )
+	{
+		FMOD::DSP* dspreverb = 0;
+		fmod_result = fmod_system->createDSPByType(FMOD_DSP_TYPE_SFXREVERB, &dspreverb);
+		FMODErrorCheck();
+
+		fmod_result = chan->addDSP(0, dspreverb);
+		dspreverb->setBypass(false);
+		FMODErrorCheck();
+
+		FMOD_REVERB_PROPERTIES props = FMOD_PRESET_QUARRY;
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_DECAYTIME, props.DecayTime);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_EARLYDELAY, props.EarlyDelay);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_LATEDELAY, props.LateDelay);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_HFREFERENCE, props.HFReference);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_HFDECAYRATIO, props.HFDecayRatio);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_DIFFUSION, props.Diffusion);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_DENSITY, props.Density);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_LOWSHELFFREQUENCY, props.LowShelfFrequency);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_LOWSHELFGAIN, props.LowShelfGain);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_HIGHCUT, props.HighCut);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_EARLYLATEMIX, props.EarlyLateMix);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_WETLEVEL, props.WetLevel);
+		dspreverb->setParameterFloat(FMOD_DSP_SFXREVERB_DRYLEVEL, 0.f);
+
+		//FMOD::DSP* dsp_eq = 0;
+		//fmod_result = fmod_system->createDSPByType(FMOD_DSP_TYPE_THREE_EQ, &dsp_eq);
+		//FMODErrorCheck();
+		//
+		//dsp_eq->setParameterFloat(FMOD_DSP_THREE_EQ_LOWGAIN, 0.f);
+		//dsp_eq->setParameterFloat(FMOD_DSP_THREE_EQ_MIDGAIN, 0.f);
+		//dsp_eq->setParameterFloat(FMOD_DSP_THREE_EQ_HIGHGAIN, 0.f);
+
+		//fmod_result = chan->addDSP(1, dsp_eq);
+		//FMODErrorCheck();
+
+		sound_group->addGroup(chan);
+	}
+
 	if ( multiplayer != CLIENT )
 	{
-		MONSTER_SPOTSND = 385;
+		MONSTER_SPOTSND = 944;
 		MONSTER_SPOTVAR = 3;
-		MONSTER_IDLESND = 382;
+		MONSTER_IDLESND = 941;
 		MONSTER_IDLEVAR = 2;
 	}
 	if ( multiplayer != CLIENT && !MONSTER_INIT )
@@ -263,49 +307,25 @@ void gryphonDie(Entity* my)
 	{
 		Entity* gib = spawnGib(my);
 	    if (c < 8) {
-			switch ( c )
-			{
-			case 0:
-				gib->sprite = my->sprite + 1;
-				break;
-			case 1:
-				gib->sprite = my->sprite + 2;
-				break;
-			case 2:
-				gib->sprite = my->sprite + 3;
-				break;
-			case 3:
-				gib->sprite = my->sprite + 5;
-				break;
-			case 4:
-				gib->sprite = my->sprite + 7;
-				break;
-			case 5:
-				gib->sprite = my->sprite + 9;
-				break;
-			case 6:
-				gib->sprite = my->sprite + 12;
-				break;
-			case 7:
-				gib->sprite = my->sprite + 14;
-				break;
-			default:
-				break;
-			}
-
 	        gib->skill[5] = 1; // poof
+			if ( my->bodyparts.size() )
+			{
+				if ( c < my->bodyparts.size() )
+				{
+					gib->sprite = my->bodyparts[c]->sprite;
+					gib->x = my->bodyparts[c]->x;
+					gib->y = my->bodyparts[c]->y;
+					gib->z = my->bodyparts[c]->z;
+				}
+			}
 	    }
-		if ( my->bodyparts.size() )
-		{
-			gib->z = my->bodyparts[0]->z - 4;
-		}
 		serverSpawnGibForClient(gib);
 	}
 
 	my->spawnBlood();
 
 	//playSoundEntity(my, 28, 128);
-	playSoundEntity(my, 388 + local_rng.rand() % 2, 128);
+	playSoundEntity(my, 946 + local_rng.rand() % 2, 128);
 
 	my->removeMonsterDeathNodes();
 
@@ -336,6 +356,11 @@ void gryphonDie(Entity* my)
 #define GRYPHON_ATK_X body->fskill[9]
 #define GRYPHON_DIVE_ANIM body->fskill[10]
 #define GRYPHON_DIVE_PITCH body->fskill[11]
+#define GRYPHON_LIMB_PREV entity->skill[3]
+#define GRYPHON_LIMB_STEP entity->skill[4]
+#define GRYPHON_LIMB_ANGLE entity->fskill[12]
+#define GRYPHON_SPAWN_INIT body->skill[5]
+#define GRYPHON_GLIDE body->fskill[13]
 
 void gryphonCeilingBust(Entity* my)
 {
@@ -447,6 +472,65 @@ void createVortexFx(Entity* my, real_t x, real_t y)
 	spellTimer->skill[2] = val;
 }
 
+void gryphonDoRetreat(Entity* my, Stat* myStats)
+{
+	if ( !my || !myStats ) { return; }
+
+	myStats->setAttributeInt("gryphon_retreat", 120 * TICKS_PER_SECOND);
+	std::vector<std::pair<int, int>> coords =
+	{
+		{1, 1},
+		{1, 13},
+		{1, 24},
+		{1, 46},
+		{12, 1},
+		{23, 1},
+		{34, 1},
+		{46, 1},
+		{46, 13},
+		{46, 24},
+		{46, 35},
+		{46, 46},
+		{12, 46},
+		{23, 46},
+		{34, 46},
+	};
+	real_t longest = 0.0;
+	std::pair<int, int> longestCoord;
+	int index = -1;
+	int ox = my->x / 16;
+	int oy = my->y / 16;
+	for ( auto& coord : coords )
+	{
+		++index;
+		real_t dist = pow(ox - coord.first, 2) + pow(oy - coord.second, 2);
+		if ( dist > longest )
+		{
+			longestCoord = coord;
+			longest = dist;
+		}
+	}
+	if ( longest < 1.0 )
+	{
+		longestCoord = coords[local_rng.rand() % coords.size()];
+	}
+
+	for ( int i = 0; i < NUMEFFECTS; ++i )
+	{
+		if ( i != EFF_LEVITATING && i != EFF_ROOTED )
+		{
+			myStats->clearEffect(i);
+			myStats->EFFECTS_TIMERS[i] = 0;
+		}
+	}
+	my->monsterReleaseAttackTarget();
+	myStats->setEffectActive(EFF_PARALYZED, 1);
+	myStats->EFFECTS_TIMERS[EFF_PARALYZED] = -1;
+	my->serverUpdateEffectsForEntity(true);
+	myStats->setAttributeInt("gryphon_retreat_x", longestCoord.first);
+	myStats->setAttributeInt("gryphon_retreat_y", longestCoord.second);
+}
+
 void Entity::gryphonChooseWeapon(const Entity* target, double dist)
 {
 	if ( monsterSpecialTimer != 0 )
@@ -460,63 +544,208 @@ void Entity::gryphonChooseWeapon(const Entity* target, double dist)
 		return;
 	}
 
-	if ( monsterSpecialTimer == 0
-		&& (ticks % 10 == 0) )
+	int sleep = myStats->getAttributeInt("gryphon_sleep");
+	if ( sleep > 0 )
 	{
-		int timer = 0;
-		if ( myStats->getAttribute("gryphon_state_delay") != "" )
+		--sleep;
+		if ( sleep <= 0 )
 		{
-			timer = std::stoi(myStats->getAttribute("gryphon_state_delay"));
-		}
+			sleep = 0;
 
-		int idle_timer = 0;
-		if ( myStats->getAttribute("gryphon_idle_delay") != "" )
-		{
-			idle_timer = std::stoi(myStats->getAttribute("gryphon_idle_delay"));
+			this->monsterSpecialState = GRYPHON_SKYBOX;
+			serverUpdateEntitySkill(this, 33);
+			//this->setEffect(EFF_ROOTED, true, 3 * TICKS_PER_SECOND, false);
+			myStats->setEffectActive(EFF_ROOTED, 1);
+			myStats->EFFECTS_TIMERS[EFF_ROOTED] = 3 * TICKS_PER_SECOND;
+
+			int x1 = std::max(3, std::min((int)map.width - 1 - 3, 3));
+			int y1 = std::max(3, std::min((int)map.height - 1 - 3, 3));
+			int x2 = std::max(3, std::min((int)map.width - 1 - 3, 44));
+			int y2 = std::max(3, std::min((int)map.height - 1 - 3, 44));
+			int numlocations = 0;
+
+			std::vector<std::pair<int, int>> goodspots;
+			for ( int iy = y1; iy < y2; ++iy )
+			{
+				for ( int ix = x1; ix < x2; ++ix )
+				{
+					int index = (iy)*MAPLAYERS + (ix)*MAPLAYERS * map.height;
+					if ( !map.tiles[(MAPLAYERS - 1) + index] && !map.tiles[OBSTACLELAYER + index] )
+					{
+						if ( !checkObstacle((ix << 4) + 8, (iy << 4) + 8, this, NULL) )
+						{
+							goodspots.push_back({ ix, iy });
+						}
+					}
+				}
+			}
+			if ( goodspots.size() )
+			{
+				int pick = local_rng.rand() % goodspots.size();
+				myStats->setAttributeInt("gryphon_retreat_x", goodspots[pick].first);
+				myStats->setAttributeInt("gryphon_retreat_y", goodspots[pick].second);
+				myStats->setAttributeInt("gryphon_return", 1);
+				this->monsterReleaseAttackTarget();
+				myStats->setEffectActive(EFF_PARALYZED, 1);
+				myStats->EFFECTS_TIMERS[EFF_PARALYZED] = -1;
+				if ( this->flags[PASSABLE] )
+				{
+					this->flags[PASSABLE] = false;
+					serverUpdateEntityFlag(this, 12);
+				}
+			}
+			else
+			{
+				sleep = 5 * TICKS_PER_SECOND;
+			}
+			myStats->setAttributeInt("gryphon_sleep", sleep);
 		}
+		else
+		{
+			if ( !this->flags[PASSABLE] )
+			{
+				this->flags[PASSABLE] = true;
+				serverUpdateEntityFlag(this, 12);
+			}
+			myStats->setAttributeInt("gryphon_sleep", sleep);
+		}
+	}
+	else
+	{
+		if ( this->flags[PASSABLE] )
+		{
+			this->flags[PASSABLE] = false;
+			serverUpdateEntityFlag(this, 12);
+		}
+	}
+
+	if ( monsterSpecialTimer == 0
+		&& (ticks % 10 == 0)
+		&& myStats->getAttributeInt("gryphon_sleep") <= 0 )
+	{
+		int timer = myStats->getAttributeInt("gryphon_state_delay");
+		int idle_timer = myStats->getAttributeInt("gryphon_idle_delay");
+		int retreat = myStats->getAttributeInt("gryphon_retreat");
+		int abducted = myStats->getAttributeInt("gryphon_abduct_timer");
 
 		int mapx = (static_cast<int>(this->x) >> 4);
 		int mapy = (static_cast<int>(this->y) >> 4);
 		int index = (mapy)*MAPLAYERS + (mapx)*MAPLAYERS * map.height;
 		bool mapTileValid = mapx > 0 && mapx < map.width - 1 && mapy > 0 && mapy < map.height - 1;
 
-		if ( timer > 0 )
+		bool mobile = isMobile();
+
+		if ( monsterSpecialState == GRYPHON_FLY /*&& idle_timer > 0*/ && mapTileValid
+			&& map.tiles[(MAPLAYERS - 1) + index] )
+		{
+			// overhead ceiling, walk it off
+			monsterSpecialState = GRYPHON_WALK;
+			serverUpdateEntitySkill(this, 33);
+			myStats->setAttributeInt("gryphon_state_delay", (2 * TICKS_PER_SECOND));
+		}
+		else if ( timer > 0 && !retreat )
 		{
 
 		}
 		else if ( monsterSpecialState == GRYPHON_SKYBOX )
 		{
-			if ( target && entityDist(this, const_cast<Entity*>(target)) < 64.0 )
+			if ( mobile && !retreat && !abducted )
 			{
-				if ( mapTileValid && !map.tiles[(MAPLAYERS - 1) + index] )
+				if ( target && entityDist(this, const_cast<Entity*>(target)) < 64.0 )
 				{
-					monsterSpecialState = GRYPHON_FLY;
-					myStats->setAttribute("gryphon_state_delay", std::to_string(5 * TICKS_PER_SECOND));
-					this->setEffect(EFF_ROOTED, true, 3 * TICKS_PER_SECOND, false);
+					if ( mapTileValid && !map.tiles[(MAPLAYERS - 1) + index] )
+					{
+						monsterSpecialState = GRYPHON_FLY;
+						playSoundEntityLocal(this, 943, 128,
+							SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, this);
+						serverUpdateEntitySkill(this, 33);
+						myStats->setAttributeInt("gryphon_state_delay", (5 * TICKS_PER_SECOND));
+						//this->setEffect(EFF_ROOTED, true, 3 * TICKS_PER_SECOND, false);
+						myStats->setEffectActive(EFF_ROOTED, 1);
+						myStats->EFFECTS_TIMERS[EFF_ROOTED] = 3 * TICKS_PER_SECOND;
+					}
 				}
 			}
 		}
 		else if ( monsterSpecialState == GRYPHON_FLY )
 		{
-			if ( target )
+			if ( target && !retreat )
 			{
-				monsterSpecialState = GRYPHON_WALK;
-				myStats->setAttribute("gryphon_state_delay", std::to_string(10 * TICKS_PER_SECOND));
+				if ( myStats->getEffectActive(EFF_FLUTTER) )
+				{
+					myStats->setAttributeInt("gryphon_state_delay", std::min(myStats->EFFECTS_TIMERS[EFF_FLUTTER] + 2, (10 * TICKS_PER_SECOND)));
+				}
+				else
+				{
+					if ( target->behavior == &actMonster 
+						&& target->monsterIsTargetable()
+						&& target->getRace() == GREMLIN && abducted == 0 )
+					{
+						real_t tangent = atan2(target->y - this->y, target->x - this->x);
+						lineTraceTarget(this, this->x, this->y, tangent, 64.0, 0, false, const_cast<Entity*>(target));
+						if ( hit.entity == target )
+						{
+							if ( Stat* targetStats = target->getStats() )
+							{
+								int tx = target->x / 16;
+								int ty = target->y / 16;
+								int t_index = (mapy)*MAPLAYERS + (mapx)*MAPLAYERS * map.height;
+								if ( tx >= 0 && tx < map.width && ty >= 0 && ty < map.height
+									&& !map.tiles[(MAPLAYERS - 1) + t_index] )
+								{
+									if ( targetStats->getAttribute("gryphon_abducted") == "" )
+									{
+										myStats->setAttributeInt("gryphon_abduct_timer", (10 * TICKS_PER_SECOND));
+										abducted = myStats->getAttributeInt("gryphon_abduct_timer");
+										myStats->setEffectActive(EFF_PARALYZED, 1);
+										myStats->EFFECTS_TIMERS[EFF_PARALYZED] = (10 * TICKS_PER_SECOND);
+										myStats->setAttribute("gryphon_abducted", std::to_string(target->getUID()));
+
+										targetStats->setEffectActive(EFF_PARALYZED, 1);
+										targetStats->EFFECTS_TIMERS[EFF_PARALYZED] = 10 * TICKS_PER_SECOND;
+										targetStats->setAttribute("gryphon_abducted", std::to_string(this->getUID()));
+
+										myStats->setAttributeInt("gryphon_state_delay", (15 * TICKS_PER_SECOND));
+									}
+								}
+							}
+						}
+					}
+					
+					if ( !abducted )
+					{
+						monsterSpecialState = GRYPHON_WALK;
+						serverUpdateEntitySkill(this, 33);
+						myStats->setAttributeInt("gryphon_state_delay", (10 * TICKS_PER_SECOND));
+					}
+				}
 			}
 			else
 			{
-				if ( idle_timer == 0 && mapTileValid && !map.tiles[(MAPLAYERS - 1) + index] )
+				if ( (idle_timer == 0 || retreat) && mapTileValid && !map.tiles[(MAPLAYERS - 1) + index] )
 				{
 					monsterSpecialState = GRYPHON_SKYBOX;
-					myStats->setAttribute("gryphon_state_delay", std::to_string(5 * TICKS_PER_SECOND));
-					this->setEffect(EFF_ROOTED, true, 3 * TICKS_PER_SECOND, false);
+					serverUpdateEntitySkill(this, 33);
+					myStats->setAttributeInt("gryphon_state_delay", (5 * TICKS_PER_SECOND));
+					//this->setEffect(EFF_ROOTED, true, 3 * TICKS_PER_SECOND, false);
+					myStats->setEffectActive(EFF_ROOTED, 1);
+					myStats->EFFECTS_TIMERS[EFF_ROOTED] = 3 * TICKS_PER_SECOND;
+
+					if ( retreat )
+					{
+						gryphonDoRetreat(this, myStats);
+					}
 				}
 			}
 		}
 		else if ( monsterSpecialState == GRYPHON_WALK )
 		{
-			monsterSpecialState = GRYPHON_FLY;
-			myStats->setAttribute("gryphon_state_delay", std::to_string(5 * TICKS_PER_SECOND));
+			if ( mapTileValid && !map.tiles[(MAPLAYERS - 1) + index] )
+			{
+				monsterSpecialState = GRYPHON_FLY;
+				serverUpdateEntitySkill(this, 33);
+				myStats->setAttributeInt("gryphon_state_delay", (5 * TICKS_PER_SECOND));
+			}
 		}
 	}
 }
@@ -527,6 +756,11 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 	int bodypart = 0;
 	int limbSpeedMultiplier = 1;
 	my->flags[INVISIBLE] = true; // hide the "AI" bodypart
+
+	if ( multiplayer == CLIENT && !myStats )
+	{
+		myStats = my->getStats();
+	}
 
 	// set invisibility //TODO: use isInvisible()?
 	if ( multiplayer != CLIENT )
@@ -539,18 +773,26 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 		}
 		my->creatureHandleLiftZ();
 
-		int charge = 0;
-		if ( myStats->getAttribute("gryphon_charge") != "" )
+		if ( myStats->getAttributeInt("gryphon_summoned") == 1 )
 		{
-			charge = std::stoi(myStats->getAttribute("gryphon_charge"));
+			myStats->setAttributeInt("gryphon_summoned", 0);
+			myStats->setAttributeInt("gryphon_sleep", 3 * TICKS_PER_SECOND);
+			myStats->setAttributeInt("gryphon_retreat_x", my->x / 16);
+			myStats->setAttributeInt("gryphon_retreat_y", my->y / 16);
+			myStats->setEffectActive(EFF_ROOTED, 1);
+			myStats->EFFECTS_TIMERS[EFF_ROOTED] = 3 * TICKS_PER_SECOND;
+		}
+
+		int charge = 0;
+		if ( charge = myStats->getAttributeInt("gryphon_charge") )
+		{
 			--charge;
 			charge = std::max(0, charge);
 			myStats->setAttribute("gryphon_charge", std::to_string(charge));
 		}
 
-		if ( myStats->getAttribute("gryphon_state_delay") != "" )
+		if ( int timer = myStats->getAttributeInt("gryphon_state_delay") )
 		{
-			int timer = std::stoi(myStats->getAttribute("gryphon_state_delay"));
 			--timer;
 			timer = std::max(0, timer);
 			myStats->setAttribute("gryphon_state_delay", std::to_string(timer));
@@ -561,23 +803,229 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			myStats->setAttribute("gryphon_idle_delay", std::to_string(5 * TICKS_PER_SECOND));
 		}
-		if ( myStats->getAttribute("gryphon_idle_delay") != "" )
+		if ( int timer = myStats->getAttributeInt("gryphon_idle_delay") )
 		{
-			int timer = std::stoi(myStats->getAttribute("gryphon_idle_delay"));
 			--timer;
 			timer = std::max(0, timer);
-			myStats->setAttribute("gryphon_idle_delay", std::to_string(timer));
+			myStats->setAttributeInt("gryphon_idle_delay", timer);
+		}
+
+		if ( myStats->getEffectActive(EFF_ASLEEP) )
+		{
+			if ( my->ticks % TICKS_PER_SECOND )
+			{
+				int heal = std::max(1, myStats->MAXHP / 150);
+				my->modHP(heal);
+			}
+		}
+
+		int retreat = 0;
+		if ( retreat = myStats->getAttributeInt("gryphon_retreat") )
+		{
+			--retreat;
+			retreat = std::max(0, retreat);
+			myStats->setAttributeInt("gryphon_retreat", retreat);
+		}
+
+		int abducted = 0;
+		if ( abducted = myStats->getAttributeInt("gryphon_abduct_timer") )
+		{
+			--abducted;
+			abducted = std::max(0, abducted);
+			myStats->setAttributeInt("gryphon_abduct_timer", abducted);
+
+		}
+
+		if ( myStats->getAttribute("gryphon_abducted") != "" )
+		{
+			Uint32 uid = std::stoul(myStats->getAttribute("gryphon_abducted"));
+			Entity* target = uidToEntity(uid);
+			if ( target && my->ticks % 50 == 0 && abducted > 0 )
+			{
+				if ( abducted < 5 * TICKS_PER_SECOND )
+				{
+					target->setHP(-999);
+					myStats->setAttributeInt("gryphon_state_delay", 
+						std::min(myStats->getAttributeInt("gryphon_state_delay"), (3 * TICKS_PER_SECOND)));
+					Entity* dropped = dropItemMonster(newItem(BONE_THROWING, DECREPIT, 0, 1, 0, true, nullptr), my, myStats, 1);
+					if ( dropped && my->bodyparts.size() )
+					{
+						dropped->z = my->bodyparts[0]->z;
+					}
+					dropped = dropItemMonster(newItem(BONE_THROWING, DECREPIT, 0, 1, 0, true, nullptr), my, myStats, 1);
+					if ( dropped && my->bodyparts.size() )
+					{
+						dropped->z = my->bodyparts[0]->z;
+					}
+				}
+				playSoundEntity(my, 28, 32,
+					SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+				for ( int i = 0; i < 5; ++i )
+				{
+					if ( Entity* gib = spawnGib(target) )
+					{
+						gib->z = target->z;
+						serverSpawnGibForClient(gib);
+					}
+				}
+			}
+			if ( !target || abducted == 0 )
+			{
+				myStats->setAttribute("gryphon_abducted", "");
+				myStats->setAttributeInt("gryphon_abduct_timer", 0);
+				abducted = 0;
+			}
+		}
+
+		if ( abducted <= 0 )
+		{
+			if ( myStats->EFFECTS_TIMERS[EFF_PARALYZED] > 0 )
+			{
+				myStats->EFFECTS_TIMERS[EFF_PARALYZED] = 0;
+				myStats->clearEffect(EFF_PARALYZED);
+			}
+		}
+
+		if ( myStats->getAttributeInt("gryphon_retreat") > 0
+			|| myStats->getAttributeInt("gryphon_sleep") > 0
+			|| myStats->getAttributeInt("gryphon_return") == 1 )
+		{
+			myStats->setAttributeInt("gryphon_active_timer", 0);
+		}
+		else
+		{
+			int activeTime = myStats->modifyAttributeInt("gryphon_active_timer", 1);
+			if ( myStats->HP < (myStats->MAXHP / 4) )
+			{
+				activeTime = myStats->modifyAttributeInt("gryphon_active_timer", 10);
+			}
+
+			if ( ticks % 2 * TICKS_PER_SECOND == 0 )
+			{
+				if ( myStats->getAttribute("gryphon_hunt_target") != "" )
+				{
+					Uint32 uid = std::stoul(myStats->getAttribute("gryphon_hunt_target"));
+					if ( !uidToEntity(uid) || my->monsterState == MONSTER_STATE_WAIT )
+					{
+						myStats->setAttribute("gryphon_hunt_target", "");
+					}
+				}
+
+				if ( my->isMobile() && !abducted && !retreat )
+				{
+					std::priority_queue<std::pair<real_t, Entity*>> targets;
+					for ( int i = 0; i < 20; ++i )
+					{
+						std::string str = "gryphon_target_";
+						str += std::to_string(i);
+						if ( myStats->getAttribute(str) != "" )
+						{
+							if ( Uint32 uid = std::stoul(myStats->getAttribute(str)) )
+							{
+								if ( Entity* target2 = uidToEntity(uid) )
+								{
+									if ( target2 == target )
+									{
+										// already hunting something priority
+										while ( targets.size() )
+										{
+											targets.pop();
+										}
+										break;
+									}
+									if ( target2->monsterIsTargetable() )
+									{
+										targets.push(std::make_pair(-entityDist(target2, my), target2));
+									}
+								}
+								else
+								{
+									myStats->setAttribute(str, "");
+								}
+							}
+						}
+					}
+
+					while ( targets.size() )
+					{
+						Entity* newTarget = targets.top().second;
+						targets.pop();
+
+						if ( newTarget )
+						{
+							real_t tangent = atan2(newTarget->y - my->y, newTarget->x - my->x);
+							lineTraceTarget(my, my->x, my->y, tangent, sightranges[GRYPHON], 0, false, newTarget);
+							if ( hit.entity == newTarget )
+							{
+								my->monsterAcquireAttackTarget(*newTarget, MONSTER_STATE_PATH);
+								if ( my->monsterTarget == newTarget->getUID() )
+								{
+									myStats->setAttribute("gryphon_hunt_target", std::to_string(newTarget->getUID()));
+									break;
+								}
+							}
+						}
+					}
+				}
+			}
+
+			if ( activeTime >= 1.5 * 60 * TICKS_PER_SECOND && myStats->getAttributeInt("gryphon_abduct_timer") <= 0 )
+			{
+				if ( !myStats->getEffectActive(EFF_ROOTED) && my->monsterAttack == 0 )
+				{
+					activeTime = 0;
+					myStats->setAttributeInt("gryphon_active_timer", 0);
+					myStats->setAttributeInt("gryphon_retreat", 120 * TICKS_PER_SECOND);
+					if ( my->monsterSpecialState == GRYPHON_SKYBOX )
+					{
+						gryphonDoRetreat(my, myStats);
+					}
+				}
+			}
+		}
+
+		if ( my->monsterSpecialState == GRYPHON_SKYBOX )
+		{
+			if ( myStats->getEffectActive(EFF_FLUTTER) )
+			{
+				my->setEffect(EFF_FLUTTER, false, 0, true);
+			}
+			if ( myStats->getEffectActive(EFF_LIFT) )
+			{
+				my->setEffect(EFF_LIFT, false, 0, true, false);
+			}
+			if ( myStats->getEffectActive(EFF_STASIS) )
+			{
+				my->setEffect(EFF_STASIS, false, 0, true);
+			}
 		}
 
 		my->gryphonChooseWeapon(target, target ? entityDist(target, my) : 256.0);
 		if ( target )
 		{
+			int percentHP = myStats->HP * 100 / myStats->MAXHP;
+
 			if ( !myStats->getEffectActive(EFF_FAST) 
+				&& (percentHP >= 50 
+					|| (percentHP < 50 && !myStats->getEffectActive(EFF_SLOW) && !myStats->getEffectActive(EFF_SLOW_COLD)))
 				&& (my->monsterSpecialState == GRYPHON_WALK || my->monsterSpecialState == GRYPHON_SKYBOX || my->monsterSpecialState == GRYPHON_FLY) )
 			{
 				if ( charge == 0 )
 				{
-					my->setEffect(EFF_FAST, true, 3 * TICKS_PER_SECOND, false);
+					my->setEffect(EFF_FAST, true, 3 * TICKS_PER_SECOND, true);
+					if ( percentHP >= 50 )
+					{
+						if ( myStats->getEffectActive(EFF_SLOW) )
+						{
+							myStats->clearEffect(EFF_SLOW);
+							myStats->EFFECTS_TIMERS[EFF_SLOW] = 0;
+						}
+						if ( myStats->getEffectActive(EFF_SLOW_COLD) )
+						{
+							myStats->clearEffect(EFF_SLOW_COLD);
+							myStats->EFFECTS_TIMERS[EFF_SLOW_COLD] = 0;
+						}
+					}
 					if ( my->monsterSpecialState == GRYPHON_WALK )
 					{
 						charge = 5 * TICKS_PER_SECOND;
@@ -586,13 +1034,25 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					{
 						charge = 3 * TICKS_PER_SECOND;
 					}
-					myStats->setAttribute("gryphon_charge", std::to_string(charge));
+					if ( percentHP < 25 )
+					{
+						charge += 13 * TICKS_PER_SECOND;
+					}
+					else if ( percentHP < 50 )
+					{
+						charge += 8 * TICKS_PER_SECOND;
+					}
+					if ( percentHP < 75 )
+					{
+						charge += 3 * TICKS_PER_SECOND;
+					}
+					myStats->setAttributeInt("gryphon_charge", charge + 3 * TICKS_PER_SECOND);
 				}
 			}
 		}
 	}
 
-	if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) )
+	if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) && myStats )
 	{
 		/*if ( keystatus[SDLK_KP_7] )
 		{
@@ -638,7 +1098,6 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 	}
 
 	static ConsoleVariable<int> cvar_gryphon_limb_rotate("/gryphon_limb_rotate", 0);
-	static ConsoleVariable<int> cvar_gryphon_leg("/gryphon_leg", 0);
 	static ConsoleVariable<int> cvar_gryphon_alt("/gryphon_alt", 0);
 	if ( !*cvar_gryphon_alt )
 	{
@@ -650,6 +1109,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 	}
 
 	Entity* body = nullptr;
+	int gryphon_leg = 0;
 
 	//Move bodyparts
 	for (bodypart = 0, node = my->children.first; node != nullptr; node = node->next, bodypart++)
@@ -665,6 +1125,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 		entity->yaw = my->yaw;
 		entity->pitch = my->pitch;
 		entity->roll = my->roll;
+		entity->flags[ENTITY_SKIP_CULLING] = true;
 		if ( bodypart != GRYPHON_BODY )
 		{
 			entity->yaw = body->yaw;
@@ -687,25 +1148,25 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 
 		if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) )
 		{
-			if ( *cvar_gryphon_limb_rotate == bodypart || *cvar_gryphon_limb_rotate + 1 == bodypart )
+			if ( *cvar_gryphon_limb_rotate == bodypart /*|| *cvar_gryphon_limb_rotate + 1 == bodypart*/ )
 			{
-				entity->pitch = GRYPHON_LIMB_PITCH;
+				/*entity->pitch = GRYPHON_LIMB_PITCH;
 				if ( keystatus[SDLK_KP_1] )
 				{
 					GRYPHON_LIMB_PITCH = 0.0;
 				}
-				GRYPHON_LIMB_PITCH += 0.1;
+				GRYPHON_LIMB_PITCH += 0.1;*/
 				//GRYPHON_LIMB_ROLL += 0.1;
 				//entity->roll = 0.25 * sin(GRYPHON_LIMB_ROLL);
 				//
-				//if ( keystatus[SDLK_KP_1] )
-				//{
-				//	GRYPHON_LIMB_PITCH = std::min(GRYPHON_LIMB_PITCH + 0.1, PI / 4);
-				//}
-				//if ( keystatus[SDLK_KP_3] )
-				//{
-				//	GRYPHON_LIMB_PITCH = std::max(GRYPHON_LIMB_PITCH - 0.1, -PI / 4);
-				//}
+				/*if ( keystatus[SDLK_KP_1] )
+				{
+					GRYPHON_LIMB_PITCH = std::min(GRYPHON_LIMB_PITCH + 0.1, PI / 4);
+				}
+				if ( keystatus[SDLK_KP_3] )
+				{
+					GRYPHON_LIMB_PITCH = std::max(GRYPHON_LIMB_PITCH - 0.1, -PI / 4);
+				}*/
 				//entity->pitch = GRYPHON_LIMB_PITCH;
 			}
 		}
@@ -714,6 +1175,15 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			body = entity;
 
+			if ( GRYPHON_SPAWN_INIT == 0 )
+			{
+				GRYPHON_SPAWN_INIT = 1;
+				GRYPHON_STATE_ANIM = 1.0;
+				GRYPHON_DIVE_ANIM = 2.0;
+				GRYPHON_STATE = 3;
+				playSoundEntityLocal(my, 942, 128,
+					SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+			}
 			if ( my->monsterSpecialState == GRYPHON_SKYBOX )
 			{
 				if ( GRYPHON_STATE == 0 || GRYPHON_STATE == 2 )
@@ -767,7 +1237,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				}
 			}
 
-			if ( uidToEntity(my->monsterTarget) && !myStats->getEffectActive(EFF_STUNNED) )
+			if ( uidToEntity(my->monsterTarget) && myStats && !myStats->getEffectActive(EFF_STUNNED) )
 			{
 				if ( GRYPHON_STATE == 0 )
 				{
@@ -785,7 +1255,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				}
 			}
 
-			if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) )
+			if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) && myStats )
 			{
 				if ( keystatus[SDLK_KP_2] )
 				{
@@ -805,8 +1275,58 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 						my->monsterSpecialState = GRYPHON_FLY;
 					}
 				}
+				if ( keystatus[SDLK_KP_3] )
+				{
+					keystatus[SDLK_KP_3] = 0;
+					myStats->setAttribute("gryphon_state_delay", "250");
+					myStats->setAttribute("gryphon_idle_delay", "250");
+					my->monsterSpecialState = GRYPHON_SKYBOX;
+					playSoundEntity(my, MONSTER_IDLESND, 128, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+				}
+				if ( keystatus[SDLK_KP_PLUS] )
+				{
+					keystatus[SDLK_KP_PLUS] = 0;
+					myStats->setAttributeInt("gryphon_retreat", 60 * TICKS_PER_SECOND);
+					/*if ( auto chan = my->entity_group_sound )
+					{
+						int num_dsps = 0;
+						chan->getNumDSPs(&num_dsps);
+						for ( int i = 0; i < num_dsps; ++i )
+						{
+							FMOD::DSP* dsp = nullptr;
+							chan->getDSP(i, &dsp);
+							if ( dsp )
+							{
+								FMOD_DSP_TYPE type;
+								dsp->getType(&type);
+								if ( type == FMOD_DSP_TYPE_SFXREVERB )
+								{
+									bool bypass = false;
+									dsp->getBypass(&bypass);
+									dsp->setBypass(!bypass);
+								}
+							}
+						}
+					}*/
+				}
+				if ( keystatus[SDLK_KP_MINUS] )
+				{
+					keystatus[SDLK_KP_MINUS] = 0;
+					myStats->setAttributeInt("gryphon_retreat", 0);
+				}
+				if ( keystatus[SDLK_KP_7] )
+				{
+					if ( keystatus[SDLK_LSHIFT] )
+					{
+						GRYPHON_GLIDE = std::max(0.0, GRYPHON_GLIDE - 0.05);
+					}
+					else
+					{
+						GRYPHON_GLIDE = std::min(1.0, GRYPHON_GLIDE + 0.05);
+					}
+				}
 			}
-			*cvar_gryphon_leg = (GRYPHON_STATE == 1 || GRYPHON_STATE == 3) ? 1 : 0;
+			gryphon_leg = (GRYPHON_STATE == 1 || GRYPHON_STATE == 3) ? 1 : 0;
 			if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) )
 			{
 				if ( keystatus[SDLK_KP_8] )
@@ -833,6 +1353,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					if ( GRYPHON_DIVE_ANIM >= 0.65 && prevAnim < 0.65 )
 					{
 						createVortexFx(my, my->x, my->y);
+						my->entity_sound = playSoundEntity(my, 758, 128, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK);
 					}
 
 					if ( GRYPHON_DIVE_ANIM >= 1.0 && prevAnim < 1.0 )
@@ -848,6 +1369,10 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					{
 						createVortexFx(my, my->x, my->y);
 					}
+					if ( GRYPHON_DIVE_ANIM <= 1.8 && prevAnim > 1.8 )
+					{
+						my->entity_sound = playSoundEntity(my, 758, 128, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK);
+					}
 
 					if ( GRYPHON_DIVE_ANIM <= 1.0 && prevAnim > 1.0 )
 					{
@@ -857,12 +1382,23 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				GRYPHON_STATE_ANIM = std::min(1.0, GRYPHON_STATE_ANIM + 0.05);
 				GRYPHON_FLY_ANIM += 0.15;
 				GRYPHON_LIMB_PITCH = -GRYPHON_STATE_ANIM * 6 * PI / 16;
+				GRYPHON_LIMB_PITCH += GRYPHON_GLIDE * PI * 0.35;
 
 				real_t ang = 0.75 * PI;
 				if ( GRYPHON_STATE == 3 )
 				{
 					ang = 0.15 * PI;
 				}
+
+				if ( dist > 0.05 && GRYPHON_STATE == 3 ) // skybox glide
+				{
+					GRYPHON_GLIDE = std::min(1.0, GRYPHON_GLIDE + 0.05);
+				}
+				else
+				{
+					GRYPHON_GLIDE = std::max(0.0, GRYPHON_GLIDE - 0.025);
+				}
+
 				if ( GRYPHON_DIVE_ANIM > 1.0 )
 				{
 					GRYPHON_DIVE_PITCH = GRYPHON_STATE_ANIM * ang * sin((1.0 -((1.0 - GRYPHON_DIVE_ANIM) / 1.0)) * PI / 2);
@@ -884,8 +1420,11 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 			{
 				GRYPHON_STATE_ANIM = std::max(0.0, GRYPHON_STATE_ANIM - 0.05);
 				GRYPHON_DIVE_ANIM = std::max(0.0, GRYPHON_DIVE_ANIM - 0.05);
+				GRYPHON_GLIDE = std::max(0.0, GRYPHON_GLIDE - 0.1);
 
 				GRYPHON_LIMB_PITCH = -GRYPHON_STATE_ANIM * 6 * PI / 16;
+				GRYPHON_LIMB_PITCH += GRYPHON_GLIDE * PI * 0.35;
+
 				GRYPHON_DIVE_PITCH = 0.0;
 				if ( GRYPHON_STATE == 2 )
 				{
@@ -913,12 +1452,21 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				{
 					my->monsterAttack = 1;
 					my->monsterAttackTime = 0;
+					if ( multiplayer != CLIENT )
+					{
+						myStats->setAttributeInt("gryphon_spell", 0);
+					}
 				}
 			}
 			else if ( my->monsterAttack == 1 )
 			{
 				if ( my->monsterSpecialState == GRYPHON_FLY && multiplayer != CLIENT )
 				{
+					int spell = SPELL_FOCI_WINDBLAST;
+					if ( myStats->getAttributeInt("gryphon_spell") != 0 )
+					{
+						spell = myStats->getAttributeInt("gryphon_spell");
+					}
 					if ( my->monsterAttackTime == 1 )
 					{
 						Entity* target = uidToEntity(my->monsterTarget);
@@ -933,10 +1481,38 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 						}
 						else
 						{
-							castSpell(my->getUID(), getSpellFromID(SPELL_FOCI_WINDBLAST), true, false, false, nullptr);
+							playSoundEntity(my, 170, 32);
+							createParticleFociSorcery(my, SPELL_NONE, true);
+
+							if ( myStats->getAttributeInt("gryphon_spell_delay") > 0 )
+							{
+								myStats->modifyAttributeInt("gryphon_spell_delay", -1);
+								castSpell(my->getUID(), getSpellFromID(SPELL_FOCI_WINDBLAST), true, false, false, nullptr);
+							}
+							else if ( (local_rng.rand() % 8 == 0 || myStats->getAttributeInt("gryphon_return") == 2)
+								&& !myStats->getEffectActive(EFF_FLUTTER) )
+							{
+								myStats->setAttributeInt("gryphon_return", 0);
+								CastSpellProps_t props;
+								props.powerBonusPercent = 100;
+								castSpell(my->getUID(), getSpellFromID(SPELL_BUFFET), true, false, false, &props);
+								myStats->setAttributeInt("gryphon_spell", SPELL_BUFFET);
+								myStats->setAttributeInt("gryphon_spell_delay", 4);
+							}
+							else if ( (myStats->HP < myStats->MAXHP / 2) && local_rng.rand() % 4 == 0 )
+							{
+								castSpell(my->getUID(), getSpellFromID(SPELL_SPIN), true, false, false, nullptr);
+								myStats->setAttributeInt("gryphon_spell", SPELL_SPIN);
+								myStats->setAttributeInt("gryphon_spell_delay", 3);
+							}
+							else
+							{
+								castSpell(my->getUID(), getSpellFromID(SPELL_FOCI_WINDBLAST), true, false, false, nullptr);
+							}
 						}
 					}
-					else if ( my->monsterAttackTime % 7 == 1 )
+					else if ( my->monsterAttackTime % 7 == 1 
+						&& (spell == SPELL_FOCI_WINDBLAST || spell == SPELL_SPIN) )
 					{
 						castSpell(my->getUID(), getSpellFromID(SPELL_FOCI_WINDBLAST), true, false, false, nullptr);
 					}
@@ -971,7 +1547,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				GRYPHON_ATK_X = 0.0;
 			}
 
-			if ( my->monsterAttack > 0 || (dist < 0.05 && !myStats->getEffectActive(EFF_STUNNED)) )
+			if ( my->monsterAttack > 0 || (dist < 0.05 && (!myStats || (myStats && !myStats->getEffectActive(EFF_STUNNED)))) )
 			{
 				GRYPHON_WALK_MULT -= 0.05;
 				GRYPHON_WALK_MULT = std::max(0.25, GRYPHON_WALK_MULT);
@@ -983,7 +1559,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					}
 				}
 			}
-			else if ( dist > 0.05 && !myStats->getEffectActive(EFF_STUNNED) )
+			else if ( dist > 0.05 && (!myStats || myStats && !myStats->getEffectActive(EFF_STUNNED)) )
 			{
 				GRYPHON_WALK_MULT += 0.05;
 				GRYPHON_WALK_MULT = std::min(1.0, GRYPHON_WALK_MULT);
@@ -1160,6 +1736,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				break;
 			}
 			case GRYPHON_LEFTLEG:
+			{
 				entity->x += limbs[GRYPHON][bodypartXYZ][0] * cos(body->yaw) + limbs[GRYPHON][bodypartXYZ][1] * cos(body->yaw + PI / 2);
 				entity->y += limbs[GRYPHON][bodypartXYZ][0] * sin(body->yaw) + limbs[GRYPHON][bodypartXYZ][1] * sin(body->yaw + PI / 2);
 				entity->z += limbs[GRYPHON][bodypartXYZ][2];
@@ -1170,7 +1747,8 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 
 				entity->pitch += GRYPHON_STATE_ANIM * (PI / 32 + (PI / 32) * cos(GRYPHON_FLY_ANIM + PI / 2));
 
-				entity->sprite = *cvar_gryphon_leg ? 2418 : 2417;
+				entity->sprite = gryphon_leg ? 2418 : 2417;
+				bool step = false;
 				if ( GRYPHON_STATE == 0 )
 				{
 					real_t walkAnim = GRYPHON_WALK_ANIM;
@@ -1178,6 +1756,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					if ( walkAng >= (8 * PI / 16) && walkAng < 20 * PI / 16 && GRYPHON_WALK_MULT > 0.25 )
 					{
 						entity->sprite = 2418;
+						step = true;
 					}
 
 					if ( walkAng < PI )
@@ -1214,6 +1793,10 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					if ( (walkAng / 2) >= 2 * PI / 4 && (walkAng / 2) < 3 * PI / 2 && GRYPHON_WALK_MULT > 0.25 )
 					{
 						entity->sprite = 2418;
+						if ( GRYPHON_ATK_ANIM < 1.0 )
+						{
+							step = true;
+						}
 					}
 				}
 				if ( GRYPHON_DIVE_ANIM > 0.5 && GRYPHON_STATE == 1 )
@@ -1248,8 +1831,20 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					entity->focalx += 1.0;
 					entity->focalz -= 1.0;
 				}
+				if ( step )
+				{
+					if ( GRYPHON_LIMB_PREV != entity->sprite )
+					{
+						playSoundEntityLocal(my, 115, GRYPHON_STATE == 0 ? 92 : 92,
+							SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+					}
+				}
+				GRYPHON_LIMB_PREV = entity->sprite;
 				break;
+			}
 			case GRYPHON_RIGHTLEG:
+			{
+				bool step = false;
 				entity->x += limbs[GRYPHON][bodypartXYZ][0] * cos(body->yaw) + limbs[GRYPHON][bodypartXYZ][1] * cos(body->yaw + PI / 2);
 				entity->y += limbs[GRYPHON][bodypartXYZ][0] * sin(body->yaw) + limbs[GRYPHON][bodypartXYZ][1] * sin(body->yaw + PI / 2);
 				entity->z += limbs[GRYPHON][bodypartXYZ][2];
@@ -1260,7 +1855,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 
 				entity->pitch += GRYPHON_STATE_ANIM * (PI / 32 + (PI / 32) * sin(GRYPHON_FLY_ANIM + PI / 2));
 
-				entity->sprite = *cvar_gryphon_leg ? 2420 : 2419;
+				entity->sprite = gryphon_leg ? 2420 : 2419;
 				if ( GRYPHON_STATE == 0 )
 				{
 					real_t walkAnim = GRYPHON_WALK_ANIM + PI;
@@ -1268,6 +1863,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					if ( walkAng >= (8 * PI / 16) && walkAng < 20 * PI / 16 && GRYPHON_WALK_MULT > 0.25 )
 					{
 						entity->sprite = 2420;
+						step = true;
 					}
 
 					if ( walkAng < PI )
@@ -1304,6 +1900,10 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					if ( (walkAng / 2) >= 2 * PI / 4 && (walkAng / 2) < 3 * PI / 2 && GRYPHON_WALK_MULT > 0.25 )
 					{
 						entity->sprite = 2420;
+						if ( GRYPHON_ATK_ANIM < 1.0 )
+						{
+							step = true;
+						}
 					}
 				}
 				if ( GRYPHON_DIVE_ANIM > 0.5 && GRYPHON_STATE == 1 )
@@ -1338,7 +1938,17 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					entity->focalx += 1.0;
 					entity->focalz -= 1.0;
 				}
+				if ( step )
+				{
+					if ( GRYPHON_LIMB_PREV != entity->sprite )
+					{
+						playSoundEntityLocal(my, 115, GRYPHON_STATE == 0 ? 92 : 128,
+							SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+					}
+				}
+				GRYPHON_LIMB_PREV = entity->sprite;
 				break;
+			}
 			case GRYPHON_LEFTHIND:
 				entity->x += limbs[GRYPHON][bodypartXYZ][0] * cos(body->yaw) + limbs[GRYPHON][bodypartXYZ][1] * cos(body->yaw + PI / 2);
 				entity->y += limbs[GRYPHON][bodypartXYZ][0] * sin(body->yaw) + limbs[GRYPHON][bodypartXYZ][1] * sin(body->yaw + PI / 2);
@@ -1355,7 +1965,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				entity->pitch -= GRYPHON_STATE_ANIM * ((PI / 16) * sin(GRYPHON_FLY_ANIM + PI + PI / 4));
 				entity->roll -= GRYPHON_STATE_ANIM * (PI / 64 + (PI / 64) * sin(GRYPHON_FLY_ANIM + PI / 4));
 
-				entity->sprite = *cvar_gryphon_leg ? 2422 : 2421;
+				entity->sprite = gryphon_leg ? 2422 : 2421;
 				if ( GRYPHON_STATE == 0 )
 				{
 					real_t walkAnim = GRYPHON_WALK_ANIM + PI / 2 + PI / 4;
@@ -1439,7 +2049,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				entity->pitch += GRYPHON_STATE_ANIM * (PI / 16 + (PI / 16) * sin(GRYPHON_FLY_ANIM + PI + PI / 4));
 				entity->roll += GRYPHON_STATE_ANIM * (PI / 64 + (PI / 64) * sin(GRYPHON_FLY_ANIM + PI + PI / 4));
 
-				entity->sprite = *cvar_gryphon_leg ? 2424 : 2423;
+				entity->sprite = gryphon_leg ? 2424 : 2423;
 				if ( GRYPHON_STATE == 0 )
 				{
 					real_t walkAnim = GRYPHON_WALK_ANIM + 3 * PI / 2 + PI / 4;
@@ -1543,6 +2153,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 			{
 				entity->roll += GRYPHON_STATE_ANIM * 0.5 * sin(GRYPHON_FLY_ANIM + PI / 2);
 				real_t flyPitch = GRYPHON_STATE_ANIM * (PI / 4 + (PI / 4) * cos(GRYPHON_FLY_ANIM + PI / 4 + PI));
+				flyPitch *= (1.0 - GRYPHON_GLIDE);
 				entity->pitch += flyPitch;
 
 				//entity->roll -= GRYPHON_DIVE_ANIM * 2 * PI / 8;
@@ -1565,7 +2176,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				entity->focalz = limbs[GRYPHON][bodypartFocal][2];
 				entity->z += GRYPHON_FLOAT_Z;
 
-				entity->sprite = *cvar_gryphon_leg ? 2427 : 2426;
+				entity->sprite = gryphon_leg ? 2427 : 2426;
 				if ( my->sprite == 2430 )
 				{
 					entity->sprite += 16;
@@ -1586,6 +2197,21 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 					entity->focalz -= 1.75;
 					entity->focalz += 0.5;
 					entity->focaly -= 7.0;
+
+					{
+						real_t ang = normaliseAngle2PI(GRYPHON_FLY_ANIM / 2) - PI;
+						if ( GRYPHON_LIMB_ANGLE >= 0 && ang < 0 )
+						{
+							playSoundEntityLocal(my, 949 + local_rng.rand() % 7, 192,
+								SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+						}
+						else if ( GRYPHON_LIMB_ANGLE < 0 && ang >= 0 )
+						{
+							playSoundEntityLocal(my, 949 + local_rng.rand() % 7, 192,
+								SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my);
+						}
+						GRYPHON_LIMB_ANGLE = ang;
+					}
 				}
 				else
 				{
@@ -1599,6 +2225,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 			{
 				entity->roll -= GRYPHON_STATE_ANIM * 0.5 * sin(GRYPHON_FLY_ANIM + PI / 2);
 				real_t flyPitch = GRYPHON_STATE_ANIM * (PI / 4 + (PI / 4) * cos(GRYPHON_FLY_ANIM + PI / 4 + PI));
+				flyPitch *= (1.0 - GRYPHON_GLIDE);
 				entity->pitch += flyPitch;
 
 				//entity->roll += GRYPHON_DIVE_ANIM * 2 * PI / 8;
@@ -1621,7 +2248,7 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 				entity->focalz = limbs[GRYPHON][bodypartFocal][2];
 				entity->z += GRYPHON_FLOAT_Z;
 
-				entity->sprite = *cvar_gryphon_leg ? 2429 : 2428;
+				entity->sprite = gryphon_leg ? 2429 : 2428;
 				if ( my->sprite == 2430 )
 				{
 					entity->sprite += 16;
@@ -1668,4 +2295,88 @@ void gryphonAnimate(Entity* my, Stat* myStats, double dist)
 	{
 		// do nothing, don't reset attacktime or increment it.
 	}
+
+#ifdef USE_FMOD
+	if ( my->entity_group_sound && body )
+	{
+		int numchannels = 0;
+		my->entity_group_sound->getNumChannels(&numchannels);
+
+		real_t heightRatio = std::max(0.0, std::min(1.0, ((-8.0 - body->z) / 42.0)));
+		real_t reverb = -80.0 + 62.f * heightRatio;
+		real_t reverb_dry = 0.f - heightRatio * 3.f;
+		real_t lowgain = 0.0;// - 20.f * heightRatio;
+		real_t midgain = 0.0;// - 5.f * heightRatio;
+
+		for ( int i = 0; i < numchannels; ++i )
+		{
+			FMOD::Channel* channel = nullptr;
+			my->entity_group_sound->getChannel(i, &channel);
+			if ( channel )
+			{
+				FMOD_VECTOR position{};
+				channel->get3DAttributes(&position, nullptr);
+				position.y = body->z / 8.0;
+				channel->set3DAttributes(&position, nullptr);
+				float audibility = 0.0;
+				channel->getAudibility(&audibility);
+
+				float mindist = 0.0;
+				float maxdist = 0.0;
+				channel->get3DMinMaxDistance(&mindist, &maxdist);
+				mindist = 2.0 + 8.0 * heightRatio;
+				channel->set3DMinMaxDistance(mindist, maxdist);
+				//messagePlayer(0, MESSAGE_DEBUG, "min: %0.2f, max: %0.2f aud: %.2f", mindist, maxdist, audibility);
+			}
+		}
+
+		if ( my->entity_sound )
+		{
+			FMOD_VECTOR position{};
+			my->entity_sound->get3DAttributes(&position, nullptr);
+			position.x = my->x / 16.0;
+			position.y = body->z / 8.0;
+			position.z = my->y / 16.0;
+			my->entity_sound->set3DAttributes(&position, nullptr);
+		}
+
+		//float audibility = 0.0;
+		//sound_group->getAudibility(&audibility);
+		//float audibility2 = 0.0;
+		//my->entity_group_sound->getAudibility(&audibility2);
+		//float audibility3 = 0.0;
+		//my->entity_sound->getAudibility(&audibility3);
+		//messagePlayer(0, MESSAGE_DEBUG, "aud: %.2f aud2: %0.2f aud3: %0.2f", audibility, audibility2, audibility3);
+
+		if ( auto chan = my->entity_group_sound )
+		{
+			int num_dsps = 0;
+			chan->getNumDSPs(&num_dsps);
+			for ( int i = 0; i < num_dsps; ++i )
+			{
+				FMOD::DSP* dsp = nullptr;
+				chan->getDSP(i, &dsp);
+				if ( dsp )
+				{
+					FMOD_DSP_TYPE type;
+					dsp->getType(&type);
+					if ( type == FMOD_DSP_TYPE_SFXREVERB )
+					{
+						dsp->setParameterFloat(FMOD_DSP_SFXREVERB_WETLEVEL, reverb);
+						dsp->setParameterFloat(FMOD_DSP_SFXREVERB_DRYLEVEL, reverb_dry);
+						//bool bypass = false;
+						//dsp->getBypass(&bypass);
+						//dsp->setBypass(!bypass);
+					}
+					else if ( type == FMOD_DSP_TYPE_THREE_EQ )
+					{
+						//dsp->setParameterFloat(FMOD_DSP_THREE_EQ_LOWCROSSOVER, 1000.f);
+						//dsp->setParameterFloat(FMOD_DSP_THREE_EQ_LOWGAIN, lowgain);
+						//dsp->setParameterFloat(FMOD_DSP_THREE_EQ_MIDGAIN, midgain);
+					}
+				}
+			}
+		}
+	}
+#endif
 }

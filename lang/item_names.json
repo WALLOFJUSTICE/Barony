@@ -2352,6 +2352,10 @@
 		"key_void": {
 			"name_identified": "void key",
 			"name_unidentified": "void key"
+		},
+		"food_gryphon_egg": {
+			"name_identified": "egg",
+			"name_unidentified": "egg"
 		}
     },
 	"spell_names": {

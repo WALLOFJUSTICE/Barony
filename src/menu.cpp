@@ -8933,6 +8933,7 @@ void doNewGame(bool makeHighscore) {
 		{
 			soundNotification_group->stop();
 		}
+		deleteEntitySoundGroups();
 		ensembleSounds.stopPlaying(true);
 		VoiceChat.deinitRecording(false);
 #elif defined USE_OPENAL
@@ -9419,6 +9420,7 @@ void doNewGame(bool makeHighscore) {
 		{
 			soundNotification_group->stop();
 		}
+		deleteEntitySoundGroups();
 		ensembleSounds.stopPlaying(true);
 		VoiceChat.deinitRecording(false);
 #elif defined USE_OPENAL
@@ -9958,6 +9960,7 @@ void doEndgame(bool saveHighscore, bool onServerDisconnect) {
 	{
 		soundNotification_group->stop();
 	}
+	deleteEntitySoundGroups();
 	ensembleSounds.stopPlaying(true);
 	VoiceChat.deinitRecording(true);
 #elif defined USE_OPENAL

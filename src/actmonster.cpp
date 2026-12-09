@@ -1526,7 +1526,7 @@ Entity* summonMonster(Monster creature, long x, long y, bool forceLocation)
 			// small poof
 			auto poof = spawnPoof(entity->x, entity->y, -6, 0.5);
 		}
-		else if ( creature == EARTH_ELEMENTAL || creature == WATER_ELEMENTAL )
+		else if ( creature == EARTH_ELEMENTAL || creature == WATER_ELEMENTAL || creature == GRYPHON )
 		{
 			// no poof
 		}
@@ -2815,6 +2815,41 @@ void printFollowerTableForSkillsheet(int monsterclicked, Entity* my, Stat* mySta
 
 	FileIO::close(fp);
 	messagePlayer(0, MESSAGE_MISC, "Exported file: %s", outputPath.c_str());
+}
+
+void doMonsterSoundFollow(Entity* my, Stat* myStats, int sfx, int vol)
+{
+	if ( !my || !myStats )
+	{
+		return;
+	}
+
+#ifdef USE_FMOD
+	if ( myStats->type == GRYPHON )
+	{
+		if ( MONSTER_SOUND = playSoundEntity(my, sfx, vol, SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, my) )
+		{
+			int bodypart = 0;
+			node_t* node = nullptr;
+			for ( bodypart = 0, node = my->children.first; node != nullptr; node = node->next, bodypart++ )
+			{
+				if ( bodypart == 2 )
+				{
+					if ( Entity* body = (Entity*)node->element )
+					{
+						FMOD_VECTOR position{};
+						MONSTER_SOUND->get3DAttributes(&position, nullptr);
+						position.y = body->z / 8.0;
+						MONSTER_SOUND->set3DAttributes(&position, nullptr);
+					}
+					break;
+				}
+			}
+		}
+	}
+#else
+	MONSTER_SOUND = playSoundEntity(my, sfx, vol);
+#endif
 }
 
 void sentrybotPickSpotNoise(Entity* my, Stat* myStats)
@@ -5458,6 +5493,11 @@ void actMonster(Entity* my)
 				{
 					continue;
 				}
+				if ( (entity->getRace() == GRYPHON && entity->monsterSpecialState == GRYPHON_SKYBOX)
+					|| (myStats->type == GRYPHON && my->monsterSpecialState == GRYPHON_SKYBOX) )
+				{
+					continue;
+				}
 
 				int sizex = my->sizex;
 				int sizey = my->sizey;
@@ -6050,9 +6090,14 @@ void actMonster(Entity* my)
 
 											if ( sfx.numSfx <= 1 || ((local_rng.rand() % (std::max(1, sfx.numSfx))) == 0) )
 											{
+												// MONSTER_SOUND general sfx
 												if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
 												{
 													sentrybotPickSpotNoise(my, myStats);
+												}
+												else if ( myStats->type == GRYPHON )
+												{
+													doMonsterSoundFollow(my, myStats, MONSTER_SPOTSND + local_rng.rand() % MONSTER_SPOTVAR, 128);
 												}
 												else
 												{
@@ -6573,9 +6618,18 @@ void actMonster(Entity* my)
 									}
 								}
 #endif
+
 								if ( doIdleSound )
 								{
-									MONSTER_SOUND = playSoundEntity(my, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
+									// MONSTER_SOUND general sfx
+									if ( myStats->type == GRYPHON )
+									{
+										doMonsterSoundFollow(my, myStats, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
+									}
+									else
+									{
+										MONSTER_SOUND = playSoundEntity(my, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
+									}
 									monsterIdleSfxQueue[MONSTER_IDLESND].push(::ticks);
 								}
 							}
@@ -6610,7 +6664,10 @@ void actMonster(Entity* my)
 			{
 				std::vector<std::pair<int, int>> possibleCoordinates;
 				my->monsterMoveTime = local_rng.rand() % 30;
-				if ( myStats->type == MIMIC || myStats->type == MINIMIMIC || myStats->type == BAT_SMALL )
+				if ( myStats->type == MIMIC 
+					|| myStats->type == MINIMIMIC 
+					|| myStats->type == GRYPHON
+					|| myStats->type == BAT_SMALL )
 				{
 					my->monsterMoveTime = 2 + local_rng.rand() % 4;
 				}
@@ -8174,9 +8231,14 @@ timeToGoAgain:
 													{
 														if ( myStats->type != LICH || local_rng.rand() % 3 == 0 )
 														{
+															// MONSTER_SOUND general sfx
 															if ( myStats->type == SENTRYBOT || myStats->type == SPELLBOT )
 															{
 																sentrybotPickSpotNoise(my, myStats);
+															}
+															else if ( myStats->type == GRYPHON )
+															{
+																doMonsterSoundFollow(my, myStats, MONSTER_SPOTSND + local_rng.rand() % MONSTER_SPOTVAR, 128);
 															}
 															else
 															{
@@ -8554,7 +8616,15 @@ timeToGoAgain:
 									{
 										if ( !my->monsterAllyGetPlayerLeader() || (my->monsterAllyGetPlayerLeader() && local_rng.rand() % 3 == 0) )
 										{
-											MONSTER_SOUND = playSoundEntity(my, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
+											// MONSTER_SOUND general sfx
+											if ( myStats->type == GRYPHON )
+											{
+												doMonsterSoundFollow(my, myStats, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
+											}
+											else
+											{
+												MONSTER_SOUND = playSoundEntity(my, MONSTER_IDLESND + (local_rng.rand() % MONSTER_IDLEVAR), 128);
+											}
 										}
 									}
 									else
@@ -9277,6 +9347,28 @@ timeToGoAgain:
 							serverUpdateEntitySkill(my, 33);
 						}
 					}
+					if ( myStats->type == GRYPHON && target )
+					{
+						if ( local_rng.rand() % 4 == 0 && myStats->getAttributeInt("gryphon_sleep") <= 0 )
+						{
+							// soft lock pathing prevent
+							int ix = my->x / 16;
+							int iy = my->y / 16;
+							int index = (iy)*MAPLAYERS + (ix)*MAPLAYERS * map.height;
+							if ( ix >= 0 && ix < map.width && iy >= 0 && iy < map.height )
+							{
+								if ( !map.tiles[(MAPLAYERS - 1) + index] || my->monsterSpecialState == GRYPHON_SKYBOX )
+								{
+									myStats->setAttributeInt("gryphon_sleep", 1 * TICKS_PER_SECOND);
+									myStats->setAttributeInt("gryphon_retreat_x", my->x / 16);
+									myStats->setAttributeInt("gryphon_retreat_y", my->y / 16);
+									myStats->setEffectActive(EFF_ROOTED, 1);
+									myStats->EFFECTS_TIMERS[EFF_ROOTED] = 1 * TICKS_PER_SECOND;
+								}
+							}
+						}
+					}
+
 					if ( !target && (myStats->type == MIMIC || myStats->type == MINIMIMIC) )
 					{
 						mimicResetIdle(my);
@@ -11138,6 +11230,172 @@ timeToGoAgain:
 			}
 		}
 
+		bool velocityAlreadySet = false;
+		if ( myStats && myStats->type == GRYPHON )
+		{
+			int retreat = myStats->getAttributeInt("gryphon_retreat");
+			int returnState = myStats->getAttributeInt("gryphon_return");
+			int abduct = myStats->getAttributeInt("gryphon_abduct_timer");
+			if ( abduct )
+			{
+				if ( myStats->getAttribute("gryphon_abducted") != "" )
+				{
+					Uint32 uid = std::stoul(myStats->getAttribute("gryphon_abducted"));
+					if ( Entity* target = uidToEntity(uid) )
+					{
+						real_t ox = target->x;
+						real_t oy = target->y;
+						real_t tangent = atan2(oy - my->y, ox - my->x);
+						real_t dist = sqrt(pow(my->x - ox, 2) + pow(my->y - oy, 2));
+						my->monsterLookDir = tangent;
+
+						if ( dist < 2.0 )
+						{
+							my->x = ox;
+							my->y = oy;
+							MONSTER_VELX = 0.0;
+							MONSTER_VELY = 0.0;
+							if ( my->monsterSpecialState != GRYPHON_SKYBOX )
+							{
+								my->monsterSpecialState = GRYPHON_SKYBOX;
+								serverUpdateEntitySkill(my, 33);
+							}
+						}
+						else
+						{
+							MONSTER_VELX = std::min(dist, 1.5) * cos(tangent);
+							MONSTER_VELY = std::min(dist, 1.5) * sin(tangent);
+							my->x += MONSTER_VELX;
+							my->y += MONSTER_VELY;
+							velocityAlreadySet = true;
+						}
+					}
+					my->monsterRotate();
+				}
+			}
+			else if ( my->monsterSpecialState == GRYPHON_SKYBOX )
+			{
+				if ( retreat || returnState == 1 )
+				{
+					real_t ox = myStats->getAttributeInt("gryphon_retreat_x") * 16.0 + 8.0;
+					real_t oy = myStats->getAttributeInt("gryphon_retreat_y") * 16.0 + 8.0;
+					real_t tangent = atan2(oy - my->y, ox - my->x);
+					real_t dist = sqrt(pow(my->x - ox, 2) + pow(my->y - oy, 2));
+					my->monsterLookDir = tangent;
+
+					if ( !myStats->getEffectActive(EFF_ROOTED) )
+					{
+						if ( returnState == 1 )
+						{
+							if ( my->ticks % 50 == 0 )
+							{
+								int ix = my->x / 16;
+								int iy = my->y / 16;
+								if ( !checkObstacle((ix << 4) + 8, (iy << 4) + 8, my, NULL) )
+								{
+									for ( auto node = map.creatures->first; node; node = node->next )
+									{
+										if ( Entity* entity = (Entity*)node->element )
+										{
+											if ( entity != my && my->checkEnemy(entity) )
+											{
+												real_t dist = 64.0;
+												real_t tangent = atan2(entity->y - my->y, entity->x - my->x);
+												lineTrace(my, my->x, my->y, tangent, 64.0, LINETRACE_ATK_CHECK_FRIENDLYFIRE, false);
+												if ( hit.entity == entity )
+												{
+													if ( my->monsterSetPathToLocation(
+														static_cast<int>(entity->x / 16),
+														static_cast<int>(entity->y / 16), 2,
+														GeneratePathTypes::GENERATE_PATH_TO_HUNT_MONSTER_TARGET, true, false) )
+													{
+														my->monsterState = MONSTER_STATE_HUNT;
+														dist = 0.0;
+														myStats->setAttributeInt("gryphon_retreat_x", ix);
+														myStats->setAttributeInt("gryphon_retreat_y", iy);
+														ox = myStats->getAttributeInt("gryphon_retreat_x") * 16.0 + 8.0;
+														oy = myStats->getAttributeInt("gryphon_retreat_y") * 16.0 + 8.0;
+														my->monsterLookDir = tangent;
+														my->x = ox;
+														my->y = oy;
+														break;
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+						if ( dist < 2.0 )
+						{
+							my->x = ox;
+							my->y = oy;
+							MONSTER_VELX = 0.0;
+							MONSTER_VELY = 0.0;
+
+							if ( returnState == 1 )
+							{
+								for ( int i = 0; i < NUMEFFECTS; ++i )
+								{
+									if ( i != EFF_LEVITATING )
+									{
+										myStats->clearEffect(i);
+										myStats->EFFECTS_TIMERS[i] = 0;
+									}
+								}
+								my->serverUpdateEffectsForEntity(true);
+								myStats->setAttributeInt("gryphon_return", 2);
+							}
+							else
+							{
+								my->monsterSpecialState = GRYPHON_WALK;
+								serverUpdateEntitySkill(my, 33);
+
+								for ( int i = 0; i < NUMEFFECTS; ++i )
+								{
+									if ( i != EFF_LEVITATING )
+									{
+										myStats->clearEffect(i);
+										myStats->EFFECTS_TIMERS[i] = 0;
+									}
+								}
+
+								/*for ( int i = 0; i < 20; ++i )
+								{
+									std::string str = "gryphon_target_";
+									str += std::to_string(i);
+									myStats->setAttribute(str, "");
+								}*/
+
+								myStats->setEffectActive(EFF_ASLEEP, 1);
+								myStats->EFFECTS_TIMERS[EFF_ASLEEP] = 1.5 * 60 * TICKS_PER_SECOND 
+									+ (local_rng.rand() % 31) * TICKS_PER_SECOND; // 1.5-2mins
+
+								my->serverUpdateEffectsForEntity(true);
+								myStats->setAttributeInt("gryphon_retreat", 0);
+								myStats->setAttributeInt("gryphon_sleep", myStats->EFFECTS_TIMERS[EFF_ASLEEP] + 2 * TICKS_PER_SECOND);
+							}
+						}
+						else
+						{
+							MONSTER_VELX = std::min(dist, 1.5) * cos(tangent);
+							MONSTER_VELY = std::min(dist, 1.5) * sin(tangent);
+							my->x += MONSTER_VELX;
+							my->y += MONSTER_VELY;
+							velocityAlreadySet = true;
+						}
+					}
+					else
+					{
+						MONSTER_VELX = 0.0;
+						MONSTER_VELY = 0.0;
+					}
+					my->monsterRotate();
+				}
+			}
+		}
+
 		if ( myStats && myStats->type == DUCK_SMALL )
 		{
 			if ( my->monsterSpecialState == DUCK_DIVE )
@@ -11264,8 +11522,11 @@ timeToGoAgain:
 		}
 		else
 		{
-			MONSTER_VELX = 0;
-			MONSTER_VELY = 0;
+			if ( !velocityAlreadySet )
+			{
+				MONSTER_VELX = 0;
+				MONSTER_VELY = 0;
+			}
 		}
 	}
 
@@ -15549,6 +15810,7 @@ bool Entity::monsterConsumeFoodEntity(Entity* food, Stat* myStats)
 			satiation = 200;
 			break;
 		case FOOD_FISH:
+		case FOOD_GRYPHON_EGG:
 			heal = 7 + item->beatitude;
 			satiation = 500;
 			break;
@@ -16465,7 +16727,11 @@ bool Entity::monsterIsTargetable(bool targetInertMimics) const
 		{
 			return false;
 		}
-		if ( getStats() && getStats()->getEffectActive(EFF_PHASED) )
+		if ( getStats() && (getStats()->getEffectActive(EFF_PHASED)) )
+		{
+			return false;
+		}
+		if ( type == GREMLIN && getStats()->getAttribute("gryphon_abducted") != "" )
 		{
 			return false;
 		}

@@ -1389,6 +1389,7 @@ char itemNameStrings[NUM_ITEM_STRINGS][32] =
 	"silver_mace_unique",
 	"silver_sword_unique",
 	"key_void",
+	"food_gryphon_egg",
 	""
 };
 

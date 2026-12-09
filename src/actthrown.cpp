@@ -90,6 +90,7 @@ void onThrownLandingParticle(Entity* my)
 				switch ( itemType )
 				{
 				case GREASE_BALL:
+				case FOOD_GRYPHON_EGG:
 					for ( int i = 0; i < 5; ++i )
 					{
 						if ( Entity* gib = spawnGib(hit.entity ? hit.entity : my, 245) )
@@ -663,6 +664,20 @@ void actThrown(Entity* my)
 					|| item->type == GREASE_BALL
 					|| item->type == SLOP_BALL) )
 				{
+					free(item);
+					onThrownLandingParticle(my);
+					playSoundEntity(my, 764, 64);
+					my->removeLightField();
+					list_RemoveNode(my->mynode);
+					return;
+				}
+				else if ( item && item->type == FOOD_GRYPHON_EGG )
+				{
+					for ( int i = 0; i < 5; ++i )
+					{
+						Entity* gib = spawnGib(my, 863);
+						serverSpawnGibForClient(gib);
+					}
 					free(item);
 					onThrownLandingParticle(my);
 					playSoundEntity(my, 764, 64);
@@ -1502,6 +1517,7 @@ void actThrown(Entity* my)
 						break;
 					}
 					case FOOD_CREAMPIE:
+					case FOOD_GRYPHON_EGG:
 						damage = 0;
 						break;
 					case TOOL_DUCK:
@@ -1803,6 +1819,7 @@ void actThrown(Entity* my)
 							case POTION_STRENGTH:
 							case POTION_PARALYSIS:
 							case FOOD_CREAMPIE:
+							case FOOD_GRYPHON_EGG:
 							case TOOL_DUCK:
 								ignorePotion = true;
 								break;
@@ -2325,6 +2342,12 @@ void actThrown(Entity* my)
 									serverSpawnGibForClient(gib);
 								}
 								usedpotion = true;
+								break;
+							}
+							case FOOD_GRYPHON_EGG:
+							{
+								skipMessage = true;
+								item_PotionGrease(item, hit.entity, parent);
 								break;
 							}
 							case POTION_POLYMORPH:
@@ -3019,6 +3042,35 @@ void actThrown(Entity* my)
 			item = nullptr;
 			my->removeLightField();
 			list_RemoveNode(my->mynode);
+			return;
+		}
+		else if ( item && item->type == FOOD_GRYPHON_EGG )
+		{
+			if ( !usedpotion )
+			{
+				for ( int i = 0; i < 5; ++i )
+				{
+					Entity* gib = spawnGib(my, 863);
+					serverSpawnGibForClient(gib);
+				}
+			}
+			free(item);
+			item = nullptr;
+			onThrownLandingParticle(my);
+			playSoundEntity(my, 764, 64);
+			if ( hit.entity &&
+				(hit.entity->behavior == &actMonster || hit.entity->behavior == &actPlayer) )
+			{
+				// become passable, go through creatures
+				//my->flags[NOCLIP_CREATURES] = true;
+				my->collisionIgnoreTargets.insert(hit.entity->getUID());
+			}
+			else
+			{
+				my->removeLightField();
+				list_RemoveNode(my->mynode);
+				return;
+			}
 			return;
 		}
 		else if ( item && (item->type == DUST_BALL 

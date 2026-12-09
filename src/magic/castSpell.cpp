@@ -7949,7 +7949,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				int duration = element->duration;
 				if ( spell->ID == SPELL_BUFFET && caster->behavior == &actMonster )
 				{
-					duration *= 4;
+					duration *= 2;
 				}
 
 				if ( caster->behavior == &actPlayer && caster->getStats() && !caster->getStats()->getEffectActive(EFF_FLUTTER) )

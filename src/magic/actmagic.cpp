@@ -17904,9 +17904,16 @@ void actParticleTimer(Entity* my)
 
 							if ( parent && parent->behavior == &actMonster )
 							{
-								if ( parent == entity || parent->checkFriend(entity) )
+								if ( parent == entity )
 								{
 									continue;
+								}
+								else if ( !parent->checkEnemy(entity) )
+								{
+									if ( parent->monsterTarget != entity->getUID() )
+									{
+										continue;
+									}
 								}
 							}
 

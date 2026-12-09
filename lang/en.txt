@@ -7921,5 +7921,9 @@ INITIALIZING %s V1.3
 7552 How's the weather down there?#
 7553 Top shelf!#
 7554 They're gonna look up to me now!#
+7555 The egg splatters all over you!#
+7556 The %s is splattered with egg!#
+7557 %s is splattered with egg!#
+7558 nest#
 
 7999 END#

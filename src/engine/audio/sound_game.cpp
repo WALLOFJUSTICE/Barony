@@ -134,9 +134,9 @@ FMOD::Channel* playSoundNotificationPlayer(int player, Uint16 snd, Uint8 vol)
 
 -------------------------------------------------------------------------------*/
 
-FMOD::Channel* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex)
+FMOD::Channel* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex, Entity* entityFollow)
 {
-	auto result = playSoundPosLocal(x, y, snd, vol, channelIndex);
+	auto result = playSoundPosLocal(x, y, snd, vol, channelIndex, entityFollow);
 
 	if (multiplayer == SERVER && vol > 0)
 	{
@@ -152,9 +152,14 @@ FMOD::Channel* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChan
 			SDLNet_Write16(snd, &net_packet->data[12]);
 			net_packet->data[14] = vol;
 			net_packet->data[15] = (Uint8)channelIndex;
+			net_packet->len = 16;
+			if ( entityFollow )
+			{
+				SDLNet_Write32(entityFollow->getUID(), &net_packet->data[16]);
+				net_packet->len = 20;
+			}
 			net_packet->address.host = net_clients[c - 1].host;
 			net_packet->address.port = net_clients[c - 1].port;
-			net_packet->len = 16;
 			sendPacketSafe(net_sock, -1, net_packet, c - 1);
 		}
 	}
@@ -166,7 +171,7 @@ static ConsoleVariable<float> cvar_sfx_environment_distmin("/sfx_environment_dis
 static ConsoleVariable<float> cvar_sfx_ambient_distmin("/sfx_ambient_distmin", 0.0);
 static ConsoleVariable<float> cvar_sfx_trap_distmin("/sfx_trap_distmin", 0.0);
 static ConsoleVariable<float> cvar_sfx_trap_magic_distmin("/sfx_trap_magic_distmin", 1.0);
-FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex)
+FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex, Entity* entityFollow)
 {
 	if (no_sound)
 	{
@@ -215,6 +220,10 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, Soun
 		|| channelIndex == SoundChannelGroupIndex::SOUND_CHANNEL_GROUP_TRAP_MAGIC )
 	{
 		channelGroupOverride = soundTrap_group;
+	}
+	else if ( entityFollow && entityFollow->entity_group_sound )
+	{
+		channelGroupOverride = entityFollow->entity_group_sound;
 	}
 
 	if ( soundAmbient_group && (channelGroupOverride == soundAmbient_group) )
@@ -404,7 +413,7 @@ FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, Soun
 
 -------------------------------------------------------------------------------*/
 
-FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex)
+FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex, Entity* entityFollow)
 {
 	if (no_sound)
 	{
@@ -415,16 +424,16 @@ FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol, SoundChann
 	{
 		return nullptr;
 	}
-	return playSoundPos(entity->x, entity->y, snd, vol, channelIndex);
+	return playSoundPos(entity->x, entity->y, snd, vol, channelIndex, entityFollow);
 }
 
-FMOD::Channel* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex)
+FMOD::Channel* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex, Entity* entityFollow)
 {
 	if ( entity == nullptr )
 	{
 		return nullptr;
 	}
-	return playSoundPosLocal(entity->x, entity->y, snd, vol, channelIndex);
+	return playSoundPosLocal(entity->x, entity->y, snd, vol, channelIndex, entityFollow);
 }
 
 /*-------------------------------------------------------------------------------
@@ -4765,6 +4774,42 @@ void EnsembleSounds_t::updatePlayingChannelVolumes()
 				{
 					combatTransChannel[j][i]->setVolume(0.f);
 				}
+			}
+		}
+	}
+}
+
+void deleteEntitySoundGroups()
+{
+	if ( sound_group )
+	{
+		int numgroups = 0;
+		sound_group->getNumGroups(&numgroups);
+		for ( int i = 0; i < numgroups; ++i )
+		{
+			FMOD::ChannelGroup* group = nullptr;
+			sound_group->getGroup(i, &group);
+			if ( group )
+			{
+				group->stop();
+
+				int numdsp = 0;
+				group->getNumDSPs(&numdsp);
+				for ( int c = 0; c < numdsp; ++c )
+				{
+					FMOD::DSP* dsp = nullptr;
+					group->getDSP(c, &dsp);
+					if ( dsp )
+					{
+						group->removeDSP(dsp);
+						FMODErrorCheck();
+						if ( dsp )
+						{
+							dsp->release();
+						}
+					}
+				}
+				group->release();
 			}
 		}
 	}

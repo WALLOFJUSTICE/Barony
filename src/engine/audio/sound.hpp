@@ -209,16 +209,17 @@ void sound_update(int player, int index, int numplayers);
 
 FMOD::Channel* playSoundPlayer(int player, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex = SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK);
 FMOD::Channel* playSoundNotificationPlayer(int player, Uint16 snd, Uint8 vol);
-FMOD::Channel* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex);
-FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex);
-FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex = SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK);
-FMOD::Channel* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex = SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK);
+FMOD::Channel* playSoundPos(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex, Entity* entityFollow = nullptr);
+FMOD::Channel* playSoundPosLocal(real_t x, real_t y, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex, Entity* entityFollow = nullptr);
+FMOD::Channel* playSoundEntity(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex = SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, Entity* entityFollow = nullptr);
+FMOD::Channel* playSoundEntityLocal(Entity* entity, Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex = SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK, Entity* entityFollow = nullptr);
 FMOD::Channel* playSound(Uint16 snd, Uint8 vol, SoundChannelGroupIndex channelIndex = SOUND_CHANNEL_GROUP_NO_CHANNEL_PICK);
 FMOD::Channel* playSoundNotification(Uint16 snd, Uint8 vol);
 FMOD::Channel* playSoundVelocity();
 
 void stopMusic();
 void playMusic(FMOD::Sound* sound, bool loop, bool crossfade, bool resume); //Automatically crossfades. NOTE: Resets fadein and fadeout increments to the defaults every time it is called. You'll have to change the fadein and fadeout increments AFTER calling this function.
+void deleteEntitySoundGroups();
 
 void handleLevelMusic(); //Manages and updates the level music.
 

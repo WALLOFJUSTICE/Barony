@@ -1366,6 +1366,14 @@ int barony_clear(real_t tx, real_t ty, Entity* my)
 					continue;
 				}
 			}
+			if ( type == GRYPHON
+				&& (entity->behavior == &actDoor || entity->behavior == &actGate || entity->behavior == &actIronDoor) )
+			{
+				if ( my->monsterSpecialState == GRYPHON_SKYBOX || entityInsideEntity(entity, my) )
+				{
+					continue;
+				}
+			}
 			Stat* myStats = stats; //my->getStats();	//SEB <<<
 			Stat* yourStats = entity->getStats();
 			if ( my->behavior == &actPlayer )

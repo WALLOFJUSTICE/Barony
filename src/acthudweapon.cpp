@@ -779,6 +779,12 @@ void actHudWeapon(Entity* my)
 					my->scaley = 1.f;
 					my->scalez = 1.f;
 				}
+				else if ( stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_GRYPHON_EGG )
+				{
+					my->scalex = 0.8;
+					my->scaley = 0.8;
+					my->scalez = 0.8;
+				}
 				else if ( itemModelFirstperson(stats[HUDWEAPON_PLAYERNUM]->weapon) != itemModel(stats[HUDWEAPON_PLAYERNUM]->weapon) )
 				{
 					my->scalex = 0.5f;
@@ -964,7 +970,9 @@ void actHudWeapon(Entity* my)
 
 	bool thrownWeapon = stats[HUDWEAPON_PLAYERNUM]->weapon
 		&& (itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == THROWN || itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == GEM
-			|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_CREAMPIE || stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_DUCK);
+			|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_CREAMPIE 
+			|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_GRYPHON_EGG
+			|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_DUCK);
 	bool castStrikeAnimation = (players[HUDWEAPON_PLAYERNUM]->entity->skill[9] == MONSTER_POSE_SPECIAL_WINDUP1);
 	bool flail = !hideWeapon && stats[HUDWEAPON_PLAYERNUM]->weapon && stats[HUDWEAPON_PLAYERNUM]->weapon->type == STEEL_FLAIL;
 	bool magicstaff = false;
@@ -1336,7 +1344,8 @@ void actHudWeapon(Entity* my)
 				|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == POTION
 				|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == GEM
 				|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == THROWN
-				|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_CREAMPIE )
+				|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_CREAMPIE
+				|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_GRYPHON_EGG)
 			)
 		{
 			ignoreAttack = true;
@@ -1398,6 +1407,7 @@ void actHudWeapon(Entity* my)
 						|| rangedweapon 
 						|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == THROWN
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_CREAMPIE
+						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == FOOD_GRYPHON_EGG
 						|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == MAGICSTAFF
 						|| itemCategory(stats[HUDWEAPON_PLAYERNUM]->weapon) == GEM
 						|| stats[HUDWEAPON_PLAYERNUM]->weapon->type == TOOL_PICKAXE )
@@ -1783,7 +1793,9 @@ void actHudWeapon(Entity* my)
 						{
 							HUDWEAPON_CHOP = 7; // magicstaffs lunge
 						}
-						else if ( itemCategory(item) == THROWN || itemCategory(item) == GEM || item->type == FOOD_CREAMPIE
+						else if ( itemCategory(item) == THROWN || itemCategory(item) == GEM 
+							|| item->type == FOOD_CREAMPIE
+							|| item->type == FOOD_GRYPHON_EGG
 							|| item->type == TOOL_DUCK )
 						{
 							if ( !throwGimpTimer )
@@ -1908,7 +1920,9 @@ void actHudWeapon(Entity* my)
 								}
 							}
 						}
-						else if ((itemCategory(item) == POTION || itemCategory(item) == GEM || itemCategory(item) == THROWN || item->type == FOOD_CREAMPIE
+						else if ((itemCategory(item) == POTION || itemCategory(item) == GEM || itemCategory(item) == THROWN 
+							|| item->type == FOOD_CREAMPIE
+							|| item->type == FOOD_GRYPHON_EGG
 							|| item->type == TOOL_DUCK)
 							&& !throwGimpTimer)
 						{
@@ -2526,6 +2540,7 @@ void actHudWeapon(Entity* my)
 					&& itemCategory(item) != POTION 
 					&& itemCategory(item) != GEM
 					&& item->type != FOOD_CREAMPIE
+					&& item->type != FOOD_GRYPHON_EGG
 					&& !((item->type >= ARTIFACT_ORB_BLUE && item->type <= ARTIFACT_ORB_GREEN)
 						|| item->type == ARTIFACT_ORB_WHITE
 						|| item->type == ARTIFACT_ORB_BLACK)

@@ -29986,7 +29986,7 @@ void Player::Inventory_t::activateItemContextMenuOption(Item* item, ItemContextM
 			{
 				disableItemUsage = true;
 			}
-			if ( item->type == FOOD_CREAMPIE && (prompt == PROMPT_UNEQUIP || prompt == PROMPT_EQUIP) )
+			if ( (item->type == FOOD_CREAMPIE || item->type == FOOD_GRYPHON_EGG) && (prompt == PROMPT_UNEQUIP || prompt == PROMPT_EQUIP) )
 			{
 				disableItemUsage = true;
 			}

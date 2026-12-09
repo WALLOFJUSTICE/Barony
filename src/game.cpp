@@ -2057,6 +2057,7 @@ void gameLogic(void)
 					{
 						soundNotification_group->stop();
 					}
+					deleteEntitySoundGroups();
 					ensembleSounds.stopPlaying(true);
 					VoiceChat.deinitRecording(false);
 #elif defined USE_OPENAL

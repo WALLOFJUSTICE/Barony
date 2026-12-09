@@ -208,6 +208,10 @@ void actSummonTrap(Entity* my)
 					{
 						forceLocation = true;
 					}
+					if ( typeToSpawn == GRYPHON )
+					{
+						forceLocation = true;
+					}
 
 					monster = summonMonster(static_cast<Monster>(typeToSpawn), my->x, my->y, forceLocation);
 					Stat* monsterStats = monster->getStats();
@@ -247,6 +251,10 @@ void actSummonTrap(Entity* my)
 							monsterStats->MISC_FLAGS[STAT_FLAG_DISABLE_MINIBOSS] = 1; // disable champion normally.
 						}
 						monsterStats->setAttribute("spawn_no_sleep", "1");
+						if ( typeToSpawn == GRYPHON )
+						{
+							monsterStats->setAttributeInt("gryphon_summoned", 1);
+						}
 
 						if ( summonNPCStats )
 						{

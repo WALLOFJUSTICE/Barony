@@ -3177,7 +3177,7 @@ void releaseChestItem(const int player)
 						{
 							disableItemUsage = true;
 						}
-						if ( selectedItem->type == FOOD_CREAMPIE )
+						if ( selectedItem->type == FOOD_CREAMPIE || selectedItem->type == FOOD_GRYPHON_EGG )
 						{
 							disableItemUsage = true;
 						}
@@ -11006,7 +11006,7 @@ void Player::Inventory_t::updateInventory()
 					else if ( !disableItemUsage
 						&& (itemCategory(item) == POTION 
 							|| itemCategory(item) == SPELL_CAT
-							|| itemCategory(item) == SPELLBOOK || item->type == FOOD_CREAMPIE) &&
+							|| itemCategory(item) == SPELLBOOK || item->type == FOOD_CREAMPIE || item->type == FOOD_GRYPHON_EGG) &&
 						(/*keystatus[SDLK_LALT] || keystatus[SDLK_RALT]*/Input::inputs[player].binary("Alternate Use Modifier")) )
 					{
 						Input::inputs[player].consumeBinaryToggle("MenuRightClick");
@@ -12028,7 +12028,7 @@ std::vector<ItemContextMenuPrompts> getContextMenuOptionsForItem(const int playe
 		options.push_back(PROMPT_APPRAISE);
 		options.push_back(PROMPT_DROP);
 	}
-	else if ( item->type == FOOD_CREAMPIE )
+	else if ( item->type == FOOD_CREAMPIE || item->type == FOOD_GRYPHON_EGG )
 	{
 		if ( !itemIsEquipped(item, player) )
 		{

@@ -109,8 +109,10 @@ public:
 
 #ifdef USE_FMOD
 	FMOD::Channel* entity_sound = nullptr;
+	FMOD::ChannelGroup* entity_group_sound = nullptr;
 #else
 	void* entity_sound = nullptr;
+	void* entity_group_sound = nullptr;
 #endif
 
 	void stopEntitySound()
@@ -1303,7 +1305,7 @@ public:
 				monsterGChooseWeapon(target, dist);
 				break;
 			case GRYPHON:
-				gryphonChooseWeapon(target, dist);
+				//gryphonChooseWeapon(target, dist);
 				break;
 			case HAUNTED_ARMOR:
 				hauntedArmorChooseWeapon(target, dist);

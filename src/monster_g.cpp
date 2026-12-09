@@ -756,28 +756,21 @@ void monsterGDie(Entity* my)
 		if ( entity )
 		{
 		    if (c < 6) {
-				switch ( c )
+				if ( c == 5 )
 				{
-				case 0:
+					entity->z = my->z;
 					entity->sprite = my->sprite;
-					break;
-				case 1:
-					entity->sprite = my->sprite == 1569 ? 1571 : 1575;
-					break;
-				case 2:
-					entity->sprite = my->sprite == 1569 ? 1573 : 1577;
-					break;
-				case 3:
-					entity->sprite = my->sprite == 1569 ? 1579 : 1581;
-					break;
-				case 4:
-					entity->sprite = my->sprite == 1569 ? 1580 : 1582;
-					break;
-				case 5:
-					entity->sprite = my->sprite == 1569 ? 1583 : 1584;
-					break;
-				default:
-					break;
+				}
+				else
+				{
+					if ( c < my->bodyparts.size() )
+					{
+						if ( Entity* bodypart = my->bodyparts[c] )
+						{
+							entity->sprite = bodypart->sprite;
+							entity->z = bodypart->z;
+						}
+					}
 				}
 				entity->skill[5] = 1; // poof
 		    }

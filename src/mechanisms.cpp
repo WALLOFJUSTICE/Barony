@@ -4403,7 +4403,7 @@ void actFloorEventSpawner(Entity* my)
 
 	if ( FLOOR_EVENT_SPAWNER_TYPE == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_BOUNTY )
 	{
-		if ( my->ticks != 2 * TICKS_PER_SECOND ) { return; }
+		if ( my->ticks != 60 * TICKS_PER_SECOND ) { return; }
 
 		int qty = 2 + (currentlevel >= 15 ? 1 : 0);
 		Entity* parent = nullptr;
@@ -4446,7 +4446,7 @@ void actFloorEventSpawner(Entity* my)
 	}
 	else if ( FLOOR_EVENT_SPAWNER_TYPE == (int)Player::PlayerMechanics_t::FloorEvents::FLOOR_EVENT_SHOP )
 	{
-		if ( my->ticks != 100 ) { return; }
+		if ( my->ticks != 2 * TICKS_PER_SECOND ) { return; }
 
 		if ( Entity* monster = summonMonster(GNOME, my->x, my->y, false) )
 		{
