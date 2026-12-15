@@ -24,6 +24,7 @@
 #include "scores.hpp"
 #include "mod_tools.hpp"
 #include "paths.hpp"
+#include "monster.hpp"
 
 /*-------------------------------------------------------------------------------
 
@@ -795,6 +796,130 @@ int colliderGetSpellRange(Entity* my)
 		break;
 	}
 	return range;
+}
+
+void actColliderKeepShrineEye(Entity* my)
+{
+#define STARE_EYE_BLINK my->fskill[0]
+#define STARE_FLOATANIM my->fskill[1]
+#define STARE_DIR my->fskill[2]
+#define STARE_DIR_SCALE my->fskill[3]
+#define STARE_DIR_AMOUNT my->fskill[4]
+#define STARE_LOOK my->fskill[5]
+	Entity* parent = uidToEntity(my->parent);
+	if ( !parent )
+	{
+		if ( Entity* gib = spawnGib(my) )
+		{
+			gib->sprite = my->sprite;
+			gib->x = my->x;
+			gib->y = my->y;
+			gib->z = my->z;
+			gib->skill[5] = 1; // poof
+		}
+		my->removeLightField();
+		list_RemoveNode(my->mynode);
+		return;
+	}
+
+	my->z = parent->z - 10.75;
+	//my->pitch += 0.1;
+	//my->yaw += 0.1;
+	my->focalz = 0.5;
+
+	if ( true )
+	{
+		Entity* entity = my;
+
+		STARE_FLOATANIM += 0.15 * limbs[STAREMASTER][12][1];
+		my->z -= 1;
+		my->z -= 0.5 * sin(STARE_FLOATANIM);
+
+		STARE_EYE_BLINK += limbs[STAREMASTER][15][0] * .75;
+		STARE_EYE_BLINK = fmod(STARE_EYE_BLINK, 12.0);
+		real_t lookAngle = PI * limbs[STAREMASTER][15][1];
+
+		STARE_DIR = parent->yaw + PI / 2;
+		STARE_DIR_AMOUNT = entity->yaw;
+
+		real_t closestDist = 10000.0;
+		Entity* target = nullptr;
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( players[i]->entity )
+			{
+				real_t dist = entityDist(my, players[i]->entity);
+				if ( dist < closestDist && dist < 80.0 )
+				{
+					closestDist = dist;
+					target = players[i]->entity;
+				}
+			}
+		}
+		if ( target )
+		{
+			real_t scale = std::min(1.0, std::max(0.05, 1.0 - (closestDist - 32.0) / 48.0));
+			real_t tangent = atan2(target->y - parent->y, target->x - parent->x);
+			STARE_DIR = tangent;
+			STARE_DIR_SCALE = scale;
+
+			STARE_EYE_BLINK += limbs[STAREMASTER][15][0] * .5 * scale;
+			STARE_FLOATANIM += 0.15 * limbs[STAREMASTER][12][1] * .5 * scale;
+		}
+		else
+		{
+			STARE_DIR_SCALE = std::min(1.0, STARE_DIR_SCALE + 0.025);
+		}
+
+		STARE_DIR += STARE_LOOK;
+		STARE_DIR = normaliseAngle2PI(STARE_DIR);
+		STARE_DIR_AMOUNT = normaliseAngle2PI(STARE_DIR_AMOUNT);
+		double dir = entity->yaw - STARE_DIR;
+		while ( dir >= PI )
+		{
+			dir -= PI * 2;
+		}
+		while ( dir < -PI )
+		{
+			dir += PI * 2;
+		}
+		entity->yaw -= dir * 0.15 * STARE_DIR_SCALE;
+		entity->yaw = normaliseAngle2PI(entity->yaw);
+
+		entity->pitch = 0.0;
+		STARE_LOOK = 0.0;
+
+		if ( STARE_EYE_BLINK >= 1.0 && STARE_EYE_BLINK <= 2.0 )
+		{
+			entity->pitch += (limbs[STAREMASTER][15][2] * 2 * PI) * sin((STARE_EYE_BLINK - 1.0) * PI / 2);
+		}
+		else if ( STARE_EYE_BLINK >= 3.0 && STARE_EYE_BLINK <= 4.0 )
+		{
+			entity->pitch += (limbs[STAREMASTER][15][2] * 2 * PI) * sin((STARE_EYE_BLINK - 3.0) * -PI / 2);
+		}
+		else if ( STARE_EYE_BLINK >= 5.0 && STARE_EYE_BLINK <= 6.0 )
+		{
+			STARE_LOOK += -(lookAngle)*sin((STARE_EYE_BLINK - 5.0) * PI / 2);
+		}
+		else if ( STARE_EYE_BLINK >= 6.0 && STARE_EYE_BLINK <= 7.0 )
+		{
+			STARE_LOOK += -lookAngle;
+		}
+		else if ( STARE_EYE_BLINK >= 7.0 && STARE_EYE_BLINK <= 8.0 )
+		{
+			STARE_LOOK += -lookAngle;
+			STARE_LOOK += (lookAngle * 2) * sin((STARE_EYE_BLINK - 7.0) * PI / 2);
+		}
+		else if ( STARE_EYE_BLINK >= 8.0 && STARE_EYE_BLINK <= 9.0 )
+		{
+			STARE_LOOK += lookAngle;
+		}
+		else if ( STARE_EYE_BLINK >= 9.0 && STARE_EYE_BLINK <= 10.0 )
+		{
+			STARE_LOOK += lookAngle;
+			STARE_LOOK -= (lookAngle)*sin((STARE_EYE_BLINK - 9.0) * PI / 2);
+		}
+	}
 }
 
 void actColliderMushroomCap(Entity* my)
@@ -2264,6 +2389,25 @@ void actColliderDecoration(Entity* my)
 			{
 				collidersToRaiseToHeight.insert(my->getUID());
 				my->z = 16.0;
+			}
+			else if ( colliderData.name == "keep_shrine" )
+			{
+				Entity* entity = newEntity(2734, 1, map.entities, nullptr); //Sprite entity.
+				entity->x = my->x;
+				entity->y = my->y;
+				entity->z = my->z - 7.0;
+				entity->behavior = &actColliderKeepShrineEye;
+				entity->flags[PASSABLE] = true;
+				entity->flags[NOUPDATE] = true;
+				entity->flags[UPDATENEEDED] = false;
+				entity->flags[UNCLICKABLE] = true;
+				entity->yaw = my->yaw;
+				entity->parent = my->getUID();
+				if ( multiplayer != CLIENT )
+				{
+					entity_uids--;
+				}
+				entity->setUID(-3);
 			}
 		}
 	}
