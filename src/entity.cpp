@@ -34309,6 +34309,7 @@ bool monsterNameIsGeneric(Stat& monsterStats)
 		|| strstr(monsterStats.name, "penitent")
 		|| strstr(monsterStats.name, "echo of")
 		|| strstr(monsterStats.name, "automaton officer")
+		|| strstr(monsterStats.name, "gremlin terrorist")
 		|| strstr(monsterStats.name, Language::get(7007))
 		|| strstr(monsterStats.name, Language::get(7464)) // kobold pilot
 		|| strstr(monsterStats.name, Language::get(7539)) // bounty hunter

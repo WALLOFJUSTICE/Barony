@@ -4791,7 +4791,7 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 	else if ( (hitentity->behavior == &actMonster || hitentity->behavior == &actPlayer) && targetStats )
 	{
 		bool alertTarget = false;
-		if ( alertMonsters && caster && caster != hitentity )
+		if ( alertMonsters && caster && caster != hitentity && caster->getStats() )
 		{
 			alertTarget = hitentity->monsterAlertBeforeHit(caster);
 
