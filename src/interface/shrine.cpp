@@ -9715,7 +9715,8 @@ bool applyShrineEffect(std::string effect_str, Entity* target, Entity* shrine, i
 		{
 			spellEffectPolymorph(target, shrine, false, 0, SKELETON);
 		}
-		if ( target->getStats() && target->getStats()->getEffectActive(EFF_POLYMORPH) )
+		if ( target->getStats() && target->getStats()->getEffectActive(EFF_POLYMORPH)
+			&& !(target->getStats() && target->getStats()->amulet && target->getStats()->amulet->type == AMULET_UNCHANGING) )
 		{
 			result = true;
 			if ( target->playerGetMonsterRaceFromPolymorph() == SKELETON )
@@ -9732,7 +9733,8 @@ bool applyShrineEffect(std::string effect_str, Entity* target, Entity* shrine, i
 	{
 		Monster type = RAT;
 		int duration = debuffDuration;
-		if ( type != NOTHING && target->setEffect(EFF_SHAPESHIFT, true, duration, true) )
+		if ( type != NOTHING 
+			&& target->setEffect(EFF_SHAPESHIFT, true, duration, true) )
 		{
 			spawnExplosion(target->x, target->y, target->z);
 			playSoundEntity(target, 400, 92);
@@ -9780,8 +9782,8 @@ bool applyShrineEffect(std::string effect_str, Entity* target, Entity* shrine, i
 				else if ( tier == 2 ) { langEntry = 7264; }
 				else { langEntry = 7264; }
 			}
+			result = true;
 		}
-		result = true;
 	}
 	else if ( effect_str == "SCAPEGOAT" )
 	{

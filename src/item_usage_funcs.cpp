@@ -370,7 +370,9 @@ bool item_PotionWater(Item*& item, Entity* entity, Entity* usedBy)
 		}
 		if ( player >= 0 && player < MAXPLAYERS )
 		{
-			if ( stats && stats->getEffectActive(EFF_POLYMORPH) )
+			if ( stats && stats->getEffectActive(EFF_POLYMORPH) 
+				&& !stats->getEffectActive(EFF_POLYMORPH_CONTROL)
+				&& !entity->spellEffectUnchangingProtection(false) )
 			{
 				if ( stats->getEffectActive(EFF_POLYMORPH) )
 				{
@@ -7053,7 +7055,14 @@ void item_Spellbook(Item*& item, int player)
 
 	if ( item->beatitude < 0 && !shouldInvertEquipmentBeatitude(stats[player]) )
 	{
-		messagePlayer(player, MESSAGE_INVENTORY, Language::get(971));
+		if ( itemCategory(item) == TOME_SPELL )
+		{
+			messagePlayer(player, MESSAGE_INVENTORY | MESSAGE_EQUIPMENT, Language::get(6852), items[item->type].getUnidentifiedName());
+		}
+		else
+		{
+			messagePlayer(player, MESSAGE_INVENTORY, Language::get(971));
+		}
 		if ( list_Size(&players[player]->magic.spellList) > 0 && stats[player]->type != AUTOMATON )
 		{
 			// randomly delete a spell

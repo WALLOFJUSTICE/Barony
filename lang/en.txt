@@ -3551,7 +3551,7 @@ last of your magic is drained!#
 3186 You polymorph into a %s!#
 3187 The %s polymorphs into a %s!#
 3188 %s polymorphs into a %s!#
-3189 But you feel no different...#
+3189 The polymorph had no effect!#
 3190 You quaff the potion of polymorph...#
 3191 The polymorph had no effect!#
 3192 The polymorph is washed away by the water!#
@@ -7925,5 +7925,10 @@ INITIALIZING %s V1.3
 7556 The %s is splattered with egg!#
 7557 %s is splattered with egg!#
 7558 nest#
+7559 You feel unchanged...#
+7560 Your amulet protects the %s from damage!#
+7561 Your amulet preserves your body from change!#
+7562 Your mace glows with destruction!#
+7563 Your weapon's potential feels weaker...#
 
 7999 END#

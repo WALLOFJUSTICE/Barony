@@ -278,6 +278,14 @@ Sint32 displayAttackPower(const int player, AttackHoverText_t& output)
 					output.hoverType = AttackHoverText_t::ATK_HOVER_TYPE_MELEE_WEAPON; // melee
 					output.totalAttack = attack;
 					output.weaponBonus = stats[player]->weapon->weaponGetAttack(stats[player]); // bonus from weapon
+					if ( stats[player]->weapon && stats[player]->weapon->type == SILVER_AXE_UNIQUE )
+					{
+						output.weaponBonus += stats[player]->weapon->getDivineAxeBonusDamage(players[player]->entity, stats[player]);
+					}
+					if ( stats[player]->weapon && stats[player]->weapon->type == SILVER_MACE_UNIQUE )
+					{
+						output.weaponBonus += 1 * players[player]->mechanics.getDivineMaceEffectTier();
+					}
 					if ( stats[player]->weapon && stats[player]->weapon->type == RAPIER )
 					{
 						output.hoverType = AttackHoverText_t::ATK_HOVER_TYPE_RAPIER;

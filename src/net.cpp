@@ -40,6 +40,7 @@
 #include "ui/LoadingScreen.hpp"
 #include "ui/GameUI.hpp"
 #include "interface/ui.hpp"
+#include "scrolls.hpp"
 #ifdef USE_PLAYFAB
 #include "playfab.hpp"
 #endif
@@ -2393,6 +2394,7 @@ static void changeLevel() {
 	{
 		soundNotification_group->stop();
 	}
+	deleteEntitySoundGroups();
 	ensembleSounds.stopPlaying(true);
 	VoiceChat.deinitRecording(false);
 #elif defined USE_OPENAL
@@ -5262,12 +5264,18 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 
 		// play sound position
 	{'SNDP', [](){
+		Entity* entity = nullptr;
+		if ( net_packet->len >= 20 )
+		{
+			Uint32 uid = SDLNet_Read32(&net_packet->data[16]);
+			entity = uidToEntity(uid);
+		}
 		playSoundPos(
 		    SDLNet_Read32(&net_packet->data[4]),
 		    SDLNet_Read32(&net_packet->data[8]),
 		    SDLNet_Read16(&net_packet->data[12]),
 		    (Uint8)net_packet->data[14],
-			(SoundChannelGroupIndex)net_packet->data[15]);
+			(SoundChannelGroupIndex)net_packet->data[15], entity);
 	}},
 
 		// play sound global
@@ -8094,6 +8102,27 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 			else if ( entity->skill[10] == MAGICSTAFF_SCEPTER )
 			{
 				appearance = entity->skill[14] % MAGICSTAFF_SCEPTER_CHARGE_MAX;
+			}
+			else if ( entity->skill[10] == SCROLL_COUPON )
+			{
+				appearance = entity->skill[14] % NUM_SCROLL_COUPON_OPTIONS;
+			}
+			else if ( entity->skill[10] == RING_BALANCE || entity->skill[10] == RING_POWER )
+			{
+				appearance = entity->skill[14] % RING_BALANCE_APPEARANCE_MAX;
+			}
+			else if ( entity->skill[10] == RING_SKILL )
+			{
+				appearance = entity->skill[14] % RING_SKILL_APPEARANCE_MAX;
+			}
+			else if ( entity->skill[10] == RING_SKILL_GREATER )
+			{
+				appearance = entity->skill[14] % RING_SKILL_GREATER_APPEARANCE_MAX;
+			}
+			else if ( entity->skill[10] == RING_POLYMORPH
+				|| entity->skill[10] == AMULET_POLYMORPH )
+			{
+				appearance = entity->skill[14] % JEWELRY_POLYMORPH_APPEARANCE_MAX;
 			}
 			else if ( MAGICSTAFFS_USE_CHARGE && entity->skill[10] >= 0 && entity->skill[10] < NUMITEMS
 				&& items[entity->skill[10]].category == MAGICSTAFF )
@@ -10980,6 +11009,38 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		}
 	} },
 
+	// shapechange and polymorph flag updates
+	{ 'SHAP', []() {
+		const int player = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
+		if ( !players[player]->isLocalPlayer() && !client_disconnected[player] )
+		{
+			Uint32 uid = SDLNet_Read32(&net_packet->data[5]);
+			if ( Entity* entity = uidToEntity(uid) )
+			{
+				if ( entity->behavior == &actPlayer )
+				{
+					strcpy((char*)net_packet->data, "ENTS");
+					SDLNet_Write32(entity->getUID(), &net_packet->data[4]);
+					net_packet->data[8] = 50;
+					SDLNet_Write32(entity->effectPolymorph, &net_packet->data[9]);
+					net_packet->address.host = net_clients[player - 1].host;
+					net_packet->address.port = net_clients[player - 1].port;
+					net_packet->len = 13;
+					sendPacket(net_sock, -1, net_packet, player - 1);
+
+					strcpy((char*)net_packet->data, "ENTS");
+					SDLNet_Write32(entity->getUID(), &net_packet->data[4]);
+					net_packet->data[8] = 53;
+					SDLNet_Write32(entity->effectShapeshift, &net_packet->data[9]);
+					net_packet->address.host = net_clients[player - 1].host;
+					net_packet->address.port = net_clients[player - 1].port;
+					net_packet->len = 13;
+					sendPacket(net_sock, -1, net_packet, player - 1);
+				}
+			}
+		}
+	} },
+
 	// client cycled detect monsters
 	{ 'DTCT', []() {
 		const int player = std::min(net_packet->data[4], (Uint8)(MAXPLAYERS - 1));
@@ -11056,6 +11117,54 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 		const int client = std::min(net_packet->data[8], (Uint8)(MAXPLAYERS - 1));
 		Uint32 appearance = SDLNet_Read32(&net_packet->data[4]);
 		item_ToolParcelOpen(appearance, client);
+	} },
+
+	// client submitted learned spells for shadow
+	{ 'SPLS', []() {
+		int player = net_packet->data[4];
+
+		if ( player != clientnum && player < MAXPLAYERS )
+		{
+			{
+				int type = std::min(NUMITEMS, std::max(0, (Sint32)SDLNet_Read16(&net_packet->data[10])));
+				int status = std::min((int)EXCELLENT, std::max((int)BROKEN, (int)net_packet->data[12]));
+				int beatitude = SDLNet_Read16(&net_packet->data[13]);
+				int qty = std::max(0, (int)SDLNet_Read16(&net_packet->data[15]));
+				Uint32 appearance = (Uint32)SDLNet_Read32(&net_packet->data[17]);
+				bool identified = net_packet->data[21] ? true : false;
+
+				players[player]->mechanics.clientBestShadowTargets.first.type = (ItemType)type;
+				players[player]->mechanics.clientBestShadowTargets.first.status = (Status)status;
+				players[player]->mechanics.clientBestShadowTargets.first.beatitude = beatitude;
+				players[player]->mechanics.clientBestShadowTargets.first.count = qty;
+				players[player]->mechanics.clientBestShadowTargets.first.appearance = appearance;
+				players[player]->mechanics.clientBestShadowTargets.first.identified = identified;
+			}
+
+			{
+				int type2 = std::min(NUMITEMS, std::max(0, (Sint32)SDLNet_Read16(&net_packet->data[22])));
+				int status2 = std::min((int)EXCELLENT, std::max((int)BROKEN, (int)net_packet->data[24]));
+				int beatitude2 = SDLNet_Read16(&net_packet->data[25]);
+				int qty2 = std::max(0, (int)SDLNet_Read16(&net_packet->data[27]));
+				Uint32 appearance2 = (Uint32)SDLNet_Read32(&net_packet->data[29]);
+				bool identified2 = net_packet->data[33] ? true : false;
+
+				players[player]->mechanics.clientBestShadowTargets.second.type = (ItemType)type2;
+				players[player]->mechanics.clientBestShadowTargets.second.status = (Status)status2;
+				players[player]->mechanics.clientBestShadowTargets.second.beatitude = beatitude2;
+				players[player]->mechanics.clientBestShadowTargets.second.count = qty2;
+				players[player]->mechanics.clientBestShadowTargets.second.appearance = appearance2;
+				players[player]->mechanics.clientBestShadowTargets.second.identified = identified2;
+			}
+
+			int numSpells = std::min((int)net_packet->data[34], 220);
+			
+			players[player]->mechanics.clientLearnedSpells.clear();
+			for ( int i = 0; i < numSpells; ++i )
+			{
+				players[player]->mechanics.clientLearnedSpells.insert((int)SDLNet_Read16(&net_packet->data[35 + i * 2]));
+			}
+		}
 	} },
 };
 

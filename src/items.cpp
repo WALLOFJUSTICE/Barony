@@ -372,7 +372,8 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 	}
 
 	int itemType = (my && my->behavior == &actItem) ? my->skill[10] : item->type;
-	int itemStatus = (my && my->behavior == &actItem) ? my->skill[11] : item->type;
+	int itemStatus = (my && my->behavior == &actItem) ? my->skill[11] : item->status;
+	int itemBless = (my && my->behavior == &actItem) ? my->skill[12] : item->beatitude;
 	if ( itemType >= BRONZE_TOMAHAWK && itemType <= CRYSTAL_SHURIKEN )
 	{
 		// thrown weapons always fixed status. (tomahawk = decrepit, shuriken = excellent)
@@ -459,6 +460,32 @@ bool itemLevelCurvePostProcess(Entity* my, Item* item, BaronyRNG& rng, int itemL
 			else
 			{
 				item->appearance = appearance;
+			}
+		}
+
+		if ( items[itemType].category == RING )
+		{
+			if ( itemLevelCurveType == ITEM_LEVEL_CURVE_TYPE_CHEST )
+			{
+				if ( itemBless <= 0 )
+				{
+					if ( itemLevel >= 10 )
+					{
+						itemBless = std::max(itemBless, -2 + rng.rand() % 5);
+					}
+					if ( itemLevel >= 20 )
+					{
+						itemBless = std::max(itemBless, 0 + rng.rand() % 4);
+					}
+					if ( my && my->behavior == &actItem )
+					{
+						my->skill[12] = itemBless;
+					}
+					else
+					{
+						item->beatitude = itemBless;
+					}
+				}
 			}
 		}
 
@@ -1103,6 +1130,9 @@ int ItemGeneric::getItemCurveLevel(ItemRealms realm)
 	return level; 
 }
 
+#ifndef NDEBUG
+static std::map<ItemType, int> generatedItemCounts;
+#endif
 ItemType itemLevelCurve(const Category cat, const int minLevel, const int maxLevel, BaronyRNG& rng, std::vector<std::pair<std::string, int>>* spawnModifiers)
 {
 	std::vector<unsigned int> item_chances(NUMITEMS, 0);
@@ -1327,8 +1357,85 @@ ItemType itemLevelCurve(const Category cat, const int minLevel, const int maxLev
 			pick = SCROLL_COUPON;
 		}
 	}
+#ifndef NDEBUG
+	generatedItemCounts[(ItemType)pick]++;
+#endif
 	return (ItemType)pick;
 }
+
+#ifndef NDEBUG
+static ConsoleCommand ccmd_itemcurvedebug("/itemcurvedebug", "debug item curve items", [](int argc, const char** argv) {
+	if ( !(svFlags & SV_FLAG_CHEATS) )
+	{
+		messagePlayer(clientnum, MESSAGE_MISC, Language::get(277));
+		return;
+	}
+
+	std::map<int, int> cat_qtys;
+	std::vector<std::string> cat_str =
+	{
+		"WEAPON",
+		"ARMOR",
+		"AMULET",
+		"POTION",
+		"SCROLL",
+		"MAGICSTAFF",
+		"RING",
+		"SPELLBOOK",
+		"GEM",
+		"THROWN",
+		"TOOL",
+		"FOOD",
+		"BOOK",
+		"SPELL_CAT",
+		"TOME_SPELL",
+	};
+
+	int cat_index = -1;
+	if ( argc >= 2 )
+	{
+		std::string name = argv[1];
+		if ( name == "clear" ) { generatedItemCounts.clear(); return; }
+		cat_index = -1;
+		for ( auto& str : cat_str )
+		{
+			++cat_index;
+			if ( name == str )
+			{
+				break;
+			}
+		}
+	}
+
+	for ( int i = 0; i < CATEGORY_MAX; ++i )
+	{
+		for ( auto& pair : generatedItemCounts )
+		{
+			if ( items[pair.first].category == i )
+			{
+				cat_qtys[i] += pair.second;
+			}
+		}
+	}
+	for ( auto& pair : cat_qtys )
+	{
+		if ( cat_index == -1 || cat_index == pair.first )
+		{
+			messagePlayer(clientnum, MESSAGE_DEBUG, "Category: %s, count: %d", cat_str[pair.first].c_str(), pair.second);
+			if ( cat_index == pair.first )
+			{
+				for ( auto& pair : generatedItemCounts )
+				{
+					if ( items[pair.first].category == cat_index )
+					{
+						messagePlayer(clientnum, MESSAGE_DEBUG, "Item: %s, count: %d", items[pair.first].getIdentifiedName(), pair.second);
+					}
+				}
+			}
+		}
+	}
+	});
+#endif
 
 /*-------------------------------------------------------------------------------
 
@@ -3570,8 +3677,36 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 			break;
 		case AMULET_POISONRESISTANCE:
 		case AMULET_BURNINGRESIST:
+		case AMULET_UNCHANGING:
+		case AMULET_FREEACTION:
+		case AMULET_PRESERVE:
+		case AMULET_LIGHT:
+		case AMULET_BLOOD_WARD:
+		case AMULET_TRUE_BLOOD:
 			equipItemResult = equipItem(item, &stats[player]->amulet, player, checkInventorySpaceForPaperDoll);
 			break;
+		case AMULET_POLYMORPH:
+		{
+			equipItemResult = equipItem(item, &stats[player]->amulet, player, checkInventorySpaceForPaperDoll);
+
+			if ( multiplayer == CLIENT
+				&& equipItemResult == EquipItemResult::EQUIP_ITEM_SUCCESS_NEWITEM
+				&& itemIsEquipped(item, player) )
+			{
+				if ( players[player]->entity )
+				{
+					stats[player]->itemLastDegradeTick[item->type] = 0;
+					if ( players[player]->entity->degradeAmuletProc(stats[player], AMULET_POLYMORPH) )
+					{
+						if ( itemDetailsForServer.sendToServer )
+						{
+							itemDetailsForServer.setItem(*item);
+						}
+					}
+				}
+			}
+			break;
+		}
 		case POTION_WATER:
 			drankPotion = item_PotionWater(item, players[player]->entity, usedBy);
 			break;
@@ -3833,6 +3968,12 @@ void useItem(Item* item, const int player, Entity* usedBy, bool unequipForDroppi
 		case RING_REGENERATION:
 		case RING_TELEPORTATION:
 		case RING_RESOLVE:
+		case RING_BALANCE:
+		case RING_SKILL:
+		case RING_POLYMORPH:
+		case RING_UNCHANGING:
+		case RING_SKILL_GREATER:
+		case RING_POWER:
 			equipItemResult = equipItem(item, &stats[player]->ring, player, checkInventorySpaceForPaperDoll);
 			break;
 		case SPELLBOOK_FORCEBOLT:
@@ -5343,6 +5484,12 @@ Sint32 Item::weaponGetAttack(const Stat* const wielder) const
 	{
 		return (attack + std::max(0, (status - 1) * 2));
 	}
+	else if ( type == SILVER_AXE_UNIQUE )
+	{
+		attack = -4 * abs(beatitude);
+		attack += items[type].hasAttribute("ATK") ? items[type].attributes["ATK"] : 0;
+		return attack;
+	}
 	else if ( itemTypeIsQuiver(type) )
 	{
 		return attack + items[type].hasAttribute("ATK") ? items[type].attributes["ATK"] : 0;
@@ -5351,6 +5498,7 @@ Sint32 Item::weaponGetAttack(const Stat* const wielder) const
 	{
 		attack += items[type].hasAttribute("ATK") ? items[type].attributes["ATK"] : 0;
 	}
+
 	// old formula
 	//attack *= (double)(status / 5.0);
 	//
@@ -5362,6 +5510,82 @@ Sint32 Item::weaponGetAttack(const Stat* const wielder) const
 	}
 
 	return attack;
+}
+
+int Item::getDivineAxeBonusDamage(Entity* entity, Stat* myStats) const
+{
+	int player = -1;
+	if ( entity && entity->behavior == &actPlayer )
+	{
+		player = entity->skill[2];
+	}
+	else
+	{
+		for ( int i = 0; i < MAXPLAYERS; ++i )
+		{
+			if ( myStats == stats[i] )
+			{
+				player = i;
+				break;
+			}
+		}
+	}
+
+	int atk = 0;
+	real_t ratioBonus = 1.0;
+	if ( player >= 0 )
+	{
+		int pips = players[player]->mechanics.getDivineFavorPips();
+		ratioBonus = 1 - (abs(5 - pips) * 2 / 10.0);
+		atk = 10 * ratioBonus;
+	}
+	std::vector<Sint32> statTotals(NUMSTATS, 0);
+	if ( myStats )
+	{
+		statTotals[STAT_STR] = statGetSTR(myStats, entity);
+		statTotals[STAT_DEX] = statGetDEX(myStats, entity);
+		statTotals[STAT_CON] = statGetCON(myStats, entity);
+		statTotals[STAT_INT] = statGetINT(myStats, entity);
+		statTotals[STAT_PER] = statGetPER(myStats, entity);
+		statTotals[STAT_CHR] = statGetCHR(myStats, entity);
+
+		std::map<int, int> matchingVals;
+		for ( int i = STAT_STR; i < NUMSTATS; ++i )
+		{
+			matchingVals[statTotals[i]]++;
+		}
+		matchingVals[myStats->LVL]++;
+
+		std::map<int, int> matchingValsSkills;
+		for ( int i = 0; i < NUMPROFICIENCIES; ++i )
+		{
+			matchingValsSkills[myStats->getModifiedProficiency(i)]++;
+		}
+
+		int matchingStats = 0;
+		for ( auto& pair : matchingVals )
+		{
+			if ( pair.second > 1 )
+			{
+				matchingStats += pair.second - 1;
+			}
+		}
+
+		int secondaryBonus = matchingStats * 4;
+		
+		real_t matchingSkills = 0.0;
+		for ( auto& pair : matchingValsSkills )
+		{
+			if ( pair.second > 1 )
+			{
+				matchingSkills += pair.second - 1;
+			}
+		}
+
+		secondaryBonus += matchingSkills * 0.3;
+		atk += secondaryBonus * ratioBonus;
+	}
+	return atk;
 }
 
 bool Item::doesItemProvideBeatitudeAC(ItemType type)
@@ -5404,6 +5628,13 @@ bool Item::doesItemProvideBeatitudeAC(ItemType type)
 			return true;
 		}
 		return false;
+	}
+	else if ( items[type].item_slot == EQUIPPABLE_IN_SLOT_RING )
+	{
+		if ( !items[type].hasAttribute("AC") )
+		{
+			return false;
+		}
 	}
 	return true;
 }
@@ -7323,6 +7554,306 @@ const char* Item::getTomeLabel() const
 	return "";
 }
 
+int Item::getRingBalanceStatMod(int statIndex, const Stat* wielder) const
+{
+	if ( type == RING_BALANCE )
+	{
+		int index = appearance % (RING_BALANCE_APPEARANCE_MAX / 2);
+		int stat1 = -1;
+		int stat2 = -1;
+		switch ( index )
+		{
+		case 0:
+			stat1 = STAT_STR;
+			stat2 = STAT_DEX;
+			break;
+		case 1:
+			stat1 = STAT_STR;
+			stat2 = STAT_CON;
+			break;
+		case 2:
+			stat1 = STAT_STR;
+			stat2 = STAT_INT;
+			break;
+		case 3:
+			stat1 = STAT_STR;
+			stat2 = STAT_PER;
+			break;
+		case 4:
+			stat1 = STAT_STR;
+			stat2 = STAT_CHR;
+			break;
+		case 5:
+			stat1 = STAT_DEX;
+			stat2 = STAT_CON;
+			break;
+		case 6:
+			stat1 = STAT_DEX;
+			stat2 = STAT_INT;
+			break;
+		case 7:
+			stat1 = STAT_DEX;
+			stat2 = STAT_PER;
+			break;
+		case 8:
+			stat1 = STAT_DEX;
+			stat2 = STAT_CHR;
+			break;
+		case 9:
+			stat1 = STAT_CON;
+			stat2 = STAT_INT;
+			break;
+		case 10:
+			stat1 = STAT_CON;
+			stat2 = STAT_PER;
+			break;
+		case 11:
+			stat1 = STAT_CON;
+			stat2 = STAT_CHR;
+			break;
+		case 12:
+			stat1 = STAT_INT;
+			stat2 = STAT_PER;
+			break;
+		case 13:
+			stat1 = STAT_INT;
+			stat2 = STAT_CHR;
+			break;
+		case 14:
+			stat1 = STAT_PER;
+			stat2 = STAT_CHR;
+			break;
+		default:
+			break;
+		}
+
+		int bless = shouldInvertEquipmentBeatitude(wielder) ? abs(beatitude) : beatitude;
+		bool flip = false;
+		if ( appearance % (RING_BALANCE_APPEARANCE_MAX) >= (RING_BALANCE_APPEARANCE_MAX / 2) )
+		{
+			flip = true;
+		}
+
+		if ( statIndex == stat1 )
+		{
+			int result = items[type].attributes["EFF_RING_STAT_MOD"];
+			if ( flip ) { result *= -1; }
+
+			if ( result < 0 )
+			{
+				result -= abs(bless < 0 ? (bless + 1) : bless);
+			}
+			else
+			{
+				result += abs(bless < 0 ? (bless + 1) : bless);
+			}
+
+			if ( bless < 0 && result > 0 )
+			{
+				result *= -1;
+			}
+			return result;
+		}
+		if ( statIndex == stat2 )
+		{
+			int result = -items[type].attributes["EFF_RING_STAT_MOD"];
+			if ( flip ) { result *= -1; }
+
+			if ( result < 0 )
+			{
+				result -= abs(bless < 0 ? (bless + 1) : bless);
+			}
+			else
+			{
+				result += abs(bless < 0 ? (bless + 1) : bless);
+			}
+
+			if ( bless < 0 && result > 0 )
+			{
+				result *= -1;
+			}
+			return result;
+		}
+	}
+	return 0;
+}
+
+int Item::getRingSkillStatMod(int statIndex, const Stat* wielder) const
+{
+	if ( type == RING_SKILL )
+	{
+		int index = appearance % (RING_SKILL_APPEARANCE_MAX);
+		int stat1 = index / NUMPROFICIENCIES;
+		if ( statIndex == stat1 )
+		{
+			int result = items[type].attributes["EFF_RING_STAT_MOD"];
+			int bless = shouldInvertEquipmentBeatitude(wielder) ? abs(beatitude) : beatitude;
+			result += abs(bless < 0 ? (bless + 1) : bless);
+			if ( bless < 0 && result > 0 )
+			{
+				result *= -1;
+			}
+			return result;
+		}
+	}
+	else if ( type == RING_SKILL_GREATER )
+	{
+		int index = appearance % (RING_SKILL_GREATER_APPEARANCE_MAX);
+		int stat1 = -1;
+		switch ( index )
+		{
+		case 0:
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+			stat1 = STAT_STR;
+			break;
+		case 5:
+		case 6:
+			stat1 = STAT_DEX;
+			break;
+		case 7:
+		case 8:
+			stat1 = STAT_CON;
+			break;
+		case 9:
+		case 10:
+		case 11:
+			stat1 = STAT_INT;
+			break;
+		case 12:
+		case 13:
+		case 14:
+			stat1 = STAT_PER;
+			break;
+		case 15:
+		case 16:
+		case 17:
+			stat1 = STAT_CHR;
+			break;
+		default:
+			break;
+		}
+
+		if ( statIndex == stat1 )
+		{
+			int result = items[type].attributes["EFF_RING_STAT_MOD"];
+			int bless = shouldInvertEquipmentBeatitude(wielder) ? abs(beatitude) : beatitude;
+			result += abs(bless < 0 ? (bless + 1) : bless);
+			if ( bless < 0 && result > 0 )
+			{
+				result *= -1;
+			}
+			return result;
+		}
+	}
+
+	return 0;
+}
+
+int Item::getRingSkillMod(int skillIndex, const Stat* wielder) const
+{
+	if ( type == RING_SKILL )
+	{
+		int index = appearance % (RING_SKILL_APPEARANCE_MAX);
+		int skill1 = index % NUMPROFICIENCIES;
+		if ( skillIndex == skill1 )
+		{
+			int result = items[type].attributes["EFF_RING_SKILL_BASE"];
+			int bless = shouldInvertEquipmentBeatitude(wielder) ? abs(beatitude) : beatitude;
+			if ( bless > 0 )
+			{
+				result += std::min(3, bless) * items[type].attributes["EFF_RING_SKILL_MOD"];
+			}
+			return result;
+		}
+	}
+	else if ( type == RING_SKILL_GREATER )
+	{
+		int index = appearance % (RING_SKILL_GREATER_APPEARANCE_MAX);
+		int skill1 = -1;
+		switch ( index )
+		{
+		// STR
+		case 0:
+			skill1 = PRO_SWORD;
+			break;
+		case 1:
+			skill1 = PRO_AXE;
+			break;
+		case 2:
+			skill1 = PRO_POLEARM;
+			break;
+		case 3:
+			skill1 = PRO_MACE;
+			break;
+		case 4:
+			skill1 = PRO_UNARMED;
+			break;
+		// DEX
+		case 5:
+			skill1 = PRO_RANGED;
+			break;
+		case 6:
+			skill1 = PRO_STEALTH;
+			break;
+		// CON
+		case 7:
+			skill1 = PRO_THAUMATURGY;
+			break;
+		case 8:
+			skill1 = PRO_SHIELD;
+			break;
+		// INT
+		case 9:
+			skill1 = PRO_SORCERY;
+			break;
+		case 10:
+			skill1 = PRO_MYSTICISM;
+			break;
+		case 11:
+			skill1 = PRO_THAUMATURGY;
+			break;
+		// PER
+		case 12:
+			skill1 = PRO_APPRAISAL;
+			break;
+		case 13:
+			skill1 = PRO_ALCHEMY;
+			break;
+		case 14:
+			skill1 = PRO_LOCKPICKING;
+			break;
+		// CHR
+		case 15:
+			skill1 = PRO_MYSTICISM;
+			break;
+		case 16:
+			skill1 = PRO_TRADING;
+			break;
+		case 17:
+			skill1 = PRO_LEADERSHIP;
+			break;
+		default:
+			break;
+		}
+
+		if ( skillIndex == skill1 )
+		{
+			int result = items[type].attributes["EFF_RING_SKILL_BASE"];
+			int bless = shouldInvertEquipmentBeatitude(wielder) ? abs(beatitude) : beatitude;
+			if ( bless > 0 )
+			{
+				result += std::min(3, bless) * items[type].attributes["EFF_RING_SKILL_MOD"];
+			}
+			return result;
+		}
+	}
+
+	return 0;
+}
+
 char* Item::getScrollLabel() const
 {
 	if ( enchantedFeatherScrollsShuffled.empty() )
@@ -8000,6 +8531,23 @@ void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& 
 		{
 			tempItem->appearance = ((local_rng.rand() % 10000) * (NUM_SCROLL_COUPON_OPTIONS)) + (originalAppearance % NUM_SCROLL_COUPON_OPTIONS);
 		}
+		else if ( tempItem->type == RING_BALANCE || tempItem->type == RING_POWER )
+		{
+			tempItem->appearance = ((local_rng.rand() % 10000) * (RING_BALANCE_APPEARANCE_MAX)) + (originalAppearance % RING_BALANCE_APPEARANCE_MAX);
+		}
+		else if ( tempItem->type == RING_SKILL )
+		{
+			tempItem->appearance = ((local_rng.rand() % 10000) * (RING_SKILL_APPEARANCE_MAX)) + (originalAppearance % RING_SKILL_APPEARANCE_MAX);
+		}
+		else if ( tempItem->type == RING_SKILL_GREATER )
+		{
+			tempItem->appearance = ((local_rng.rand() % 10000) * (RING_SKILL_GREATER_APPEARANCE_MAX)) + (originalAppearance % RING_SKILL_GREATER_APPEARANCE_MAX);
+		}
+		else if ( tempItem->type == RING_POLYMORPH
+			|| tempItem->type == AMULET_POLYMORPH )
+		{
+			tempItem->appearance = ((local_rng.rand() % 10000) * (JEWELRY_POLYMORPH_APPEARANCE_MAX)) + (originalAppearance % JEWELRY_POLYMORPH_APPEARANCE_MAX);
+		}
 		else if ( tempItem->type == TOOL_PARCEL )
 		{
 			tempItem->appearance = (local_rng.rand() % 10000) * 10000 + (originalAppearance % 10000);
@@ -8042,6 +8590,23 @@ void Item::itemFindUniqueAppearance(Item* tempItem, std::unordered_set<Uint32>& 
 			else if ( tempItem->type == SCROLL_COUPON )
 			{
 				tempItem->appearance = ((local_rng.rand() % 10000) * (NUM_SCROLL_COUPON_OPTIONS)) + (originalAppearance % NUM_SCROLL_COUPON_OPTIONS);
+			}
+			else if ( tempItem->type == RING_BALANCE || tempItem->type == RING_POWER )
+			{
+				tempItem->appearance = ((local_rng.rand() % 10000) * (RING_BALANCE_APPEARANCE_MAX)) + (originalAppearance % RING_BALANCE_APPEARANCE_MAX);
+			}
+			else if ( tempItem->type == RING_SKILL )
+			{
+				tempItem->appearance = ((local_rng.rand() % 10000) * (RING_SKILL_APPEARANCE_MAX)) + (originalAppearance % RING_SKILL_APPEARANCE_MAX);
+			}
+			else if ( tempItem->type == RING_SKILL_GREATER )
+			{
+				tempItem->appearance = ((local_rng.rand() % 10000) * (RING_SKILL_GREATER_APPEARANCE_MAX)) + (originalAppearance % RING_SKILL_GREATER_APPEARANCE_MAX);
+			}
+			else if ( tempItem->type == RING_POLYMORPH
+				|| tempItem->type == AMULET_POLYMORPH )
+			{
+				tempItem->appearance = ((local_rng.rand() % 10000) * (JEWELRY_POLYMORPH_APPEARANCE_MAX)) + (originalAppearance % JEWELRY_POLYMORPH_APPEARANCE_MAX);
 			}
 			else if ( tempItem->type == TOOL_PARCEL )
 			{

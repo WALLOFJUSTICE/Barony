@@ -2065,6 +2065,11 @@ void Entity::effectTimes()
 					setEffect(EFF_PHASED, false, 0, false);
 				}
 			}
+			else if ( c == EFF_SILVER_WEAPON_BUFF && myStats->EFFECTS_TIMERS[c] == 0 && myStats->getEffectActive(c) > 1 )
+			{
+				Uint8 effectStrength = myStats->getEffectActive(c) - 1;
+				setEffect(EFF_SILVER_WEAPON_BUFF, effectStrength, 60 * TICKS_PER_SECOND, false, true, true);
+			}
 			else if ( myStats->EFFECTS_TIMERS[c] == 0 )
 			{
 				Uint8 effectStrength = myStats->getEffectActive(c);
@@ -2829,23 +2834,43 @@ void Entity::effectTimes()
 						createParticleDropRising(this, 593, 1.f);
 						serverSpawnMiscParticles(this, PARTICLE_EFFECT_RISING_DROP, 593);
 						break;
+					case EFF_POLYMORPH_CONTROL:
 					case EFF_POLYMORPH:
-						effectPolymorph = 0;
-						serverUpdateEntitySkill(this, 50);
-						if ( !myStats->getEffectActive(EFF_SHAPESHIFT) )
+					{
+						bool wasActive = false;
+						if ( c == EFF_POLYMORPH_CONTROL )
 						{
-							messagePlayer(player, MESSAGE_STATUS, Language::get(3185));
-						}
-						else
-						{
-							messagePlayer(player, MESSAGE_STATUS, Language::get(4303)); // wears out, no mention of 'normal' form
+							if ( spellEffectUnchangingProtection(false) )
+							{
+							}
+							else
+							{
+								wasActive = myStats->getEffectActive(EFF_POLYMORPH);
+								myStats->clearEffect(EFF_POLYMORPH);
+								myStats->EFFECTS_TIMERS[EFF_POLYMORPH] = 0;
+							}
 						}
 
-						playSoundEntity(this, 400, 92);
-						createParticleDropRising(this, 593, 1.f);
-						serverSpawnMiscParticles(this, PARTICLE_EFFECT_RISING_DROP, 593);
+						if ( c == EFF_POLYMORPH || (c == EFF_POLYMORPH_CONTROL && wasActive) )
+						{
+							effectPolymorph = 0;
+							if ( !myStats->getEffectActive(EFF_SHAPESHIFT) )
+							{
+								messagePlayer(player, MESSAGE_STATUS, Language::get(3185));
+							}
+							else
+							{
+								messagePlayer(player, MESSAGE_STATUS, Language::get(4303)); // wears out, no mention of 'normal' form
+							}
+
+							playSoundEntity(this, 400, 92);
+							createParticleDropRising(this, 593, 1.f);
+							serverSpawnMiscParticles(this, PARTICLE_EFFECT_RISING_DROP, 593);
+						}
+						serverUpdateEntitySkill(this, 50); // effectPolymorph
 						updateClient = true;
 						break;
+					}
 					case EFF_SHAPESHIFT:
 						effectShapeshift = 0;
 						serverUpdateEntitySkill(this, 53);
@@ -4672,8 +4697,16 @@ void Entity::handleEffects(Stat* myStats)
 
 	int expToLevel = 100/* + 10 * ((myStats->LVL) / 10)*/;
 
+	bool canLevel = true;
+	if ( myStats->amulet && myStats->amulet->type == AMULET_UNCHANGING
+		&& (myStats->amulet->beatitude < 0 && !shouldInvertEquipmentBeatitude(myStats)) )
+	{
+		myStats->EXP = std::min(200, myStats->EXP);
+		canLevel = false;
+	}
+
 	// level ups
-	if ( myStats->EXP >= expToLevel )
+	if ( myStats->EXP >= expToLevel && canLevel )
 	{
 		myStats->EXP -= expToLevel;
 
@@ -6525,6 +6558,96 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
+	if ( behavior == &actPlayer )
+	{
+		if ( myStats->amulet && myStats->amulet->type == AMULET_UNCHANGING )
+		{
+			if ( myStats->getEffectActive(EFF_POLYMORPH) )
+			{
+				if ( myStats->EFFECTS_TIMERS[EFF_POLYMORPH] < 5 )
+				{
+					this->degradeAmuletProc(myStats, AMULET_UNCHANGING, true);
+				}
+				myStats->EFFECTS_TIMERS[EFF_POLYMORPH] = std::max(5, (int)myStats->EFFECTS_TIMERS[EFF_POLYMORPH]);
+				if ( myStats->EFFECTS_ACCRETION_TIME[EFF_POLYMORPH] % 30 * TICKS_PER_SECOND == 0 )
+				{
+					serverUpdateEffects(player);
+					serverUpdateEntitySkill(this, 50);
+					this->degradeAmuletProc(myStats, AMULET_UNCHANGING, true);
+				}
+			}
+			if ( myStats->getEffectActive(EFF_SHAPESHIFT) )
+			{
+				if ( myStats->EFFECTS_TIMERS[EFF_SHAPESHIFT] < 5 )
+				{
+					this->degradeAmuletProc(myStats, AMULET_UNCHANGING, true);
+				}
+				myStats->EFFECTS_TIMERS[EFF_SHAPESHIFT] = std::max(5, (int)myStats->EFFECTS_TIMERS[EFF_SHAPESHIFT]);
+				if ( myStats->EFFECTS_ACCRETION_TIME[EFF_SHAPESHIFT] % 30 * TICKS_PER_SECOND == 0 )
+				{
+					serverUpdateEffects(player);
+					serverUpdateEntitySkill(this, 53);
+				}
+			}
+		}
+		if ( myStats->amulet && myStats->amulet->type == AMULET_POLYMORPH )
+		{
+			int playerRace = myStats->amulet->appearance % JEWELRY_POLYMORPH_APPEARANCE_MAX;
+			if ( playerRace >= RACE_RAT )
+			{
+				playerRace += 4;
+			}
+			Uint8 strength = 1 + playerRace;
+			bool degradeRoll = false;
+			if ( myStats->getEffectActive(EFF_POLYMORPH_CONTROL) != strength )
+			{
+				if ( setEffect(EFF_POLYMORPH_CONTROL, strength, 3 * TICKS_PER_SECOND, false, false, true) )
+				{
+					spellEffectPolymorph(this, this, false, 60 * TICKS_PER_SECOND, getMonsterFromPlayerRace(playerRace));
+					if ( players[player]->isLocalPlayer() )
+					{
+						myStats->itemLastDegradeTick[myStats->amulet->type] = 0;
+						this->degradeAmuletProc(myStats, AMULET_POLYMORPH);
+					}
+				}
+			}
+			else
+			{
+				if ( myStats->EFFECTS_TIMERS[EFF_POLYMORPH_CONTROL] < ((3 * TICKS_PER_SECOND) - 3) )
+				{
+					if ( players[player]->isLocalPlayer() )
+					{
+						degradeRoll = true;
+					}
+					myStats->itemLastDegradeTick[myStats->amulet->type] = 0;
+				}
+				myStats->EFFECTS_TIMERS[EFF_POLYMORPH_CONTROL] = std::max(myStats->EFFECTS_TIMERS[EFF_POLYMORPH_CONTROL], 3 * TICKS_PER_SECOND);
+				if ( myStats->EFFECTS_TIMERS[EFF_POLYMORPH] <= 30 * TICKS_PER_SECOND )
+				{
+					myStats->EFFECTS_TIMERS[EFF_POLYMORPH] = 60 * TICKS_PER_SECOND;
+					serverUpdateEffects(player);
+					serverUpdateEntitySkill(this, 50);
+				}
+			}
+			if ( ticks % 250 == 0 || degradeRoll )
+			{
+				this->degradeAmuletProc(myStats, AMULET_POLYMORPH);
+			}
+		}
+		/*if ( myStats->ring && myStats->ring->type == RING_POLYMORPH )
+		{
+			Uint8 strength = 1 + myStats->amulet->appearance % JEWELRY_POLYMORPH_APPEARANCE_MAX;
+			if ( myStats->getEffectActive(EFF_POLYMORPH_CONTROL) != strength )
+			{
+				setEffect(EFF_POLYMORPH_CONTROL, true, 5, false);
+			}
+			else
+			{
+				myStats->EFFECTS_TIMERS[EFF_POLYMORPH_CONTROL] = std::max(myStats->EFFECTS_TIMERS[EFF_POLYMORPH_CONTROL], 5);
+			}
+		}*/
+	}
+
 	int previousEnsemblePlaying = -1;
 	bool holySymbolCharging = false;
 	bool darkIconCharging = false;
@@ -7452,6 +7575,14 @@ void Entity::handleEffects(Stat* myStats)
 							spellID, 128.0, 1.0, nullptr);
 						this->safeConsumeMP(1);
 					}
+					else
+					{
+						if ( myStats->amulet &&
+							(myStats->amulet->type == AMULET_BLOOD_WARD || myStats->amulet->type == AMULET_TRUE_BLOOD) )
+						{
+							this->degradeAmuletProc(myStats, myStats->amulet->type);
+						}
+					}
 				}
 			}
 		}
@@ -7576,9 +7707,21 @@ void Entity::handleEffects(Stat* myStats)
 
 				if ( behavior == &actPlayer )
 				{
-					players[skill[2]]->mechanics.updateSustainedSpellEvent(
-						myStats->getEffectActive(EFF_TRUE_BLOOD) ? SPELL_TRUE_BLOOD : SPELL_BLOOD_WARD, 128.0, 1.0, nullptr);
-					this->safeConsumeMP(1);
+					int spellID = myStats->getEffectActive(EFF_TRUE_BLOOD) ? SPELL_TRUE_BLOOD : SPELL_BLOOD_WARD;
+					if ( spell_t* spell = getActiveMagicEffect(spellID) )
+					{
+						players[skill[2]]->mechanics.updateSustainedSpellEvent(
+							spellID, 128.0, 1.0, nullptr);
+						this->safeConsumeMP(1);
+					}
+					else
+					{
+						if ( myStats->amulet &&
+							(myStats->amulet->type == AMULET_BLOOD_WARD || myStats->amulet->type == AMULET_TRUE_BLOOD) )
+						{
+							this->degradeAmuletProc(myStats, myStats->amulet->type);
+						}
+					}
 				}
 			}
 			else if ( myStats->HP > 5 + (std::max(0, getCON())) || myStats->getEffectActive(EFF_RUPTURE) ) // CON increases when bleeding stops.
@@ -8426,7 +8569,8 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
-	if ( myStats->breastplate && myStats->breastplate->type == SILVER_BREASTPIECE_PURITY )
+	if ( (myStats->breastplate && myStats->breastplate->type == SILVER_BREASTPIECE_PURITY)
+		|| (myStats->amulet && myStats->amulet->type == AMULET_TRUE_BLOOD) )
 	{
 		if ( !myStats->getEffectActive(EFF_TRUE_BLOOD) 
 			|| (myStats->EFFECTS_TIMERS[EFF_TRUE_BLOOD] == -1 
@@ -8446,7 +8590,8 @@ void Entity::handleEffects(Stat* myStats)
 		}
 	}
 
-	if ( myStats->helmet && myStats->helmet->type == CHAIN_COIF_PURITY )
+	if ( (myStats->helmet && myStats->helmet->type == CHAIN_COIF_PURITY)
+		|| (myStats->amulet && myStats->amulet->type == AMULET_BLOOD_WARD) )
 	{
 		if ( !myStats->getEffectActive(EFF_BLOOD_WARD) || (myStats->EFFECTS_TIMERS[EFF_BLOOD_WARD] == -1
 			&& myStats->EFFECTS_ACCRETION_TIME[EFF_BLOOD_WARD] % (20 * TICKS_PER_SECOND) == 0) )
@@ -9327,7 +9472,11 @@ void Entity::handleEffects(Stat* myStats)
 			{
 				if ( ticks % 45 == 0 || !myStats->getEffectActive(EFF_POISONED) )
 				{
-					if ( !(myStats->type == INSECTOID || (myStats->amulet && myStats->amulet->type == AMULET_POISONRESISTANCE)) )
+					if ( !(myStats->type == INSECTOID 
+						|| (myStats->amulet 
+							&& (myStats->amulet->type == AMULET_POISONRESISTANCE
+								|| myStats->amulet->type == AMULET_BLOOD_WARD
+								|| myStats->amulet->type == AMULET_TRUE_BLOOD))) )
 					{
 						bool cursedItemIsBuff = shouldInvertEquipmentBeatitude(myStats);
 						if ( myStats->mask->beatitude >= 0 || cursedItemIsBuff )
@@ -9757,6 +9906,25 @@ Sint32 Entity::getAttack(Entity* my, Stat* myStats, bool isPlayer, int chargeMod
 	else if ( myStats->weapon != nullptr )
 	{
 		attack += myStats->weapon->weaponGetAttack(myStats);
+
+		if ( myStats->weapon->type == SILVER_AXE_UNIQUE )
+		{
+			attack += myStats->weapon->getDivineAxeBonusDamage(my, myStats);
+		}
+		if ( myStats->weapon->type == SILVER_MACE_UNIQUE )
+		{
+			if ( isPlayer || (my && my->behavior == &actPlayer) )
+			{
+				for ( int i = 0; i < MAXPLAYERS; ++i )
+				{
+					if ( myStats == stats[i] )
+					{
+						attack += 1 * players[i]->mechanics.getDivineMaceEffectTier();
+						break;
+					}
+				}
+			}
+		}
 	}
 
 	if ( returnWeaponAttackValue )
@@ -10229,6 +10397,14 @@ Sint32 statGetSTR(Stat* entitystats, Entity* my)
 			}
 			STR += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
 		}
+		else if ( entitystats->ring->type == RING_BALANCE )
+		{
+			STR += entitystats->ring->getRingBalanceStatMod(STAT_STR, entitystats);
+		}
+		else if ( entitystats->ring->type == RING_SKILL || entitystats->ring->type == RING_SKILL_GREATER )
+		{
+			STR += entitystats->ring->getRingSkillStatMod(STAT_STR, entitystats);
+		}
 	}
 	if ( entitystats->getEffectActive(EFF_SHRINE_RED_BUFF) )
 	{
@@ -10613,6 +10789,18 @@ Sint32 statGetDEX(Stat* entitystats, Entity* my)
 			DEX += (cursedItemIsBuff ? abs(entitystats->gloves->beatitude) : entitystats->gloves->beatitude);
 		}
 	}
+	if ( entitystats->ring != nullptr )
+	{
+		if ( entitystats->ring->type == RING_BALANCE )
+		{
+			DEX += entitystats->ring->getRingBalanceStatMod(STAT_DEX, entitystats);
+		}
+		else if ( entitystats->ring->type == RING_SKILL || entitystats->ring->type == RING_SKILL_GREATER )
+		{
+			DEX += entitystats->ring->getRingSkillStatMod(STAT_DEX, entitystats);
+		}
+	}
+
 	if ( entitystats->getEffectActive(EFF_RATION_SPICY) )
 	{
 		DEX += 4;
@@ -10828,6 +11016,17 @@ Sint32 statGetCON(Stat* entitystats, Entity* my)
 			CON += (cursedItemIsBuff ? abs(entitystats->gloves->beatitude) : entitystats->gloves->beatitude);
 		}
 	}
+	if ( entitystats->ring != nullptr )
+	{
+		if ( entitystats->ring->type == RING_BALANCE )
+		{
+			CON += entitystats->ring->getRingBalanceStatMod(STAT_CON, entitystats);
+		}
+		else if ( entitystats->ring->type == RING_SKILL || entitystats->ring->type == RING_SKILL_GREATER )
+		{
+			CON += entitystats->ring->getRingSkillStatMod(STAT_CON, entitystats);
+		}
+	}
 	if ( entitystats->getEffectActive(EFF_SHRINE_RED_BUFF) )
 	{
 		CON += 8;
@@ -11041,6 +11240,17 @@ Sint32 statGetINT(Stat* entitystats, Entity* my)
 			INT += (cursedItemIsBuff ? abs(entitystats->breastplate->beatitude) : entitystats->breastplate->beatitude);
 		}
 	}
+	if ( entitystats->ring != nullptr )
+	{
+		if ( entitystats->ring->type == RING_BALANCE )
+		{
+			INT += entitystats->ring->getRingBalanceStatMod(STAT_INT, entitystats);
+		}
+		else if ( entitystats->ring->type == RING_SKILL || entitystats->ring->type == RING_SKILL_GREATER )
+		{
+			INT += entitystats->ring->getRingSkillStatMod(STAT_INT, entitystats);
+		}
+	}
 	if ( entitystats->getEffectActive(EFF_SHRINE_BLUE_BUFF) )
 	{
 		INT += 8;
@@ -11203,6 +11413,17 @@ Sint32 statGetPER(Stat* entitystats, Entity* my)
 			PER += (cursedItemIsBuff ? abs(entitystats->helmet->beatitude) : entitystats->helmet->beatitude);
 		}
 	}
+	if ( entitystats->ring != nullptr )
+	{
+		if ( entitystats->ring->type == RING_BALANCE )
+		{
+			PER += entitystats->ring->getRingBalanceStatMod(STAT_PER, entitystats);
+		}
+		else if ( entitystats->ring->type == RING_SKILL || entitystats->ring->type == RING_SKILL_GREATER )
+		{
+			PER += entitystats->ring->getRingSkillStatMod(STAT_PER, entitystats);
+		}
+	}
 
 	if ( entitystats->getEffectActive(EFF_RATION_BITTER) )
 	{
@@ -11335,6 +11556,17 @@ Sint32 statGetCHR(Stat* entitystats, Entity* my)
 				CHR++;
 			}
 			CHR += (cursedItemIsBuff ? abs(entitystats->ring->beatitude) : entitystats->ring->beatitude);
+		}
+	}
+	if ( entitystats->ring != nullptr )
+	{
+		if ( entitystats->ring->type == RING_BALANCE )
+		{
+			CHR += entitystats->ring->getRingBalanceStatMod(STAT_CHR, entitystats);
+		}
+		else if ( entitystats->ring->type == RING_SKILL || entitystats->ring->type == RING_SKILL_GREATER )
+		{
+			CHR += entitystats->ring->getRingSkillStatMod(STAT_CHR, entitystats);
 		}
 	}
 	if ( entitystats->breastplate != nullptr )
@@ -12708,6 +12940,10 @@ void Entity::attack(int pose, int charge, Entity* target)
 									cast->x = this->x + 2 * cos(this->yaw);
 									cast->y = this->y + 2 * sin(this->yaw);
 								}
+							}
+							else if ( myStats->type == SHADOW )
+							{
+								this->shadowDoSpellCast();
 							}
 							else
 							{
@@ -14958,7 +15194,9 @@ fireagain:
 							doMult = true;
 						}
 						else if ( myStats->weapon 
-							&& (myStats->weapon->type == BLACKIRON_MACE || myStats->weapon->type == BLACKIRON_MACE_DIZZYING)
+							&& (myStats->weapon->type == BLACKIRON_MACE 
+								|| myStats->weapon->type == BLACKIRON_MACE_DIZZYING
+								|| myStats->weapon->type == SILVER_MACE_UNIQUE)
 							&& weaponskill == PRO_MACE )
 						{
 							doMult = true;
@@ -14971,16 +15209,32 @@ fireagain:
 						}
 						if ( doMult )
 						{
-							real_t mult = Entity::getDamageTableEquipmentMod(*myStats, *myStats->weapon, "BLACKIRON_DAMAGE_BASE", "BLACKIRON_DAMAGE_MULT");
-							if ( mult > 0.0 )
+							if ( myStats->weapon && myStats->weapon->type == SILVER_MACE_UNIQUE )
 							{
-								constructDamage = true;
-								for ( int i = 0; i < 5; ++i )
+								real_t mult = Entity::getDamageTableEquipmentMod(*myStats, *myStats->weapon, "SILVER_DAMAGE_BASE", "SILVER_DAMAGE_MULT");
+								if ( mult > 0.0 )
 								{
-									spawnDamageGib(hit.entity, 311, DamageGib::DMG_STRONGER, DamageGibDisplayType::DMG_GIB_SPRITE, true);
+									constructDamage = true;
+									for ( int i = 0; i < 5; ++i )
+									{
+										spawnDamageGib(hit.entity, 160, DamageGib::DMG_STRONGER, DamageGibDisplayType::DMG_GIB_SPRITE, true);
+									}
 								}
+								weaponMultipliers = std::max(0.1, weaponMultipliers + mult);
 							}
-							weaponMultipliers = std::max(0.1, weaponMultipliers + mult);
+							else
+							{
+								real_t mult = Entity::getDamageTableEquipmentMod(*myStats, *myStats->weapon, "BLACKIRON_DAMAGE_BASE", "BLACKIRON_DAMAGE_MULT");
+								if ( mult > 0.0 )
+								{
+									constructDamage = true;
+									for ( int i = 0; i < 5; ++i )
+									{
+										spawnDamageGib(hit.entity, 311, DamageGib::DMG_STRONGER, DamageGibDisplayType::DMG_GIB_SPRITE, true);
+									}
+								}
+								weaponMultipliers = std::max(0.1, weaponMultipliers + mult);
+							}
 						}
 					}
 					if ( hit.entity->isSmiteWeakMonster() )
@@ -14999,7 +15253,7 @@ fireagain:
 							doMult = true;
 						}
 						else if ( myStats->weapon 
-							&& (myStats->weapon->type == SILVER_MACE || myStats->weapon->type == SILVER_MACE_UNIQUE)
+							&& (myStats->weapon->type == SILVER_MACE)
 							&& weaponskill == PRO_MACE )
 						{
 							doMult = true;
@@ -16431,6 +16685,24 @@ fireagain:
 							}
 						}
 
+						if ( weaponskill == PRO_MACE && myStats->weapon && myStats->weapon->type == SILVER_MACE_UNIQUE )
+						{
+							if ( behavior == &actPlayer )
+							{
+								real_t currentChance = 100 * (1.0 / armorDegradeChance);
+								//int bonus = 100 * (getBonusFromCasterOfSpellElement(this, myStats, nullptr, SPELL_NONE, PRO_THAUMATURGY));
+								//currentChance += (bonus / 50) * 10;
+								currentChance += 5 * players[skill[2]]->mechanics.getDivineFavorPips();
+								int chance = std::min(50, (int)currentChance);
+
+								bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+								if ( result )
+								{
+									armorDegradeChance = 1;
+								}
+							}
+						}
+
 						// crystal golem special attack increase chance for armor to break if hit. (25-33%)
 						// special attack only degrades armor if primary target.
 						if ( (pose == MONSTER_POSE_GOLEM_SMASH || pose == PLAYER_POSE_GOLEM_SMASH) && target == nullptr )
@@ -16611,6 +16883,25 @@ fireagain:
 									shieldDegradeChance = 100; // don't break.
 								}
 							}
+
+							if ( weaponskill == PRO_MACE && myStats->weapon && myStats->weapon->type == SILVER_MACE_UNIQUE )
+							{
+								if ( behavior == &actPlayer )
+								{
+									real_t currentChance = 100 * (1.0 / shieldDegradeChance);
+									//int bonus = 100 * (getBonusFromCasterOfSpellElement(this, myStats, nullptr, SPELL_NONE, PRO_THAUMATURGY));
+									//currentChance += (bonus / 50) * 10;
+									currentChance += 5 * players[skill[2]]->mechanics.getDivineFavorPips();
+									int chance = std::min(50, (int)currentChance);
+
+									bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+									if ( result )
+									{
+										shieldDegradeChance = 1;
+									}
+								}
+							}
+
 							if ( shieldDegradeChance < 100 && armor == NULL &&
 								(	(hitstats->defending && local_rng.rand() % shieldDegradeChance == 0)
 									|| (hitstats->defending && pose == MONSTER_POSE_GOLEM_SMASH && target == nullptr && local_rng.rand() % 3 == 0)
@@ -16632,6 +16923,7 @@ fireagain:
 							{
 								if ( player >= 0 && hit.entity->behavior == &actMonster )
 								{
+									players[player]->mechanics.divineMaceProc(Player::PlayerMechanics_t::BreakableEvent::GBREAK_DEGRADE, hit.entity);
 									players[player]->mechanics.incrementBreakableCounter(Player::PlayerMechanics_t::BreakableEvent::GBREAK_DEGRADE, hit.entity);
 									steamStatisticUpdateClient(player, STEAM_STAT_UNSTOPPABLE_FORCE, STEAM_STAT_INT, 1);
 									if ( armornum == 4 && hitstats->type == BUGBEAR 
@@ -17229,7 +17521,23 @@ fireagain:
 						}
 						int duration = 75;
 						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .75));
-						if ( local_rng.rand() % 100 < chance
+
+						bool hasCost = false;
+						bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+						if ( result )
+						{
+							hasCost = true;
+							if ( behavior == &actPlayer )
+							{
+								Sint32 oldMP = myStats->MP;
+								int mpCost = std::max(5, 8 - bonus);
+								if ( !this->safeConsumeMP(mpCost) )
+								{
+									hasCost = false;
+								}
+							}
+						}
+						if ( hasCost
 							&& hit.entity->setEffect(EFF_SPIN, effectStrength, duration, false, true, true) )
 						{
 							if ( hit.entity->setEffect(EFF_KNOCKBACK, true, duration, false) )
@@ -17281,9 +17589,24 @@ fireagain:
 							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
 						int pwr = 200 + 25 * bonus;
 						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .75));
-						if ( local_rng.rand() % 100 < chance )
+
+						bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+						if ( result )
 						{
-							spellCreateGenericArcEffect(this, hit.entity, SPELL_DISRUPT_EARTH, pwr);
+							bool hasCost = true;
+							if ( behavior == &actPlayer )
+							{
+								Sint32 oldMP = myStats->MP;
+								int mpCost = std::max(5, 8 - bonus);
+								if ( !this->safeConsumeMP(mpCost) )
+								{
+									hasCost = false;
+								}
+							}
+							if ( hasCost )
+							{
+								spellCreateGenericArcEffect(this, hit.entity, SPELL_DISRUPT_EARTH, pwr, nullptr);
+							}
 						}
 					}
 					else if ( weaponskill == PRO_SWORD
@@ -17292,9 +17615,24 @@ fireagain:
 						int bonus = (shouldInvertEquipmentBeatitude(myStats)
 							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
 						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .45));
-						if ( local_rng.rand() % 100 < chance )
+
+						bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+						if ( result )
 						{
-							spellCreateGenericArcEffect(this, hit.entity, SPELL_FOCI_WINDBLAST, 8 + 1 * bonus);
+							bool hasCost = true;
+							if ( behavior == &actPlayer )
+							{
+								Sint32 oldMP = myStats->MP;
+								int mpCost = std::max(5, 8 - bonus);
+								if ( !this->safeConsumeMP(mpCost) )
+								{
+									hasCost = false;
+								}
+							}
+							if ( hasCost )
+							{
+								spellCreateGenericArcEffect(this, hit.entity, SPELL_FOCI_WINDBLAST, 8 + 1 * bonus, nullptr);
+							}
 						}
 					}
 					else if ( weaponskill == PRO_POLEARM
@@ -17303,9 +17641,133 @@ fireagain:
 						int bonus = (shouldInvertEquipmentBeatitude(myStats)
 							? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
 						int chance = 5 + std::max(0, (int)(std::min(100, myStats->getModifiedProficiency(PRO_SORCERY)) * .45));
-						if ( local_rng.rand() % 100 < chance )
+
+						bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+						if ( result )
 						{
-							spellCreateGenericArcEffect(this, hit.entity, SPELL_FOCI_ARCS, 5 + 1 * bonus);
+							bool hasCost = true;
+							if ( behavior == &actPlayer )
+							{
+								Sint32 oldMP = myStats->MP;
+								int mpCost = std::max(5, 8 - bonus);
+								if ( !this->safeConsumeMP(mpCost) )
+								{
+									hasCost = false;
+								}
+							}
+							if ( hasCost )
+							{
+								spellCreateGenericArcEffect(this, hit.entity, SPELL_FOCI_ARCS, 5 + 1 * bonus, nullptr);
+							}
+						}
+					}
+					else if ( weaponskill == PRO_POLEARM
+						&& myStats->weapon && myStats->weapon->type == SILVER_GLAIVE_UNIQUE )
+					{
+						if ( behavior == &actPlayer )
+						{
+							int bonus = (shouldInvertEquipmentBeatitude(myStats)
+								? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
+							int chance = (players[skill[2]]->mechanics.getDivineFavorPips() * 5) / 2;
+
+							{
+								int flatDamage = getSpellDamageFromID(SPELL_PRECISION_STRIKE, this, myStats, this);
+								if ( hit.entity->isSmiteWeakMonster() )
+								{
+									real_t mult = Entity::getDamageTableEquipmentMod(*myStats, *myStats->weapon, "SILVER_DAMAGE_BASE", "SILVER_DAMAGE_MULT");
+									flatDamage *= (1.0 + mult);
+								}
+
+								bool alreadyHit = players[skill[2]]->mechanics.silverGlaiveProc.find(hit.entity->getUID())
+									!= players[skill[2]]->mechanics.silverGlaiveProc.end();
+								if ( hitstats->HP > 0 && hitstats->HP <= (flatDamage) && !alreadyHit )
+								{
+									bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+									if ( result )
+									{
+										players[skill[2]]->mechanics.divineFavorModItemProc(myStats->weapon);
+										players[skill[2]]->mechanics.silverGlaiveProc.insert(hit.entity->getUID());
+										Entity* caster = this;
+										for ( int i = 0; i < 3; ++i )
+										{
+											Entity* fx1 = createParticleAestheticOrbit(hit.entity, 2401, 2 * TICKS_PER_SECOND, PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE);
+											fx1->yaw = hit.entity->yaw + PI / 2 + 2 * i * PI / 3;
+											fx1->fskill[4] = hit.entity->x;
+											fx1->fskill[5] = hit.entity->y;
+											fx1->x = hit.entity->x;
+											fx1->y = hit.entity->y;
+											fx1->fskill[6] = fx1->yaw;
+											fx1->skill[3] = caster ? caster->getUID() : 0;
+											if ( i != 0 )
+											{
+												fx1->actmagicNoLight = 1;
+											}
+											if ( i == 0 )
+											{
+												fx1->skill[4] = flatDamage;
+											}
+										}
+
+										serverSpawnMiscParticles(hit.entity, PARTICLE_EFFECT_SMITE_PINPOINT, 2401, 0, 0);
+									}
+								}
+							}
+						}
+					}
+					else if ( weaponskill == PRO_AXE
+						&& myStats->weapon && myStats->weapon->type == SILVER_AXE_UNIQUE )
+					{
+						if ( behavior == &actPlayer )
+						{
+							players[skill[2]]->mechanics.divineFavorModItemProc(myStats->weapon);
+						}
+					}
+					else if ( weaponskill == PRO_SWORD
+						&& myStats->weapon && myStats->weapon->type == SILVER_SWORD_UNIQUE )
+					{
+						if ( behavior == &actPlayer )
+						{
+							int bonus = (shouldInvertEquipmentBeatitude(myStats)
+								? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
+							int chance = (players[skill[2]]->mechanics.getDivineFavorPips() * 5);
+
+							bool result = players[skill[2]]->mechanics.rollRngProcWeapon(myStats->weapon->type, chance);
+							if ( result )
+							{
+								Uint8 effectStrength = (hitstats->getEffectActive(EFF_DIVINE_FIRE) & 0xF);
+								int maxStrength = getSpellDamageFromID(SPELL_BREATHE_FIRE_HOLY, this, myStats, this);
+								maxStrength = std::min(maxStrength, (int)(players[skill[2]]->mechanics.getDivineFavorPips() * 1.5));
+								if ( effectStrength < maxStrength )
+								{
+									effectStrength += 2;
+								}
+								int duration = hitstats->EFFECTS_TIMERS[EFF_DIVINE_FIRE] + 2 * TICKS_PER_SECOND;
+
+								duration = std::min(duration, 10 * TICKS_PER_SECOND);
+								effectStrength |= (1 + this->skill[2]) << 4;
+								if ( hit.entity->setEffect(EFF_DIVINE_FIRE, effectStrength, duration, false, true, true) )
+								{
+									players[skill[2]]->mechanics.divineFavorModItemProc(myStats->weapon);
+									int counter = (hitstats->getEffectActive(EFF_DIVINE_FIRE) & 0xF);
+									if ( counter >= 10 )
+									{
+										//if ( local_rng.rand() % 100 < chance )
+										{
+											int bonus = (shouldInvertEquipmentBeatitude(myStats)
+												? abs(myStats->weapon->beatitude) : std::max((Sint16)0, myStats->weapon->beatitude));
+											Entity* target = nullptr;
+											if ( spellCreateGenericArcEffect(this, hit.entity, SPELL_BREATHE_FIRE_HOLY, 8 + 1 * bonus, &target) )
+											{
+												if ( target && target->getStats() )
+												{
+													target->setEffect(EFF_DIVINE_FIRE, effectStrength, duration, false, true, true);
+													players[skill[2]]->mechanics.divineFavorModItemProc(myStats->weapon);
+												}
+											}
+										}
+									}
+								}
+							}
 						}
 					}
 
@@ -17784,7 +18246,12 @@ fireagain:
 							{
 								if ( !monsterAllyGetPlayerLeader() )
 								{
-									if ( currentlevel >= 10 )
+									if ( hitstats->ring && hitstats->ring->type == RING_ADORNMENT )
+									{
+										armor = hitstats->ring;
+										armornum = 8;
+									}
+									else if ( currentlevel >= 10 )
 									{
 										armornum = hitstats->pickRandomEquippedItem(&armor, true, false, false, false);
 									}
@@ -21435,6 +21902,7 @@ void Entity::awardXP(Entity* src, bool share, bool root)
 	if ( this->behavior == &actPlayer && root )
 	{
 		players[this->skill[2]]->mechanics.incrementBreakableCounter(Player::PlayerMechanics_t::BreakableEvent::GBREAK_KILL, src);
+		players[this->skill[2]]->mechanics.divineMaceProc(Player::PlayerMechanics_t::BreakableEvent::GBREAK_KILL, src);
 	}
 
 	if ( root )
@@ -28666,6 +29134,20 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 
 		switch ( effect )
 		{
+			case EFF_SHAPESHIFT:
+			{
+				if ( myStats->amulet && myStats->amulet->type == AMULET_UNCHANGING )
+				{
+					if ( behavior == &actPlayer )
+					{
+						messagePlayerColor(skill[2], MESSAGE_STATUS | MESSAGE_HINT, makeColorRGB(0, 255, 0), Language::get(7561));
+						playSoundEntity(this, 166, 128);
+						this->degradeAmuletProc(myStats, AMULET_UNCHANGING);
+					}
+					return false;
+				}
+				break;
+			}
 			case EFF_CHOKING:
 				if ( myStats->type == SKELETON || myStats->type == AUTOMATON )
 				{
@@ -28717,6 +29199,16 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 					this->degradeAmuletProc(myStats, AMULET_POISONRESISTANCE);
 					return false;
 				}
+				if ( myStats->amulet && myStats->amulet->type == AMULET_BLOOD_WARD )
+				{
+					this->degradeAmuletProc(myStats, AMULET_BLOOD_WARD);
+					return false;
+				}
+				if ( myStats->amulet && myStats->amulet->type == AMULET_TRUE_BLOOD )
+				{
+					this->degradeAmuletProc(myStats, AMULET_TRUE_BLOOD);
+					return false;
+				}
 				if ( !myStats->isPoisonable() )
 				{
 					return false;
@@ -28739,7 +29231,8 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 				break;
 			}
 			case EFF_GREASY:
-				if ( myStats->type == GOATMAN || myStats->type == HAUNTED_ARMOR || myStats->type == MONSTER_ADORCISED_WEAPON )
+				if ( myStats->type == GOATMAN || myStats->type == HAUNTED_ARMOR || myStats->type == MONSTER_ADORCISED_WEAPON
+					|| myStats->type == SHADOW )
 				{
 					return false;
 				}
@@ -28901,6 +29394,16 @@ bool Entity::setEffect(int effect, std::variant<bool, Uint8> value, int duration
 			case EFF_BLEEDING:
 				if ( gibtype[(int)myStats->type] == 0 || gibtype[(int)myStats->type] == 5 )
 				{
+					return false;
+				}
+				if ( myStats->amulet && myStats->amulet->type == AMULET_BLOOD_WARD )
+				{
+					this->degradeAmuletProc(myStats, AMULET_BLOOD_WARD);
+					return false;
+				}
+				if ( myStats->amulet && myStats->amulet->type == AMULET_TRUE_BLOOD )
+				{
+					this->degradeAmuletProc(myStats, AMULET_TRUE_BLOOD);
 					return false;
 				}
 				break;
@@ -37399,6 +37902,17 @@ int Entity::getFollowerBonusDamageResist()
 							resist = std::max(-50, -20 -(std::max(0, abs(stat->helmet->beatitude) - 1) * 10));
 						}
 					}
+					if ( stat->ring && stat->ring->type == RING_ADORNMENT )
+					{
+						if ( stat->ring->beatitude >= 0 || shouldInvertEquipmentBeatitude(stat) )
+						{
+							resist = std::min(20, 5 + abs(stat->ring->beatitude) * 3);
+						}
+						else
+						{
+							resist = 5;
+						}
+					}
 				}
 			}
 		}
@@ -38232,7 +38746,7 @@ void Entity::creatureHandleLiftZ()
 	}
 }
 
-bool Entity::degradeAmuletProc(Stat* myStats, ItemType type)
+bool Entity::degradeAmuletProc(Stat* myStats, ItemType type, bool minorChance)
 {
 	if ( !myStats || (myStats && !myStats->amulet) ) { return false; }
 	int player = -1;
@@ -38240,18 +38754,71 @@ bool Entity::degradeAmuletProc(Stat* myStats, ItemType type)
 	{
 		player = this->skill[2];
 	}
-	if ( myStats->amulet && myStats->amulet->type == type && (type == AMULET_POISONRESISTANCE || type == AMULET_BURNINGRESIST) )
+	if ( myStats->amulet && myStats->amulet->type == type 
+		&& (type == AMULET_POISONRESISTANCE || type == AMULET_BURNINGRESIST 
+			|| type == AMULET_POLYMORPH
+			|| type == AMULET_PRESERVE
+			|| type == AMULET_UNCHANGING
+			|| type == AMULET_FREEACTION
+			|| type == AMULET_BLOOD_WARD
+			|| type == AMULET_TRUE_BLOOD
+			|| type == AMULET_LIGHT) )
 	{
 		if ( myStats->amulet->status > BROKEN )
 		{
-			if ( ::ticks - myStats->itemLastDegradeTick[myStats->amulet->type] < 3 * TICKS_PER_SECOND )
+			if ( type == AMULET_POLYMORPH )
 			{
-				return false;
+				if ( ::ticks - myStats->itemLastDegradeTick[myStats->amulet->type] < 10 * TICKS_PER_SECOND )
+				{
+					return false;
+				}
+			}
+			else if ( type == AMULET_LIGHT )
+			{
+				if ( ::ticks - myStats->itemLastDegradeTick[myStats->amulet->type] < 30 * TICKS_PER_SECOND )
+				{
+					return false;
+				}
+			}
+			else if ( type == AMULET_UNCHANGING )
+			{
+				if ( minorChance )
+				{
+					if ( ::ticks - myStats->itemLastDegradeTick[myStats->amulet->type] < 120 * TICKS_PER_SECOND )
+					{
+						return false;
+					}
+				}
+			}
+			else
+			{
+				if ( ::ticks - myStats->itemLastDegradeTick[myStats->amulet->type] < 3 * TICKS_PER_SECOND )
+				{
+					return false;
+				}
 			}
 			myStats->itemLastDegradeTick[myStats->amulet->type] = ::ticks;
-
 			int chance = 8 + 4 * (shouldInvertEquipmentBeatitude(myStats) ? abs(myStats->amulet->beatitude) : myStats->amulet->beatitude);
-			if ( chance > 0 && local_rng.rand() % std::max(chance, 1) == 0 && !this->spellEffectPreserveItem(myStats->amulet) )
+			if ( type == AMULET_PRESERVE )
+			{
+				chance /= 4;
+				chance = std::max(chance, 1);
+			}
+			else if ( type == AMULET_UNCHANGING )
+			{
+				chance /= 4;
+				chance = std::max(chance, 1);
+			}
+			else if ( type == AMULET_BLOOD_WARD || type == AMULET_TRUE_BLOOD )
+			{
+				if ( minorChance )
+				{
+					chance *= 2;
+				}
+			}
+
+			if ( chance > 0 && local_rng.rand() % std::max(chance, 1) == 0 
+				&& (multiplayer == CLIENT || !this->spellEffectPreserveItem(myStats->amulet)) )
 			{
 				if ( player >= 0 && type == AMULET_BURNINGRESIST )
 				{
@@ -38343,15 +38910,34 @@ bool Entity::modifyDamageMultipliersFromEffects(Entity* hitentity, Entity* attac
 				std::max(0.0, getSpellDamageFromID(spellID, hitentity, nullptr, hitentity) / 100.0));
 		}
 
-		if ( spellID == SPELL_TRUE_BLOOD && hitstats->breastplate && hitstats->breastplate->type == SILVER_BREASTPIECE_PURITY )
+		bool hasAmulet = false;
+		if ( spellID == SPELL_TRUE_BLOOD )
 		{
-			real_t reduction2 = Entity::getDamageTableEquipmentMod(*hitstats, *hitstats->breastplate, 0.2, 0.1);
-			reduction = std::max(reduction, reduction2);
+			if ( hitstats->breastplate && hitstats->breastplate->type == SILVER_BREASTPIECE_PURITY )
+			{
+				real_t reduction2 = Entity::getDamageTableEquipmentMod(*hitstats, *hitstats->breastplate, 0.2, 0.1);
+				reduction = std::max(reduction, reduction2);
+			}
+			if ( hitstats->amulet && hitstats->amulet->type == AMULET_TRUE_BLOOD )
+			{
+				real_t reduction2 = 0.25;
+				reduction = std::max(reduction, reduction2);
+				hasAmulet = true;
+			}
 		}
-		else if ( spellID == SPELL_BLOOD_WARD && hitstats->helmet && hitstats->helmet->type == CHAIN_COIF_PURITY )
+		else if ( spellID == SPELL_BLOOD_WARD )
 		{
-			real_t reduction2 = Entity::getDamageTableEquipmentMod(*hitstats, *hitstats->helmet, 0.2, 0.1);
-			reduction = std::max(reduction, reduction2);
+			if ( hitstats->helmet && hitstats->helmet->type == CHAIN_COIF_PURITY )
+			{
+				real_t reduction2 = Entity::getDamageTableEquipmentMod(*hitstats, *hitstats->helmet, 0.2, 0.1);
+				reduction = std::max(reduction, reduction2);
+			}
+			if ( hitstats->amulet && hitstats->amulet->type == AMULET_BLOOD_WARD )
+			{
+				real_t reduction2 = 0.25;
+				reduction = std::max(reduction, reduction2);
+				hasAmulet = true;
+			}
 		}
 
 		if ( attackerStats )
@@ -38381,6 +38967,10 @@ bool Entity::modifyDamageMultipliersFromEffects(Entity* hitentity, Entity* attac
 					{
 						players[hitentity->skill[2]]->mechanics.updateSustainedSpellEvent(spellID, 30.0, 1.0, attacker);
 						hitentity->safeConsumeMP(1);
+					}
+					else if ( hasAmulet )
+					{
+						hitentity->degradeAmuletProc(hitstats, hitstats->amulet->type, true);
 					}
 				}
 				result = true;

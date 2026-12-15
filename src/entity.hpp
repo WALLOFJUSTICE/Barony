@@ -1372,7 +1372,7 @@ public:
 	//void returnWeaponarmToNeutral(Entity* weaponarm, Entity* rightbody); //TODO: Need a proper refactor?
 
 	void shadowSpecialAbility(bool initialMimic);
-
+	void shadowDoSpellCast();
 	bool shadowCanMimickSpell(int spellID);
 
 	double monsterRotate();
@@ -1491,6 +1491,7 @@ public:
 	bool windEffectsEntity(Entity* entity);
 	real_t monsterGetWeightRatio();
 	bool spellEffectPreserveItem(Item* item);
+	bool spellEffectUnchangingProtection(bool minorChance);
 	bool spellEffectInnoculateStatusEffect(int effect, Entity* attacker, bool forceProc);
 	bool spellEffectTrueBloodStatusEffect(int effect, Entity* attacker, bool forceProc);
 	bool mistFormDodge(bool checkEffectActiveOnly, Entity* attacker);
@@ -1506,7 +1507,7 @@ public:
 	void creatureHandleLiftZ();
 	bool monsterIsTargetable(bool targetInertMimics = false) const;
 	bool monsterCanTradeWith(int player) const;
-	bool degradeAmuletProc(Stat* myStats, ItemType type);
+	bool degradeAmuletProc(Stat* myStats, ItemType type, bool minorChance = false);
 	bool myconidReboundOnHit(Entity* attacker);
 	void playerShakeGrowthHelmet();
 };

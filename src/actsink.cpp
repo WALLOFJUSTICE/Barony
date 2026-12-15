@@ -129,7 +129,9 @@ void actSink(Entity* my)
 					}
 					if ( stats[i] && stats[i]->getEffectActive(EFF_POLYMORPH) && (SINK_DISABLE_POLYMORPH_WASHING == 0) )
 					{
-						if ( stats[i]->getEffectActive(EFF_POLYMORPH) )
+						if ( stats[i]->getEffectActive(EFF_POLYMORPH) 
+							&& !stats[i]->getEffectActive(EFF_POLYMORPH_CONTROL)
+							&& !players[i]->entity->spellEffectUnchangingProtection(false) )
 						{
 							players[i]->entity->setEffect(EFF_POLYMORPH, false, 0, true);
 							players[i]->entity->effectPolymorph = 0;

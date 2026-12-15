@@ -443,7 +443,13 @@ void actHologramLimb(Entity* my)
 		my->light = nullptr;
 	}
 
-	my->light = addLight(my->x / 16, my->y / 16, "summoned_skeleton_glow");
+	if ( Entity::getMonsterTypeFromSprite(my->skill[0]) == SHADOW )
+	{
+	}
+	else
+	{
+		my->light = addLight(my->x / 16, my->y / 16, "summoned_skeleton_glow");
+	}
 	my->actMonsterLimb(false);
 }
 
@@ -1813,6 +1819,7 @@ void hologramAnimate(Entity* my, Stat* myStats, double dist)
 		{
 			parentOffset = -1;
 		}
+
 		std::vector<Entity*> limbsCopy;
 		limbsCopy.push_back(hologramParent);
 		
@@ -1837,10 +1844,16 @@ void hologramAnimate(Entity* my, Stat* myStats, double dist)
 			{
 				firstLimb = entity;
 				firstLimb->fskill[0] += 0.05;
+				if ( hologramParent->behavior == &actMonster && hologramParent->getMonsterTypeFromSprite() == SHADOW )
+				{
+					firstLimb->fskill[0] = 0.0;
+					my->mistformGLRender = 0.0;
+				}
 			}
 			if ( index < limbsCopy.size() )
 			{
 				Entity* limb = limbsCopy.at(index);
+				entity->skill[0] = hologramParent->sprite;
 				entity->sprite = limb->sprite;
 				entity->flags[INVISIBLE] = limb->flags[INVISIBLE];
 				entity->flags[INVISIBLE_DITHER] = limb->flags[INVISIBLE_DITHER];

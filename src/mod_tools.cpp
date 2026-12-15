@@ -1038,7 +1038,11 @@ void ItemTooltips_t::readItemsFromFile()
 		"MATERIAL",
 		"ITEM_MISC_LEVEL",
 		"EFF_DENDRITE_CLOAK",
-		"EFF_DENDRITE_CLOAK_BONUS"
+		"EFF_DENDRITE_CLOAK_BONUS",
+		"EFF_RING_STAT_MOD",
+		"EFF_RING_SKILL_BASE",
+		"EFF_RING_SKILL_MOD",
+		"EFF_FAVOR_COST"
 	};
 
 	for ( int i = 0; i < NUMITEMS && i < itemsRead; ++i )
@@ -2638,7 +2642,9 @@ std::string ItemTooltips_t::getSpellIconFormatText(const int player, Item& item,
 		COMP_BREATHE_FIRE,
 		COMP_BREATHE_FIRE2,
 		COMP_SIGIL,
-		COMP_SANCTUARY
+		COMP_SANCTUARY,
+		COMP_BREATHE_FIRE_HOLY,
+		COMP_BREATHE_FIRE2_HOLY,
 	};
 	enum Values
 	{
@@ -2728,6 +2734,14 @@ std::string ItemTooltips_t::getSpellIconFormatText(const int player, Item& item,
 				{
 					comparator = COMP_BREATHE_FIRE2;
 				}
+				else if ( key == "comp_breathe_fire_holy" )
+				{
+					comparator = COMP_BREATHE_FIRE_HOLY;
+				}
+				else if ( key == "comp_breathe_fire2_holy" )
+				{
+					comparator = COMP_BREATHE_FIRE2_HOLY;
+				}
 				else if ( key == "comp_sigil" )
 				{
 					comparator = COMP_SIGIL;
@@ -2777,7 +2791,8 @@ std::string ItemTooltips_t::getSpellIconFormatText(const int player, Item& item,
 				snprintf(buf, sizeof(buf), format.c_str(), instances);
 				str = buf;
 			}
-			else if ( comparator == COMP_BREATHE_FIRE && vals.size() >= 2 )
+			else if ( (comparator == COMP_BREATHE_FIRE || comparator == COMP_BREATHE_FIRE_HOLY)
+				&& vals.size() >= 2 )
 			{
 				char buf[128];
 				memset(buf, 0, sizeof(buf));
@@ -2788,6 +2803,27 @@ std::string ItemTooltips_t::getSpellIconFormatText(const int player, Item& item,
 			else if ( comparator == COMP_BREATHE_FIRE2 )
 			{
 				int maxStrength = 10;
+				int minStrength = 2;
+				if ( myStats )
+				{
+					if ( myStats->type == SALAMANDER
+						&& myStats->getEffectActive(EFF_SALAMANDER_HEART) == 2 )
+					{
+						minStrength += 3;
+					}
+					maxStrength = std::min(maxStrength, minStrength + std::max(0, statGetCHR(myStats, caster)) / 10);
+				}
+				else
+				{
+					maxStrength = minStrength;
+				}
+
+				snprintf(buf, sizeof(buf), format.c_str(), maxStrength);
+				str = buf;
+			}
+			else if ( comparator == COMP_BREATHE_FIRE2_HOLY )
+			{
+				int maxStrength = 15;
 				int minStrength = 2;
 				if ( myStats )
 				{
@@ -2953,7 +2989,9 @@ std::string ItemTooltips_t::getSpellIconText(const int player, Item& item, const
 		snprintf(buf, sizeof(buf), str.c_str(), numSummons);
 		str = buf;
 	}
-	else if ( spell->ID == SPELL_BREATHE_FIRE || spell->ID == SPELL_BLOOD_WAVES )
+	else if ( spell->ID == SPELL_BREATHE_FIRE 
+		|| spell->ID == SPELL_BREATHE_FIRE_HOLY
+		|| spell->ID == SPELL_BLOOD_WAVES )
 	{
 		std::string result = getSpellIconFormatText(player, item, str, spell, 0, compendiumTooltipIntro);
 		if ( result != "" )
@@ -3498,6 +3536,70 @@ Sint32 getStatAttributeBonusFromItem(const int player, Item& item, std::string& 
 {
 #ifndef EDITOR
 	Sint32 stat = 0;
+
+	if ( item.type == RING_BALANCE )
+	{
+		int statIndex = -1;
+		if ( attribute == "STR" )
+		{
+			statIndex = STAT_STR;
+		}
+		else if ( attribute == "DEX" )
+		{
+			statIndex = STAT_DEX;
+		}
+		else if ( attribute == "CON" )
+		{
+			statIndex = STAT_CON;
+		}
+		else if ( attribute == "INT" )
+		{
+			statIndex = STAT_INT;
+		}
+		else if ( attribute == "PER" )
+		{
+			statIndex = STAT_PER;
+		}
+		else if ( attribute == "CHR" )
+		{
+			statIndex = STAT_CHR;
+		}
+
+		stat = item.getRingBalanceStatMod(statIndex, stats[player]);
+		return stat;
+	}
+	else if ( item.type == RING_SKILL || item.type == RING_SKILL_GREATER )
+	{
+		int statIndex = -1;
+		if ( attribute == "STR" )
+		{
+			statIndex = STAT_STR;
+		}
+		else if ( attribute == "DEX" )
+		{
+			statIndex = STAT_DEX;
+		}
+		else if ( attribute == "CON" )
+		{
+			statIndex = STAT_CON;
+		}
+		else if ( attribute == "INT" )
+		{
+			statIndex = STAT_INT;
+		}
+		else if ( attribute == "PER" )
+		{
+			statIndex = STAT_PER;
+		}
+		else if ( attribute == "CHR" )
+		{
+			statIndex = STAT_CHR;
+		}
+
+		stat = item.getRingSkillStatMod(statIndex, stats[player]);
+		return stat;
+	}
+
 	bool cursedItemIsBuff = shouldInvertEquipmentBeatitude(stats[player]);
 	if ( item.beatitude >= 0 || cursedItemIsBuff )
 	{
@@ -3805,6 +3907,19 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 		}
 
 		snprintf(buf, sizeof(buf), str.c_str(), appraisalMult);
+		str = buf;
+		return;
+	}
+	else if ( (item.type == RING_BALANCE || item.type == RING_SKILL || item.type == RING_SKILL_GREATER)
+		&& (conditionalAttribute == "STR"
+		|| conditionalAttribute == "DEX"
+		|| conditionalAttribute == "CON"
+		|| conditionalAttribute == "INT"
+		|| conditionalAttribute == "PER"
+		|| conditionalAttribute == "CHR") )
+	{
+		snprintf(buf, sizeof(buf), str.c_str(), getStatAttributeBonusFromItem(player, item, conditionalAttribute),
+			getItemStatFullName(conditionalAttribute.c_str()).c_str());
 		str = buf;
 		return;
 	}
@@ -4253,6 +4368,33 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 						resist = 20;
 					}
 				}
+				else if ( item.type == RING_ADORNMENT )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						resist = std::min(20, 5 + abs(item.beatitude) * 3);
+					}
+					else
+					{
+						resist = 5;
+					}
+				}
+				snprintf(buf, sizeof(buf), str.c_str(), resist);
+			}
+			else if ( conditionalAttribute == "EFF_SLOW_RESIST" )
+			{
+				int resist = 0;
+				if ( item.type == RING_CONSTITUTION )
+				{
+					if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+					{
+						resist = std::min(50, 20 + abs(item.beatitude) * 5);
+					}
+					else
+					{
+						resist = 20;
+					}
+				}
 				snprintf(buf, sizeof(buf), str.c_str(), resist);
 			}
 			else if ( conditionalAttribute == "EFF_SPRIG" )
@@ -4377,6 +4519,29 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 						std::string skillName = Player::SkillSheet_t::getSkillNameFromID(spell->skillID);
 						snprintf(buf, sizeof(buf), str.c_str(), equipmentBonus, skillName.c_str());
 					}
+				}
+			}
+			else if ( conditionalAttribute == "EFF_RING_SKILL_BASE" )
+			{
+				int equipmentBonus = 0;
+				int skill = -1;
+				if ( item.type == RING_SKILL || item.type == RING_SKILL_GREATER )
+				{
+					for ( int i = 0; i < NUMPROFICIENCIES; ++i )
+					{
+						int result = item.getRingSkillMod(i, stats[player]);
+						if ( result != 0 )
+						{
+							skill = i;
+							equipmentBonus = result;
+							break;
+						}
+					}
+				}
+				if ( skill >= 0 )
+				{
+					std::string skillName = Player::SkillSheet_t::getSkillNameFromID(skill);
+					snprintf(buf, sizeof(buf), str.c_str(), equipmentBonus, skillName.c_str());
 				}
 			}
 			else if ( conditionalAttribute.find("EFF_SKILL_") != std::string::npos )
@@ -4554,10 +4719,58 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 					}
 					else if ( item.type == SILVER_HELM_CHAMPION )
 					{
-						bonus = 0.35;
+						bonus = 0.25;
 						if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
 						{
 							bonus = Entity::getDamageTableEquipmentMod(*stats[player], item, 0.25, 0.25, compendiumTooltipIntro);
+						}
+					}
+					else if ( item.type == RING_POWER )
+					{
+						bonus = 0.20;
+						bool cursed = false;
+						if ( item.beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player]) )
+						{
+							bonus += 0.1 * std::min(abs(item.beatitude), 5);
+						}
+						else if ( item.beatitude < 0 )
+						{
+							bonus += std::min(0, (int)item.beatitude + 1) * -0.1;
+							cursed = true;
+						}
+						int variant = (item.appearance % RING_BALANCE_APPEARANCE_MAX) / 10;
+						if ( variant == 0 )
+						{
+							if ( conditionalAttribute != "EFF_PWR_SORCERY" )
+							{
+								bonus *= cursed ? -2 : -1;
+							}
+							else if ( cursed )
+							{
+								bonus = 0.2;
+							}
+						}
+						else if ( variant == 1 )
+						{
+							if ( conditionalAttribute != "EFF_PWR_MYSTICISM" )
+							{
+								bonus *= cursed ? -2 : -1;
+							}
+							else if ( cursed )
+							{
+								bonus = 0.2;
+							}
+						}
+						else if ( variant == 2 )
+						{
+							if ( conditionalAttribute != "EFF_PWR_THAUMATURGY" )
+							{
+								bonus *= cursed ? -2 : -1;
+							}
+							else if ( cursed )
+							{
+								bonus = 0.2;
+							}
 						}
 					}
 					snprintf(buf, sizeof(buf), str.c_str(), (int)(bonus * 100),
@@ -4751,6 +4964,11 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 
 					snprintf(buf, sizeof(buf), str.c_str(), resist);
 				}
+				else if ( item.type == AMULET_TRUE_BLOOD )
+				{
+					int resist = 25;
+					snprintf(buf, sizeof(buf), str.c_str(), resist);
+				}
 			}
 			else if ( conditionalAttribute == "EFF_BLOOD_WARD" )
 			{
@@ -4762,6 +4980,11 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 						resist += 10 * std::min(3, abs(item.beatitude));
 					}
 
+					snprintf(buf, sizeof(buf), str.c_str(), resist);
+				}
+				else if ( item.type == AMULET_BLOOD_WARD )
+				{
+					int resist = 25;
 					snprintf(buf, sizeof(buf), str.c_str(), resist);
 				}
 			}
@@ -4803,7 +5026,8 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 					snprintf(buf, sizeof(buf), str.c_str(), (int)(mod * 100));
 				}
 			}
-			else if ( conditionalAttribute == "EFF_SILVER_WEAPON" && (itemCategory(&item) == WEAPON || itemCategory(&item) == THROWN) )
+			else if ( (conditionalAttribute == "EFF_SILVER_WEAPON" || conditionalAttribute == "EFF_SILVER_WEAPON_MACE")
+				&& (itemCategory(&item) == WEAPON || itemCategory(&item) == THROWN) )
 			{
 				if ( itemCategory(&item) == THROWN )
 				{
@@ -5368,6 +5592,61 @@ void ItemTooltips_t::formatItemIcon(const int player, std::string tooltipType, I
 				}
 				snprintf(buf, sizeof(buf), str.c_str(), chance);
 			}
+			else if ( conditionalAttribute == "EFF_POLYMORPH" )
+			{
+				Monster type = HUMAN;
+				if ( item.type == AMULET_POLYMORPH || item.type == RING_POLYMORPH )
+				{
+					int playerRace = item.appearance % JEWELRY_POLYMORPH_APPEARANCE_MAX;
+					if ( playerRace >= RACE_RAT )
+					{
+						playerRace += 4;
+					}
+					type = getMonsterFromPlayerRace(playerRace);
+				}
+				std::string typeName = getMonsterLocalizedName(type);
+				camelCaseString(typeName);
+				snprintf(buf, sizeof(buf), str.c_str(), typeName.c_str());
+			}
+			else if ( conditionalAttribute == "EFF_SILVER_MACE_UNIQUE"
+				|| conditionalAttribute == "EFF_SILVER_SWORD_UNIQUE"
+				|| conditionalAttribute == "EFF_SILVER_GLAIVE_UNIQUE" )
+			{
+				int chance = 0;
+				if ( item.type == SILVER_MACE_UNIQUE )
+				{
+					chance = 5 * (compendiumTooltipIntro ? 0 : players[player]->mechanics.getDivineFavorPips());
+					snprintf(buf, sizeof(buf), str.c_str(), chance);
+				}
+				else if ( item.type == SILVER_GLAIVE_UNIQUE )
+				{
+					chance = (5 * (compendiumTooltipIntro ? 0 : players[player]->mechanics.getDivineFavorPips())) / 2;
+
+					int flatDamage = getSpellDamageFromID(SPELL_PRECISION_STRIKE, 
+						compendiumTooltipIntro ? nullptr : players[player]->entity, compendiumTooltipIntro ? nullptr : stats[player],
+						players[player]->entity);
+
+					snprintf(buf, sizeof(buf), str.c_str(), chance, flatDamage);
+				}
+				else if ( item.type == SILVER_SWORD_UNIQUE )
+				{
+					int pips = (compendiumTooltipIntro ? 0 : players[player]->mechanics.getDivineFavorPips());
+					chance = pips * 5;
+					int maxStrength = getSpellDamageFromID(SPELL_BREATHE_FIRE_HOLY, 
+						compendiumTooltipIntro ? nullptr : players[player]->entity,	compendiumTooltipIntro ? nullptr : stats[player],
+						players[player]->entity);
+					maxStrength = std::min(maxStrength, (int)(pips * 1.5));
+					snprintf(buf, sizeof(buf), str.c_str(), chance, maxStrength);
+				}
+			}
+			else if ( conditionalAttribute == "EFF_SILVER_AXE_UNIQUE" )
+			{
+				if ( item.type == SILVER_AXE_UNIQUE )
+				{
+					int atk = item.getDivineAxeBonusDamage(compendiumTooltipIntro ? nullptr : players[player]->entity, compendiumTooltipIntro ? nullptr : stats[player]);
+					snprintf(buf, sizeof(buf), str.c_str(), atk);
+				}
+			}
 			else
 			{
 				snprintf(buf, sizeof(buf), str.c_str(), getItemEquipmentEffectsForIconText(conditionalAttribute).c_str());
@@ -5698,7 +5977,24 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 			bool found = false;
 			for ( auto& stat : statNames )
 			{
-				if ( items[item.type].hasAttribute(stat) )
+				if ( item.type == RING_BALANCE || item.type == RING_SKILL || item.type == RING_SKILL_GREATER )
+				{
+					Sint16 oldBless = item.beatitude;
+					item.beatitude = 0;
+					int result = getStatAttributeBonusFromItem(player, item, stat);
+					item.beatitude = oldBless;
+					if ( result > 0 )
+					{
+						found = true;
+						baseStatBonus = result;
+						beatitudeStatBonus = getStatAttributeBonusFromItem(player, item, stat) - baseStatBonus;
+
+						snprintf(buf, sizeof(buf), str.c_str(), baseStatBonus, stat.c_str(),
+							beatitudeStatBonus, stat.c_str(), getItemBeatitudeAdjective(item.beatitude).c_str());
+						break;
+					}
+				}
+				else if ( items[item.type].hasAttribute(stat) )
 				{
 					found = true;
 					baseStatBonus = items[item.type].attributes[stat];
@@ -6457,13 +6753,22 @@ void ItemTooltips_t::formatItemDetails(const int player, std::string tooltipType
 		}
 		else if ( detailTag.compare("on_bless_or_curse") == 0 )
 		{
+			int blessBonus = shouldInvertEquipmentBeatitude(stats[player]) ? abs(item.beatitude) : item.beatitude;
+			if ( item.type == SILVER_AXE_UNIQUE )
+			{
+				blessBonus = -4 * abs(blessBonus);
+			}
 			snprintf(buf, sizeof(buf), str.c_str(), 
-				shouldInvertEquipmentBeatitude(stats[player]) ? abs(item.beatitude) : item.beatitude, 
+				blessBonus,
 				getItemBeatitudeAdjective(item.beatitude).c_str());
 		}
 		else if ( detailTag.compare("on_degraded") == 0 )
 		{
 			int statusModifier = item.status - 3;
+			if ( item.type == SILVER_AXE_UNIQUE )
+			{
+				statusModifier = 0;
+			}
 			snprintf(buf, sizeof(buf), str.c_str(), statusModifier, getItemStatusAdjective(item.type, item.status).c_str());
 		}
 		else if ( detailTag.compare("artifact_weapon_on_degraded") == 0 )

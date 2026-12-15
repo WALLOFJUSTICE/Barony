@@ -101,6 +101,9 @@ void initShadow(Entity* my, Stat* myStats)
 				strcpy(myStats->name, MonsterData_t::getSpecialNPCName(*myStats).c_str());
 				my->sprite = MonsterData_t::getSpecialNPCBaseModel(*myStats);
 				myStats->sex = MALE;
+				myStats->HP = 400;
+				myStats->MAXHP = myStats->HP;
+				myStats->OLDHP = myStats->HP;
 				my->monsterShadowDontChangeName = 1; //Special monsters don't change their name either.
 				myStats->GOLD = 1000;
 				myStats->RANDOM_GOLD = 500;
@@ -398,6 +401,8 @@ void shadowDie(Entity* my)
 
 void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
 {
+	bool debugModel = monsterDebugModels(my, &dist);
+
 	node_t* node;
 	Entity* entity = NULL, *entity2 = NULL;
 	Entity* rightbody = NULL;
@@ -491,6 +496,23 @@ void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
 					// not moving, float.
 					limbAnimateWithOvershoot(my, ANIMATE_Z, 0.005, -2, 0.005, -1.2, ANIMATE_DIR_NEGATIVE);
 				}
+			}
+		}
+
+		if ( enableDebugKeys && (svFlags & SV_FLAG_CHEATS) )
+		{
+			static ConsoleVariable<int> cvar_shadow_spell("/shadow_spell", 1);
+			if ( keystatus[SDLK_g] )
+			{
+				keystatus[SDLK_g] = 0;
+				CastSpellProps_t props;
+				props.setToMonsterCast(my, *cvar_shadow_spell);
+				castSpell(my->getUID(), getSpellFromID(*cvar_shadow_spell), true, false, false, &props);
+			}
+			if ( keystatus[SDLK_h] )
+			{
+				keystatus[SDLK_h] = 0;
+				*cvar_shadow_spell += 1;
 			}
 		}
 	}
@@ -1441,6 +1463,277 @@ bool Entity::shadowCanWieldItem(const Item& item) const
 	}
 }
 
+struct ShadowSpell_t
+{
+	enum Type
+	{
+		DAMAGE,
+		STATUS,
+		BUFF
+	};
+	Type type = DAMAGE;
+	int statusEffect = -1;
+	bool shortrange = false;
+};
+
+static std::map<int, ShadowSpell_t> shadowSpells =
+{
+	{ SPELL_FORCEBOLT, {} },
+	{ SPELL_MAGICMISSILE, {} },
+	{ SPELL_COLD, {} },
+	{ SPELL_FIREBALL, {} },
+	{ SPELL_LIGHTNING, {} },
+	{ SPELL_BLEED, {} },
+	{ SPELL_ACID_SPRAY, {ShadowSpell_t::Type::DAMAGE, -1, true} },
+	{ SPELL_POISON, {} },
+	{ SPELL_SLIME_ACID , {ShadowSpell_t::Type::DAMAGE, -1, true} },
+	{ SPELL_METEOR , {} },
+	{ SPELL_ICE_WAVE , {} },
+	{ SPELL_PSYCHIC_SPEAR , {} },
+	{ SPELL_BLOOD_WAVES , {} },
+	{ SPELL_LEAD_BOLT , {} },
+	{ SPELL_MERCURY_BOLT , {} },
+	{ SPELL_SPIRIT_WEAPON , {} },
+	{ SPELL_SPORE_BOMB , {} },
+	{ SPELL_LIGHTNING_BOLT , {} },
+	{ SPELL_DISRUPT_EARTH , {} },
+	{ SPELL_EARTH_SPINES , {} },
+	{ SPELL_LIGHTNING_NEXUS , {} },
+	{ SPELL_FIRE_WALL , {} },
+	{ SPELL_METEOR_SHOWER , {} },
+	{ SPELL_MYCELIUM_BOMB , {} },
+	{ SPELL_BREATHE_FIRE , {ShadowSpell_t::Type::DAMAGE, -1, true} },
+	{ SPELL_HOLY_BEAM , {} },
+	{ SPELL_FROSTBALL , {} },
+	{ SPELL_KEG_BOUNCE , {} },
+	{ SPELL_ARC_LIGHTNING , {} },
+	{ SPELL_FORCE_VOLLEY , {} },
+	{ SPELL_FORCE_BOMBARDMENT , {} },
+	{ SPELL_FIRE_TRAP_WALL , {} },
+	{ SPELL_FIREBLAST , {} },
+	{ SPELL_NOVA_FLAME , {} },
+	{ SPELL_TOXIC_BOMB , {} },
+
+	{ SPELL_SLEEP, {ShadowSpell_t::Type::STATUS, EFF_ASLEEP} },
+	{ SPELL_CONFUSE, {ShadowSpell_t::Type::STATUS, EFF_CONFUSED} },
+	{ SPELL_SLOW, {ShadowSpell_t::Type::STATUS, EFF_SLOW} },
+	{ SPELL_STONEBLOOD, {ShadowSpell_t::Type::STATUS, EFF_PARALYZED, true} },
+	{ SPELL_CHARM_MONSTER, {ShadowSpell_t::Type::STATUS, EFF_PACIFY} },
+	{ SPELL_SPRAY_WEB, {ShadowSpell_t::Type::STATUS, EFF_WEBBED} },
+	{ SPELL_WEAKNESS, {ShadowSpell_t::Type::STATUS, EFF_WEAKNESS} },
+	{ SPELL_SHADOW_TAG, {ShadowSpell_t::Type::STATUS, EFF_SHADOW_TAGGED} },
+	{ SPELL_TELEPULL, {ShadowSpell_t::Type::STATUS} },
+	{ SPELL_MINIMISE , {ShadowSpell_t::Type::STATUS, EFF_MINIMISE} },
+	{ SPELL_INCOHERENCE , {ShadowSpell_t::Type::STATUS, EFF_INCOHERENCE} },
+	{ SPELL_DEFY_FLESH , {ShadowSpell_t::Type::STATUS, EFF_DEFY_FLESH} },
+	{ SPELL_GREASE_SPRAY , {ShadowSpell_t::Type::STATUS, EFF_GREASY} },
+	{ SPELL_COWARDICE , {ShadowSpell_t::Type::STATUS, EFF_COWARDICE} },
+	{ SPELL_TELEKINESIS , {ShadowSpell_t::Type::STATUS} },
+	{ SPELL_SPIN , {ShadowSpell_t::Type::STATUS} },
+	{ SPELL_DIZZY , {ShadowSpell_t::Type::STATUS, EFF_DIZZY} },
+	{ SPELL_CYCLONE , {ShadowSpell_t::Type::STATUS, EFF_LIFT} },
+	{ SPELL_SLAM , {ShadowSpell_t::Type::STATUS, EFF_LIFT} },
+	{ SPELL_IGNITE , {ShadowSpell_t::Type::STATUS} },
+	{ SPELL_ICE_BLOCK , {ShadowSpell_t::Type::STATUS, EFF_FROST} },
+	{ SPELL_ROOTS , {ShadowSpell_t::Type::STATUS, -1, true} },
+	{ SPELL_PARALYZE_RAY , {ShadowSpell_t::Type::STATUS, EFF_PARALYZED} },
+	{ SPELL_ENFEEBLE , {ShadowSpell_t::Type::STATUS, EFF_ENFEEBLE} },
+	{ SPELL_FEEDBACK , {ShadowSpell_t::Type::STATUS, EFF_FEEDBACK} },
+	{ SPELL_LETHARGY , {ShadowSpell_t::Type::STATUS, EFF_LETHARGY} },
+	{ SPELL_STASIS , {ShadowSpell_t::Type::STATUS, EFF_STASIS} },
+	{ SPELL_WEB_BOMB , {ShadowSpell_t::Type::STATUS, EFF_WEBBED} },
+	{ SPELL_PUNISH , {ShadowSpell_t::Type::STATUS, EFF_PUNISHMENT} },
+	{ SPELL_RUPTURE , {ShadowSpell_t::Type::STATUS, EFF_RUPTURE} },
+
+	{ SPELL_HEALING, {ShadowSpell_t::Type::BUFF}},
+	{ SPELL_EXTRAHEALING, {ShadowSpell_t::Type::BUFF}},
+	{ SPELL_REFLECT_MAGIC, {ShadowSpell_t::Type::BUFF, EFF_MAGICREFLECT}},
+	{ SPELL_VAMPIRIC_AURA, {ShadowSpell_t::Type::BUFF, EFF_VAMPIRICAURA} },
+	{ SPELL_SPEED, {ShadowSpell_t::Type::BUFF, EFF_FAST}},
+	{ SPELL_DASH , {ShadowSpell_t::Type::BUFF} },
+	{ SPELL_GUARD_BODY , {ShadowSpell_t::Type::BUFF, EFF_GUARD_BODY} },
+	{ SPELL_GUARD_SPIRIT , {ShadowSpell_t::Type::BUFF, EFF_GUARD_SPIRIT} },
+	{ SPELL_DIVINE_GUARD , {ShadowSpell_t::Type::BUFF, EFF_DIVINE_GUARD} },
+	{ SPELL_PROF_NIMBLENESS , {ShadowSpell_t::Type::BUFF, EFF_NIMBLENESS} },
+	{ SPELL_PROF_GREATER_MIGHT , {ShadowSpell_t::Type::BUFF, EFF_GREATER_MIGHT} },
+	{ SPELL_PROF_COUNSEL , {ShadowSpell_t::Type::BUFF, EFF_COUNSEL} },
+	{ SPELL_PROF_STURDINESS , {ShadowSpell_t::Type::BUFF, EFF_STURDINESS} },
+	{ SPELL_DIVINE_ZEAL , {ShadowSpell_t::Type::BUFF, EFF_DIVINE_ZEAL} },
+	{ SPELL_MAXIMISE , {ShadowSpell_t::Type::BUFF, EFF_MAXIMISE} },
+	{ SPELL_ENVENOM_WEAPON , {ShadowSpell_t::Type::BUFF, EFF_ENVENOM_WEAPON} },
+	{ SPELL_SPORES , {ShadowSpell_t::Type::BUFF, EFF_SPORES, true} },
+	{ SPELL_MIST_FORM , {ShadowSpell_t::Type::BUFF, EFF_MIST_FORM} },
+	{ SPELL_FLAME_CLOAK , {ShadowSpell_t::Type::BUFF, EFF_FLAME_CLOAK} },
+	{ SPELL_FLAME_SHIELD , {ShadowSpell_t::Type::BUFF, EFF_FLAME_SHIELD} },
+	{ SPELL_THORNS , {ShadowSpell_t::Type::BUFF, EFF_THORNS} },
+	{ SPELL_BLADEVINES , {ShadowSpell_t::Type::BUFF, EFF_THORNS} },
+	{ SPELL_MAGICIANS_ARMOR , {ShadowSpell_t::Type::BUFF, EFF_MAGICIANS_ARMOR} },
+	{ SPELL_SIGIL , {ShadowSpell_t::Type::BUFF, EFF_SIGIL} },
+	{ SPELL_SANCTUARY , {ShadowSpell_t::Type::BUFF, EFF_SANCTUARY} },
+	{ SPELL_SACRED_GROUND, {ShadowSpell_t::Type::BUFF, EFF_SANCTUARY} },
+	{ SPELL_BLITZ_CHARGE , {ShadowSpell_t::Type::BUFF} },
+	{ SPELL_BUFFET , {ShadowSpell_t::Type::BUFF, EFF_FLUTTER} },
+	{ SPELL_GREATER_SIGIL , {ShadowSpell_t::Type::BUFF, EFF_SIGIL} },
+	{ SPELL_TOXIC_ATTACKS , {ShadowSpell_t::Type::BUFF, EFF_TOXIC_WEAPON} },
+	{ SPELL_PROF_ESPIONAGE , {ShadowSpell_t::Type::BUFF, EFF_NIMBLENESS} },
+	{ SPELL_PROF_BRUTE_SQUAD , {ShadowSpell_t::Type::BUFF, EFF_GREATER_MIGHT} },
+	{ SPELL_PROF_HIGH_COUNCIL , {ShadowSpell_t::Type::BUFF, EFF_COUNSEL} },
+	{ SPELL_PROF_FRONT_LINE , {ShadowSpell_t::Type::BUFF, EFF_STURDINESS} },
+	{ SPELL_DUST_STORM , {ShadowSpell_t::Type::BUFF, -1, true} },
+};
+
+void Entity::shadowDoSpellCast()
+{
+	Stat* myStats = getStats();
+	if ( !myStats ) { return; }
+
+	int cycle = myStats->getAttributeInt("shadow_spell_cycle");
+
+	ShadowSpell_t::Type preferredSpellType = ShadowSpell_t::Type::DAMAGE;
+	if ( cycle == 0 ) 
+	{ 
+		preferredSpellType = ShadowSpell_t::Type::DAMAGE;
+	}
+	else if ( cycle == 1 )
+	{
+		preferredSpellType = ShadowSpell_t::Type::STATUS;
+	}
+	else if ( cycle == 2 )
+	{
+		preferredSpellType = ShadowSpell_t::Type::BUFF;
+	}
+
+	Entity* target = uidToEntity(this->monsterTarget);
+	Stat* targetStats = nullptr;
+	bool shortrange = false;
+	if ( target )
+	{
+		targetStats = target->getStats();
+		real_t dist = entityDist(this, target);
+		shortrange = dist < 40.0;
+	}
+	else
+	{
+		preferredSpellType = ShadowSpell_t::Type::BUFF;
+	}
+
+	std::set<int> spellsLearnedSet;
+	for ( int i = 0; i < (NUM_SPELLS / 32); ++i )
+	{
+		std::string str = "shadow_spells_";
+		str += std::to_string(i);
+		if ( myStats->getAttribute(str) != "" )
+		{
+			Uint32 bits = std::stoul(myStats->getAttribute(str));
+			for ( int j = 0; j < 32; ++j )
+			{
+				if ( bits & (1 << j) )
+				{
+					int spellID = i * 32 + j;
+					if ( spellID != SPELL_NONE )
+					{
+						spellsLearnedSet.insert(spellID);
+					}
+				}
+			}
+		}
+	}
+
+	std::vector<unsigned int> spell_chances(NUM_SPELLS, 0);
+	int num_chances = 0;
+	for ( auto spellID : spellsLearnedSet )
+	{
+		if ( spellID > 0 && spellID < NUM_SPELLS )
+		{
+			auto find = shadowSpells.find(spellID);
+			if ( find != shadowSpells.end() )
+			{
+				auto& details = find->second;
+				if ( auto spell = getSpellFromID(spellID) )
+				{
+					if ( details.type == ShadowSpell_t::Type::BUFF )
+					{
+						if ( details.statusEffect >= 0 && myStats->getEffectActive(details.statusEffect) )
+						{
+							// skip if self buffed
+							continue;
+						}
+					}
+					if ( details.type == ShadowSpell_t::Type::STATUS )
+					{
+						if ( details.statusEffect >= 0 
+							&& (!targetStats || (targetStats && targetStats->getEffectActive(details.statusEffect))) )
+						{
+							// skip if enemy afflicted
+							continue;
+						}
+					}
+					if ( spell->rangefinder == SpellRangefinderType::RANGEFINDER_TOUCH
+						|| spell->rangefinder == SpellRangefinderType::RANGEFINDER_TOUCH_INTERACT )
+					{
+						if ( !target || (target && !target->monsterIsTargetable()) )
+						{
+							// no target
+							continue;
+						}
+					}
+
+					if ( details.type == preferredSpellType )
+					{
+						spell_chances[spellID] = 15;
+						if ( details.shortrange && !shortrange )
+						{
+							spell_chances[spellID] = 1;
+						}
+						++num_chances;
+					}
+					else
+					{
+						spell_chances[spellID] = 1;
+						++num_chances;
+					}
+				}
+			}
+		}
+	}
+
+	int tries = 10;
+	CastSpellProps_t props;
+	while ( num_chances && tries )
+	{
+		--tries;
+		--num_chances;
+		int spellID = local_rng.discrete(spell_chances.data(), spell_chances.size());
+		spell_chances[spellID] = 0;
+		bool result = props.setToMonsterCast(this, spellID);
+		if ( result )
+		{
+			auto find = shadowSpells.find(spellID);
+			if ( find != shadowSpells.end() )
+			{
+				if ( find->second.type == ShadowSpell_t::Type::DAMAGE )
+				{
+					cycle = 1;
+				}
+				else if ( find->second.type == ShadowSpell_t::Type::STATUS )
+				{
+					cycle = 2;
+				}
+				else
+				{
+					cycle = 0;
+				}
+				myStats->setAttributeInt("shadow_spell_cycle", cycle);
+			}
+			castSpell(uid, getSpellFromID(spellID), true, false, false, &props);
+			return;
+		}
+		props = CastSpellProps_t();
+	}
+
+	castSpell(uid, getSpellFromID(SPELL_MAGICMISSILE), true, false);
+}
+
 void Entity::shadowSpecialAbility(bool initialMimic)
 {
 	//1. Turn invisible.
@@ -1522,12 +1815,39 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 		Item *bestMeleeWeapon = target->getBestMeleeWeaponIHave();
 		Item *bestShield = target->getBestShieldIHave();
 
+		if ( target->behavior == &actPlayer && !players[target->skill[2]]->isLocalPlayer() )
+		{
+			int player = target->skill[2];
+			if ( players[player]->mechanics.clientBestShadowTargets.first.count > 0 )
+			{
+				Item* tmpWeap = &players[player]->mechanics.clientBestShadowTargets.first;
+				if ( isMeleeWeapon(*tmpWeap) && Item::isThisABetterWeapon(*tmpWeap, bestMeleeWeapon, *stats[player]) )
+				{
+					bestMeleeWeapon = &players[player]->mechanics.clientBestShadowTargets.first;
+				}
+			}
+		}
+
 		if ( bestMeleeWeapon && !shadowAlreadyStartedWithWeapon )
 		{
 			Item* wieldedCopy = new Item();
 			copyItem(wieldedCopy, bestMeleeWeapon);
 			wieldedCopy->appearance = MONSTER_ITEM_UNDROPPABLE_APPEARANCE;
+			wieldedCopy->isDroppable = false;
 			monsterEquipItem(*wieldedCopy, &myStats->weapon);
+		}
+
+		if ( target->behavior == &actPlayer && !players[target->skill[2]]->isLocalPlayer() )
+		{
+			int player = target->skill[2];
+			if ( players[player]->mechanics.clientBestShadowTargets.second.count > 0 )
+			{
+				Item* tmpShield = &players[player]->mechanics.clientBestShadowTargets.second;
+				if ( tmpShield->isShield() && Item::isThisABetterArmor(*tmpShield, bestShield, *stats[player]) )
+				{
+					bestShield = &players[player]->mechanics.clientBestShadowTargets.second;
+				}
+			}
 		}
 
 		if ( bestShield )
@@ -1535,6 +1855,7 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 			Item* wieldedCopy = new Item();
 			copyItem(wieldedCopy, bestShield);
 			wieldedCopy->appearance = MONSTER_ITEM_UNDROPPABLE_APPEARANCE;
+			wieldedCopy->isDroppable = false;
 			monsterEquipItem(*wieldedCopy, &myStats->shield);
 		}
 
@@ -1555,23 +1876,78 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 		}
 	}
 
+	if ( myStats->getAttribute("special_npc") == "baratheon" )
 	{
-		Sint32 targetSTR = statGetSTR(targetStats, target);
-		Sint32 mySTR = myStats->STR;
-		if ( targetSTR > mySTR )
 		{
-			int diff = targetSTR - mySTR;
-			myStats->STR += diff / 5;
+			Sint32 targetSTR = statGetSTR(targetStats, target);
+			Sint32 mySTR = myStats->STR;
+			if ( targetSTR > mySTR )
+			{
+				int diff = targetSTR - mySTR;
+				myStats->STR += diff / 2;
+			}
+		}
+
+		{
+			Sint32 targetDEX = statGetDEX(targetStats, target);
+			Sint32 myDEX = myStats->DEX;
+			if ( targetDEX > myDEX )
+			{
+				int diff = targetDEX - myDEX;
+				myStats->DEX += diff / 2;
+			}
+		}
+
+		{
+			Sint32 targetINT = statGetINT(targetStats, target);
+			Sint32 myINT = myStats->INT;
+			if ( targetINT > myINT )
+			{
+				int diff = targetINT - myINT;
+				myStats->INT += diff / 2;
+			}
+		}
+
+		{
+			Sint32 targetCON = statGetCON(targetStats, target);
+			Sint32 myCON = myStats->CON;
+			if ( targetCON > myCON )
+			{
+				int diff = targetCON - myCON;
+				myStats->CON += diff / 2;
+			}
 		}
 	}
-
+	else
 	{
-		Sint32 targetDEX = statGetDEX(targetStats, target);
-		Sint32 myDEX = myStats->DEX;
-		if ( targetDEX > myDEX )
 		{
-			int diff = targetDEX - myDEX;
-			myStats->DEX += diff / 5;
+			Sint32 targetSTR = statGetSTR(targetStats, target);
+			Sint32 mySTR = myStats->STR;
+			if ( targetSTR > mySTR )
+			{
+				int diff = targetSTR - mySTR;
+				myStats->STR += diff / 5;
+			}
+		}
+
+		{
+			Sint32 targetDEX = statGetDEX(targetStats, target);
+			Sint32 myDEX = myStats->DEX;
+			if ( targetDEX > myDEX )
+			{
+				int diff = targetDEX - myDEX;
+				myStats->DEX += diff / 5;
+			}
+		}
+
+		{
+			Sint32 targetINT = statGetINT(targetStats, target);
+			Sint32 myINT = myStats->INT;
+			if ( targetINT > myINT )
+			{
+				int diff = targetINT - myINT;
+				myStats->INT += diff / 5;
+			}
 		}
 	}
 
@@ -1602,14 +1978,59 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 	//For a player, it searches for the spell item.
 	//For a monster, it searches for spellbooks (since monsters don't learn spells the normal way.
 	std::vector<int> spellsCanMimic; //Array of spell IDs.
+	std::set<int> spellsProcessedSet;
+	std::set<int> spellsLearnedSet;
+	for ( int i = 0; i < (NUM_SPELLS / 32); ++i )
+	{
+		std::string str = "shadow_spells_";
+		str += std::to_string(i);
+		if ( myStats->getAttribute(str) != "" )
+		{
+			Uint32 bits = std::stoul(myStats->getAttribute(str));
+			for ( int j = 0; j < 32; ++j )
+			{
+				if ( bits & (1 << j) )
+				{
+					int spellID = i * 32 + j;
+					if ( spellID != SPELL_NONE )
+					{
+						spellsLearnedSet.insert(spellID);
+					}
+				}
+			}
+		}
+	}
+
 	if ( target->behavior == actMonster && itemCategory(targetStats->weapon) == SPELLBOOK )
 	{
 		int spellID = getSpellIDFromSpellbook(targetStats->weapon->type);
-		if ( spellID != SPELL_NONE && shadowCanMimickSpell(spellID) && !monsterHasSpellbook(getSpellIDFromSpellbook(targetStats->weapon->type)) )
+		if ( spellID != SPELL_NONE && shadowCanMimickSpell(spellID) )
 		{
-			spellsCanMimic.push_back(spellID);
+			if ( spellsProcessedSet.find(spellID) == spellsProcessedSet.end() 
+				&& spellsLearnedSet.find(spellID) == spellsLearnedSet.end() )
+			{
+				spellsCanMimic.push_back(spellID);
+				spellsProcessedSet.insert(spellID);
+			}
 		}
 	}
+
+	if ( target->behavior == &actPlayer && !players[target->skill[2]]->isLocalPlayer() )
+	{
+		for ( auto spellID : players[target->skill[2]]->mechanics.clientLearnedSpells )
+		{
+			if ( spellID != SPELL_NONE && shadowCanMimickSpell(spellID) )
+			{
+				if ( spellsProcessedSet.find(spellID) == spellsProcessedSet.end()
+					&& spellsLearnedSet.find(spellID) == spellsLearnedSet.end() )
+				{
+					spellsCanMimic.push_back(spellID);
+					spellsProcessedSet.insert(spellID);
+				}
+			}
+		}
+	}
+
 	for ( node_t* node = targetStats->inventory.first; node; node = node->next)
 	{
 		Item* item = static_cast<Item*>(node->element);
@@ -1632,7 +2053,7 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 				continue;
 			}
 
-			int spellbookType = getSpellbookFromSpellID(spell->ID);
+			/*int spellbookType = getSpellbookFromSpellID(spell->ID);
 			if ( spellbookType == WOODEN_SHIELD )
 			{
 				continue;
@@ -1641,14 +2062,19 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 			if ( !spellbook )
 			{
 				continue;
-			}
+			}*/
 
-			if ( shadowCanMimickSpell(spell->ID) && !monsterHasSpellbook(getSpellIDFromSpellbook(spellbook->type)) )
+			if ( shadowCanMimickSpell(spell->ID) )
 			{
-				spellsCanMimic.push_back(spell->ID);
+				if ( spellsProcessedSet.find(spell->ID) == spellsProcessedSet.end()
+					&& spellsLearnedSet.find(spell->ID) == spellsLearnedSet.end() )
+				{
+					spellsCanMimic.push_back(spell->ID);
+					spellsProcessedSet.insert(spell->ID);
+				}
 			}
 
-			free(spellbook);
+			//free(spellbook);
 		}
 		else
 		{
@@ -1660,63 +2086,140 @@ void Entity::shadowSpecialAbility(bool initialMimic)
 
 			spell_t *spell = getSpellFromID(getSpellIDFromSpellbook(item->type));
 
-			if ( shadowCanMimickSpell(spell->ID) && !monsterHasSpellbook(getSpellIDFromSpellbook(item->type)) )
+			if ( shadowCanMimickSpell(spell->ID) )
 			{
-				spellsCanMimic.push_back(spell->ID);
+				if ( spellsProcessedSet.find(spell->ID) == spellsProcessedSet.end()
+					&& spellsLearnedSet.find(spell->ID) == spellsLearnedSet.end() )
+				{
+					spellsCanMimic.push_back(spell->ID);
+					spellsProcessedSet.insert(spell->ID);
+				}
 			}
 		}
 	}
+
 	//Now randomly choose & copy over a spell.
-	for ( int spellsMimicked = 0; spellsCanMimic.size() && spellsMimicked < numSkillsToMimic; ++spellsMimicked )
+	int mimicSpellCycle = myStats->getAttributeInt("shadow_spell_mimic_cycle");
+	for ( int spellsMimicked = 0; spellsMimicked < numSpellsToMimic; ++spellsMimicked )
 	{
-		int choosen = local_rng.rand()%spellsCanMimic.size();
-
-		int spellbookType = getSpellbookFromSpellID(spellsCanMimic[choosen]);
-		if ( spellbookType == WOODEN_SHIELD )
+		if ( spellsCanMimic.size() )
 		{
-			continue;
-		}
-		Item* spellbook = newItem(static_cast<ItemType>(spellbookType), static_cast<Status>(DECREPIT), 0, 1, local_rng.rand(), true, nullptr);
-		if ( !spellbook )
-		{
-			continue;
-		}
+			std::vector<unsigned int> chances(spellsCanMimic.size(), 0);
+			int index = -1;
+			bool anychances = false;
+			for ( auto spellID : spellsCanMimic )
+			{
+				++index;
+				if ( spellsLearnedSet.find(spellID) != spellsLearnedSet.end() )
+				{
+					continue;
+				}
 
-		if ( spellbook )
-		{
-			spellbook->appearance = MONSTER_ITEM_UNDROPPABLE_APPEARANCE;
-			addItemToMonsterInventory(spellbook);
-
-			//TODO: Delete debug.
-			spell_t* spell = getSpellFromID(getSpellIDFromSpellbook(spellbook->type));
-			//messagePlayer(clientnum, "DEBUG: Shadow mimicked spell %s.", spell->getSpellName());
+				auto find = shadowSpells.find(spellID);
+				if ( find != shadowSpells.end() )
+				{
+					if ( mimicSpellCycle == 0 && find->second.type == ShadowSpell_t::Type::DAMAGE )
+					{
+						chances[index] = 10;
+					}
+					else if ( mimicSpellCycle == 1 && find->second.type == ShadowSpell_t::Type::STATUS )
+					{
+						chances[index] = 10;
+					}
+					else if ( mimicSpellCycle == 2 && find->second.type == ShadowSpell_t::Type::BUFF )
+					{
+						chances[index] = 10;
+					}
+					else
+					{
+						chances[index] = 1;
+					}
+					anychances = true;
+				}
+			}
+			if ( anychances )
+			{
+				int pick = local_rng.discrete(chances.data(), chances.size());
+				int spellID = spellsCanMimic[pick];
+				spellsLearnedSet.insert(spellID);
+				++mimicSpellCycle;
+				if ( mimicSpellCycle > 2 )
+				{
+					mimicSpellCycle = 0;
+				}
+			}
 		}
-
-		spellsCanMimic.erase(spellsCanMimic.begin() + choosen); //No longer an eligible spell.
 	}
+
+	myStats->setAttributeInt("shadow_spell_mimic_cycle", mimicSpellCycle);
+	for ( int i = 0; i < (NUM_SPELLS / 32); ++i )
+	{
+		std::string str = "shadow_spells_";
+		str += std::to_string(i);
+		Uint32 bits = 0;
+		for ( int j = 0; j < 32; ++j )
+		{
+			int spellID = i * 32 + j;
+			if ( spellID != SPELL_NONE )
+			{
+				if ( spellsLearnedSet.find(spellID) != spellsLearnedSet.end() )
+				{
+					bits |= (1 << j);
+				}
+			}
+		}
+		myStats->setAttribute(str, std::to_string(bits));
+	}
+
+	if ( spellsLearnedSet.size() )
+	{
+		if ( !monsterHasSpellbook(SPELLBOOK_FORCEBOLT) )
+		{
+			if ( Item* item = newItem(SPELLBOOK_FORCEBOLT, DECREPIT, 0, 1, MONSTER_ITEM_UNDROPPABLE_APPEARANCE, true, &myStats->inventory) )
+			{
+				item->isDroppable = false;
+			}
+		}
+	}
+
+	//for ( int spellsMimicked = 0; spellsCanMimic.size() && spellsMimicked < numSkillsToMimic; ++spellsMimicked )
+	//{
+	//	int choosen = local_rng.rand()%spellsCanMimic.size();
+
+	//	int spellbookType = getSpellbookFromSpellID(spellsCanMimic[choosen]);
+	//	if ( spellbookType == WOODEN_SHIELD )
+	//	{
+	//		continue;
+	//	}
+	//	Item* spellbook = newItem(static_cast<ItemType>(spellbookType), static_cast<Status>(DECREPIT), 0, 1, local_rng.rand(), true, nullptr);
+	//	if ( !spellbook )
+	//	{
+	//		continue;
+	//	}
+
+	//	if ( spellbook )
+	//	{
+	//		spellbook->appearance = MONSTER_ITEM_UNDROPPABLE_APPEARANCE;
+	//		addItemToMonsterInventory(spellbook);
+
+	//		//TODO: Delete debug.
+	//		//spell_t* spell = getSpellFromID(getSpellIDFromSpellbook(spellbook->type));
+	//		//messagePlayer(clientnum, "DEBUG: Shadow mimicked spell %s.", spell->getSpellName());
+	//	}
+
+	//	spellsCanMimic.erase(spellsCanMimic.begin() + choosen); //No longer an eligible spell.
+	//}
 
 	//shadowTeleportToTarget(target);
 }
 
 bool Entity::shadowCanMimickSpell(int spellID)
 {
-	switch ( spellID )
+	if ( shadowSpells.find(spellID) != shadowSpells.end() )
 	{
-		case SPELL_FORCEBOLT:
-		case SPELL_MAGICMISSILE:
-		case SPELL_COLD:
-		case SPELL_FIREBALL:
-		case SPELL_LIGHTNING:
-		case SPELL_SLEEP:
-		case SPELL_CONFUSE:
-		case SPELL_SLOW:
-		case SPELL_STONEBLOOD:
-		case SPELL_BLEED:
-		case SPELL_ACID_SPRAY:
-			return true;
-		default:
-			return false;
+		return true;
 	}
+	return false;
 }
 
 void Entity::shadowTeleportToTarget(const Entity* target, int range)

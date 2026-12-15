@@ -6491,6 +6491,9 @@ std::map<std::string, std::function<std::string(int)>> statusfx_num_lookup =
 	{ "fists_of_force.png", [](int player)
 		{ return getStatusEffectNumberString(stats[player]->getEffectActive(EFF_FISTS_OF_FORCE), std::vector<int>{}, EFF_FISTS_OF_FORCE); }
 	},
+	{ "silver_mace_bonus.png", [](int player)
+		{ return getStatusEffectNumberString((Uint8)players[player]->mechanics.getDivineMaceEffectTier(), std::vector<int>{1, 2, 3, 4, 5}, EFF_SILVER_WEAPON_BUFF); }
+	},
 };
 
 std::string statusfx_num_lookup_exists(std::string& path)
@@ -6562,6 +6565,7 @@ void draw_status_effect_numbers_fn(const Widget& widget, SDL_Rect pos) {
 				|| stats[player]->getEffectActive(EFF_FORTIFY_HP)
 				|| stats[player]->getEffectActive(EFF_FORTIFY_MP)
 				|| stats[player]->getEffectActive(EFF_FISTS_OF_FORCE)
+				|| stats[player]->getEffectActive(EFF_SILVER_WEAPON_BUFF)
 				|| ((stats[player]->getEffectActive(EFF_VIGOR) >> 4) & 0xF)
 				|| (cast_animation[player].overcharge > 0 || cast_animation[player].overcharge_init > 0)
 				|| (players[player]->mechanics.gremlinBreakableCounter > 0 && stats[player]->type == GREMLIN)
@@ -8346,6 +8350,21 @@ bool StatusEffectQueue_t::doStatusEffectTooltip(StatusEffectQueueEntry_t& entry,
 						variation = 0;
 					}
 				}
+				else if ( effectID == EFF_PRESERVE )
+				{
+					variation = 0;
+					if ( !stats[player]->getEffectActive(EFF_PRESERVE)
+						&& stats[player]->amulet && stats[player]->amulet->type == AMULET_PRESERVE )
+					{
+						variation = 1;
+					}
+
+					std::string newHeader = definition.getName(-1).c_str();
+					uppercaseString(newHeader);
+					tooltipHeader->setText(newHeader.c_str());
+					tooltipDesc->setText(definition.getDesc(variation).c_str());
+					tooltipInnerWidth = definition.tooltipWidth;
+				}
 				else if ( effectID == StatusEffectQueue_t::kEffectBread
 					|| effectID == StatusEffectQueue_t::kEffectBloodHunger )
 				{
@@ -8498,6 +8517,32 @@ bool StatusEffectQueue_t::doStatusEffectTooltip(StatusEffectQueueEntry_t& entry,
 					tooltipDesc->setText(descStr.c_str());
 					tooltipInnerWidth = definition.tooltipWidth;
 				}
+				else if ( effectID == EFF_SILVER_WEAPON_BUFF )
+				{
+					int tier = players[player]->mechanics.getDivineMaceEffectTier();
+					variation = tier;
+
+					std::string newHeader = definition.getName(variation).c_str();
+					uppercaseString(newHeader);
+					tooltipHeader->setText(newHeader.c_str());
+
+					std::string descStr = definition.getDesc(0);
+					char buf[128];
+					memset(buf, 0, sizeof(buf));
+					int dmg = 1;
+					int pwr = 10 * tier;
+
+					snprintf(buf, sizeof(buf), definition.getDesc(1).c_str(), dmg);
+					if ( descStr != "" ) { descStr += '\n'; }
+					descStr += buf;
+
+					snprintf(buf, sizeof(buf), definition.getDesc(2).c_str(), pwr);
+					if ( descStr != "" ) { descStr += '\n'; }
+					descStr += buf;
+
+					tooltipDesc->setText(descStr.c_str());
+					tooltipInnerWidth = definition.tooltipWidth;
+				}
 				else if ( effectID == StatusEffectQueue_t::kEffectWealth )
 				{
 					int tier = players[player]->mechanics.getWealthTier();
@@ -8574,7 +8619,9 @@ bool StatusEffectQueue_t::doStatusEffectTooltip(StatusEffectQueueEntry_t& entry,
 						|| effectID == EFF_ENSEMBLE_LUTE
 						|| effectID == EFF_ENSEMBLE_HORN
 						|| effectID == EFF_ENSEMBLE_LYRE
-						|| effectID == EFF_GROWTH) )
+						|| effectID == EFF_GROWTH
+						|| effectID == EFF_PRESERVE
+						|| effectID == EFF_SILVER_WEAPON_BUFF) )
 				{
 					std::string newHeader = definition.getName(variation).c_str();
 					uppercaseString(newHeader);
@@ -9033,6 +9080,13 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 					}
 				}
 			}
+			else if ( i == EFF_PRESERVE && !effectActive )
+			{
+				if ( stats[player]->amulet && stats[player]->amulet->type == AMULET_PRESERVE )
+				{
+					effectActive = true;
+				}
+			}
 			else if ( i == EFF_INVISIBLE && !effectActive && players[player]->entity )
 			{
 				bool oldSneaking = stats[player]->sneaking;
@@ -9218,6 +9272,12 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 				effectActive = false;
 			}
 			else if ( (i == EFF_SLOW || i == EFF_SLOW_COLD) && stats[player]->getEffectActive(EFF_TRUE_BLOOD) )
+			{
+				skipAnim = true;
+				effectsToSkipAnim.insert(i);
+			}
+			else if ( (i == EFF_POISONED || i == EFF_BLEEDING) 
+				&& (stats[player]->getEffectActive(EFF_TRUE_BLOOD) || stats[player]->getEffectActive(EFF_BLOOD_WARD)) )
 			{
 				skipAnim = true;
 				effectsToSkipAnim.insert(i);
@@ -9833,6 +9893,10 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 						{
 							variation = 0;
 						}
+						else if ( effectID == EFF_SILVER_WEAPON_BUFF )
+						{
+							variation = 0;
+						}
 						else if ( effectID == EFF_GROWTH )
 						{
 							variation = std::min(2, std::max(0, (int)notif.customVariable - 2));
@@ -10111,6 +10175,10 @@ void StatusEffectQueue_t::updateAllQueuedEffects()
 			}
 			else if ( q.effect == EFF_TELEPATH && stats[player]->mask
 				&& (stats[player]->mask->type == TOOL_BLINDFOLD_TELEPATHY) )
+			{
+				lowDuration = false;
+			}
+			else if ( q.effect == EFF_SILVER_WEAPON_BUFF && stats[player]->getEffectActive(EFF_SILVER_WEAPON_BUFF) > 1 )
 			{
 				lowDuration = false;
 			}

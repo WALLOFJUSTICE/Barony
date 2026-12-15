@@ -117,6 +117,71 @@ void initGryphon(Entity* my, Stat* myStats)
 														 // count any inventory items set to default in edtior
 			int defaultItems = countDefaultItems(myStats);
 
+			switch ( defaultItems )
+			{
+			case 6:
+			case 5:
+			case 4:
+			case 3:
+				if ( rng.rand() % 20 == 0 )
+				{
+					newItem(ENCHANTED_FEATHER, WORN, -1 + rng.rand() % 3, 1, (2 * (ENCHANTED_FEATHER_MAX_DURABILITY - 1)) / 4, false, &myStats->inventory);
+				}
+				else if ( rng.rand() % 4 == 0 )
+				{
+					int roll = rng.rand() % 8;
+					switch ( roll )
+					{
+					case 0:
+						newItem(SPELLBOOK_SPIN, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+						break;
+					case 1:
+						newItem(SPELLBOOK_FLUTTER, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+						break;
+					case 2:
+						newItem(SPELLBOOK_WINDGATE, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+						break;
+					case 3:
+						newItem(SPELLBOOK_SLAM, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+						break;
+					case 4:
+						newItem(TOME_SORCERY, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, spellTomeIDToAppearance[SPELL_DIZZY], false, &myStats->inventory);
+						break;
+					case 5:
+						newItem(TOME_THAUMATURGY, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, spellTomeIDToAppearance[SPELL_BUFFET], false, &myStats->inventory);
+						break;
+					case 6:
+						newItem(TOME_SORCERY, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, spellTomeIDToAppearance[SPELL_VORTEX], false, &myStats->inventory);
+						break;
+					case 7:
+						newItem(TOME_SORCERY, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, spellTomeIDToAppearance[SPELL_CYCLONE], false, &myStats->inventory);
+						break;
+					default:
+						break;
+					}
+				}
+			case 2:
+				if ( rng.rand() % 4 == 0 )
+				{
+					if ( rng.rand() % 2 == 0 )
+					{
+						newItem(GEM_AQUAMARINE, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+					}
+					else
+					{
+						newItem(GEM_SAPPHIRE, static_cast<Status>(1 + rng.rand() % 4), -1 + rng.rand() % 3, 1, rng.rand(), false, &myStats->inventory);
+					}
+				}
+			case 1:
+				if ( rng.rand() % 2 == 0 ) // egg
+				{
+					newItem(FOOD_GRYPHON_EGG, static_cast<Status>(EXCELLENT), 0, 1, rng.rand(), false, &myStats->inventory);
+				}
+				break;
+			default:
+				break;
+			}
+
 			my->setHardcoreStats(*myStats);
 		}
 	}

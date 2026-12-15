@@ -866,7 +866,8 @@ int getCostOfSpell(spell_t* spell, Entity* caster)
 			cost += 5 * (summonLevel / 5);
 		}
 	}
-	else if ( spell->ID == SPELL_BREATHE_FIRE && caster )
+	else if ( (spell->ID == SPELL_BREATHE_FIRE || spell->ID == SPELL_BREATHE_FIRE_HOLY)
+		&& caster )
 	{
 		Stat* casterStats = caster->getStats();
 		if ( casterStats )
@@ -972,16 +973,19 @@ int getSpellbookBaseINTBonus(Entity* caster, Stat* casterStats, int skillID)
 
 real_t getSpellBonusFromCasterINT(Entity* caster, Stat* casterStats, int skillID)
 {
-	if ( caster && caster->behavior != &actPlayer )
-	{
-		return 0.0;
-	}
-
-	real_t bonus = 0.0;
 	if ( !casterStats && caster )
 	{
 		casterStats = caster->getStats();
 	}
+	if ( caster && caster->behavior != &actPlayer )
+	{
+		if ( casterStats && casterStats->type != SHADOW )
+		{
+			return 0.0;
+		}
+	}
+
+	real_t bonus = 0.0;
 	if ( casterStats )
 	{
 		int INT = statGetINT(casterStats, caster);
@@ -999,18 +1003,40 @@ real_t getSpellBonusFromCasterINT(Entity* caster, Stat* casterStats, int skillID
 		}
 		if ( skillID == PRO_MYSTICISM )
 		{
-			int bonusStat = statGetCHR(casterStats, caster);
-			if ( bonusStat > 0 )
+			if ( casterStats && casterStats->type == SHADOW )
 			{
-				bonus += bonusStat / 100.0;
+				int bonusStat = statGetINT(casterStats, caster);
+				if ( bonusStat > 0 )
+				{
+					bonus += bonusStat / 100.0;
+				}
+			}
+			else
+			{
+				int bonusStat = statGetCHR(casterStats, caster);
+				if ( bonusStat > 0 )
+				{
+					bonus += bonusStat / 100.0;
+				}
 			}
 		}
 		else if ( skillID == PRO_THAUMATURGY )
 		{
-			int bonusStat = statGetCON(casterStats, caster);
-			if ( bonusStat > 0 )
+			if ( casterStats && casterStats->type == SHADOW )
 			{
-				bonus += bonusStat / 100.0;
+				int bonusStat = statGetINT(casterStats, caster);
+				if ( bonusStat > 0 )
+				{
+					bonus += bonusStat / 100.0;
+				}
+			}
+			else
+			{
+				int bonusStat = statGetCON(casterStats, caster);
+				if ( bonusStat > 0 )
+				{
+					bonus += bonusStat / 100.0;
+				}
 			}
 		}
 		if ( skillID == PRO_SORCERY
@@ -1075,6 +1101,20 @@ real_t getBonusFromCasterOfSpellElement(Entity* caster, Stat* casterStats, spell
 					bonus += 1.0;
 				}
 			}
+			if ( casterStats->type == SHADOW )
+			{
+				if ( spellID == SPELL_NONE )
+				{
+					bonus += getSpellBonusFromCasterINT(caster, casterStats, proficiencyWhenNoSpell);
+				}
+				else
+				{
+					if ( auto spell = getSpellFromID(spellID) )
+					{
+						bonus += getSpellBonusFromCasterINT(caster, casterStats, spell->skillID);
+					}
+				}
+			}
 			return std::max(-0.9, bonus);
 		}
 		return 0.0;
@@ -1128,6 +1168,13 @@ real_t getBonusFromCasterOfSpellElement(Entity* caster, Stat* casterStats, spell
 		if ( casterStats->getEffectActive(EFF_RATION_SOUR) )
 		{
 			bonus += 0.25;
+		}
+		if ( caster && caster->behavior == &actPlayer )
+		{
+			if ( casterStats->weapon && casterStats->weapon->type == SILVER_MACE_UNIQUE )
+			{
+				bonus += 0.1 * players[caster->skill[2]]->mechanics.getDivineMaceEffectTier();
+			}
 		}
 		if ( casterStats->shield && itemTypeIsFoci(casterStats->shield->type) )
 		{
@@ -1236,6 +1283,55 @@ real_t getBonusFromCasterOfSpellElement(Entity* caster, Stat* casterStats, spell
 					bonus -= ((0.05 * abs(casterStats->helmet->beatitude)));
 				}
 			}
+		}
+		if ( casterStats->ring && casterStats->ring->type == RING_POWER )
+		{
+			real_t ringBonus = 0.20;
+			bool cursed = false;
+			if ( casterStats->ring->beatitude >= 0 || shouldInvertEquipmentBeatitude(casterStats) )
+			{
+				ringBonus += 0.1 * std::min(abs(casterStats->ring->beatitude), 5);
+			}
+			else if ( casterStats->ring->beatitude < 0 )
+			{
+				ringBonus += std::min(0, (int)casterStats->ring->beatitude + 1) * -0.1;
+				cursed = true;
+			}
+			int variant = (casterStats->ring->appearance % RING_BALANCE_APPEARANCE_MAX) / 10;
+			if ( variant == 0 )
+			{
+				if ( spellSkillID != PRO_SORCERY )
+				{
+					ringBonus *= cursed ? -2 : -1;
+				}
+				else if ( cursed )
+				{
+					ringBonus = 0.2;
+				}
+			}
+			else if ( variant == 1 )
+			{
+				if ( spellSkillID != PRO_MYSTICISM )
+				{
+					ringBonus *= cursed ? -2 : -1;
+				}
+				else if ( cursed )
+				{
+					ringBonus = 0.2;
+				}
+			}
+			else if ( variant == 2 )
+			{
+				if ( spellSkillID != PRO_THAUMATURGY )
+				{
+					ringBonus *= cursed ? -2 : -1;
+				}
+				else if ( cursed )
+				{
+					ringBonus = 0.2;
+				}
+			}
+			bonus += ringBonus;
 		}
 		/*if ( Uint8 effectStrength = casterStats->getEffectActive(EFF_OVERCHARGE) )
 		{

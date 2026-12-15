@@ -607,11 +607,18 @@ bool CastSpellProps_t::setToMonsterCast(Entity* monster, int spellID)
 		spellDist += 32.0;
 	}
 
+	Monster type = monster->getRace();
+	if ( type == SHADOW && spellID == SPELL_MAXIMISE )
+	{
+		targetUID = monster->getUID();
+		return true;
+	}
+
 	if ( Entity* target = uidToEntity(monster->monsterTarget) )
 	{
 		Entity* ohit = hit.entity;
 		real_t tangent = atan2(target->y - monster->y, target->x - monster->x);
-		real_t dist = lineTraceTarget(monster, monster->x, monster->y, tangent, spellDist, 0, false, target);
+		real_t dist = lineTraceTarget(monster, monster->x, monster->y, tangent, spellDist, LINETRACE_ATK_CHECK_FRIENDLYFIRE, false, target);
 		if ( hit.entity == target )
 		{
 			target_x = target->x;
@@ -1959,6 +1966,10 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						instances = std::min(std::max(1, instances), maxInstances);
 
 						Uint8 applyStrength = std::min(effectStrength + 1, instances);
+						if ( caster->behavior == &actMonster )
+						{
+							applyStrength = instances;
+						}
 						if ( caster->setEffect(EFF_MAGICIANS_ARMOR, (Uint8)applyStrength, element->duration, true, true, true) )
 						{
 							if ( effectStrength == 0 )
@@ -2167,7 +2178,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 					channeled_spell->channel_duration = duration; //Tell the spell how long it's supposed to last so that it knows what to reset its timer to.
 					channeled_spell->channel_effectStrength = 1;
 					int effectStrength = 1;// std::max(3, getSpellDamageFromID(SPELL_GUARD_BODY, caster, nullptr, caster));
-					effectStrength = std::min(effectStrength, getSpellEffectDurationSecondaryFromID(SPELL_GUARD_BODY, caster, nullptr, caster));
+					effectStrength = std::min(effectStrength, getSpellEffectDurationSecondaryFromID(SPELL_FLAME_SHIELD, caster, nullptr, caster));
 					channeled_spell->channel_effectStrength = std::min(100, effectStrength);
 					if ( caster->setEffect(EFF_FLAME_SHIELD, (Uint8)channeled_spell->channel_effectStrength, duration, true, true, true) )
 					{
@@ -5069,7 +5080,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						props->tick = maxInstances;
 					}
 
-					if ( enemies.size() )
+					if ( enemies.size() && caster->behavior == &actPlayer )
 					{
 						players[caster->skill[2]]->mechanics.divineFavorModPips(-1);
 					}
@@ -8452,7 +8463,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				}
 				else
 				{
-					duration = element->duration;
+					duration = 750;
 				}
 				if ( caster->setEffect(EFF_THORNS, true, duration, true) )
 				{
@@ -8487,7 +8498,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				}
 				else
 				{
-					duration = element->duration;
+					duration = 750;
 				}
 				if ( caster->setEffect(EFF_BLADEVINES, true, duration, true) )
 				{
@@ -9159,7 +9170,13 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			{
 				if ( spell->ID == SPELL_REVERT_FORM )
 				{
-					if ( stats[caster->skill[2]]->getEffectActive(EFF_SHAPESHIFT) )
+					if ( stats[caster->skill[2]]->amulet && stats[caster->skill[2]]->amulet->type == AMULET_UNCHANGING )
+					{
+						messagePlayerColor(caster->skill[2], MESSAGE_STATUS | MESSAGE_HINT, makeColorRGB(0, 255, 0), Language::get(7561));
+						playSoundEntity(caster, 166, 128);
+						caster->degradeAmuletProc(stats[caster->skill[2]], AMULET_UNCHANGING);
+					}
+					else if ( stats[caster->skill[2]]->getEffectActive(EFF_SHAPESHIFT) )
 					{
 						int previousShapeshift = caster->effectShapeshift;
 						caster->setEffect(EFF_SHAPESHIFT, false, 0, true);
@@ -9185,7 +9202,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 						magicOnSpellCastEvent(caster, caster, nullptr, spell->ID, spell_t::SPELL_LEVEL_EVENT_DEFAULT | spellEventFlags, 1, allowedSkillup);
 					}
-					else if ( stats[caster->skill[2]]->getEffectActive(EFF_POLYMORPH) )
+					else if ( stats[caster->skill[2]]->getEffectActive(EFF_POLYMORPH) && !stats[caster->skill[2]]->getEffectActive(EFF_POLYMORPH_CONTROL) )
 					{
 						caster->setEffect(EFF_POLYMORPH, false, 0, true);
 						caster->effectPolymorph = 0;
@@ -9467,9 +9484,10 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 		{
 			if ( caster->behavior == &actMonster )
 			{
-				caster->setEffect(EFF_MAGICREFLECT, true, 600, true);
+				caster->setEffect(EFF_MAGICREFLECT, true, 1500, true);
 				playSoundEntity(caster, 166, 128);
-				spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				//spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				createParticleFociSorcery(caster, SPELL_NONE, true);
 			}
 			else
 			{
@@ -9495,7 +9513,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				}
 
 				playSoundEntity(caster, 166, 128 );
-				spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				//spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				createParticleFociSorcery(caster, SPELL_NONE, true);
 			}
 		}
 		else if ( !strcmp(element->element_internal_name, spellElement_amplifyMagic.element_internal_name) )
@@ -9504,7 +9523,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			{
 				caster->setEffect(EFF_MAGICAMPLIFY, true, 600, true);
 				playSoundEntity(caster, 166, 128);
-				spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				//spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				createParticleFociSorcery(caster, SPELL_NONE, true);
 			}
 			else
 			{
@@ -9531,7 +9551,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				}
 
 				playSoundEntity(caster, 166, 128);
-				spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				//spawnMagicEffectParticles(caster->x, caster->y, caster->z, 174);
+				createParticleFociSorcery(caster, SPELL_NONE, true);
 			}
 		}
 		else if ( !strcmp(element->element_internal_name, spellElement_vampiricAura.element_internal_name) )
@@ -9540,8 +9561,12 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			{
 				createParticleDropRising(caster, 600, 0.7);
 				serverSpawnMiscParticles(caster, PARTICLE_EFFECT_VAMPIRIC_AURA, 600);
+
+				playSoundEntity(caster, 167, 128);
+				playSoundEntity(caster, 403, 128);
 				caster->getStats()->setEffectActive(EFF_VAMPIRICAURA, 1);
-				caster->getStats()->EFFECTS_TIMERS[EFF_VAMPIRICAURA] = 600;
+				caster->getStats()->EFFECTS_TIMERS[EFF_VAMPIRICAURA] = 1500;
+				caster->serverUpdateEffectsForEntity(true);
 			}
 			else if ( caster->behavior == &actPlayer )
 			{
@@ -9613,6 +9638,9 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			case SPELL_BREATHE_FIRE:
 				particle = 233;
 				break;
+			case SPELL_BREATHE_FIRE_HOLY:
+				particle = 288;
+				break;
 			default:
 				break;
 			}
@@ -9624,6 +9652,17 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				spellTimer->particleTimerCountdownSprite = particle;
 				spellTimer->particleTimerVariable2 = SPELL_BREATHE_FIRE;
 				spellTimer->particleTimerVariable3 = getSpellDamageSecondaryFromID(SPELL_BREATHE_FIRE, caster, caster->getStats(), caster, usingSpellbook ? spellBookBonusPercent / 100.0 : 0.0);
+				spellTimer->particleTimerVariable3 = std::max(1, std::min(10, spellTimer->particleTimerVariable3));
+				spellTimer->particleTimerEffectLifetime = spellTimer->particleTimerVariable3 * 25;
+				result = spellTimer;
+			}
+			else if ( spell->ID == SPELL_BREATHE_FIRE_HOLY )
+			{
+				Entity* spellTimer = createParticleTimer(caster, 50, -1);
+				spellTimer->particleTimerCountdownAction = PARTICLE_TIMER_ACTION_FOCI_SPRAY;
+				spellTimer->particleTimerCountdownSprite = particle;
+				spellTimer->particleTimerVariable2 = SPELL_BREATHE_FIRE_HOLY;
+				spellTimer->particleTimerVariable3 = getSpellDamageSecondaryFromID(SPELL_BREATHE_FIRE_HOLY, caster, caster->getStats(), caster, usingSpellbook ? spellBookBonusPercent / 100.0 : 0.0);
 				spellTimer->particleTimerVariable3 = std::max(1, std::min(10, spellTimer->particleTimerVariable3));
 				spellTimer->particleTimerEffectLifetime = spellTimer->particleTimerVariable3 * 25;
 				result = spellTimer;
@@ -9652,7 +9691,8 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			|| spell->ID == SPELL_FOCI_FIRE || spell->ID == SPELL_FOCI_SNOW
 			|| spell->ID == SPELL_FOCI_NEEDLES || spell->ID == SPELL_FOCI_SANDBLAST 
 			|| spell->ID == SPELL_FOCI_WINDBLAST
-			|| spell->ID == SPELL_BREATHE_FIRE) )
+			|| spell->ID == SPELL_BREATHE_FIRE
+			|| spell->ID == SPELL_BREATHE_FIRE_HOLY) )
 		{
 			static ConsoleVariable<int> cvar_foci_sprite("/foci_sprite", 13);
 			int particle = -1;
@@ -9665,6 +9705,9 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 			case SPELL_FOCI_FIRE:
 			case SPELL_BREATHE_FIRE:
 				particle = 233;
+				break;
+			case SPELL_BREATHE_FIRE_HOLY:
+				particle = 288;
 				break;
 			case SPELL_FOCI_SNOW:
 				particle = 256;
@@ -9704,7 +9747,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 					{
 						real_t vel = sqrt(pow(caster->vel_x, 2) + pow(caster->vel_y, 2));
 						velocityBonus = std::max(0.0, cos(yawDiff) * vel);
-						if ( spell->ID == SPELL_BREATHE_FIRE )
+						if ( spell->ID == SPELL_BREATHE_FIRE || spell->ID == SPELL_BREATHE_FIRE_HOLY )
 						{
 							velocityBonus += 2;
 						}
@@ -10963,8 +11006,10 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 						{
 							Uint8 effectStrength = (Uint8)(caster->behavior != &actPlayer ? MAXPLAYERS + 1 : caster->skill[2] + 1);
 
+							int duration = element->duration;
+
 							if ( !(gibtype[targetStats->type] == 0 || gibtype[targetStats->type] == 5)
-								&& target->setEffect(EFF_RUPTURE, effectStrength, element->duration, false, true, true) )
+								&& target->setEffect(EFF_RUPTURE, effectStrength, duration, false, true, true) )
 							{
 								playSoundEntity(target, 891, 128);
 
@@ -11887,7 +11932,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 		}
 		else if ( spell->ID == SPELL_SUMMON_SKULL )
 		{
-			if ( caster )
+			if ( caster && caster->behavior == &actPlayer )
 			{
 				struct EntitySpellTarget
 				{
@@ -12558,6 +12603,10 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 
 					playSoundEntity(caster, 28, 128);
 					real_t hpLoss = getSpellEffectDurationSecondaryFromID(SPELL_BLOOD_WAVES, caster, casterStats, missileEntity);
+					if ( caster->behavior == &actMonster )
+					{
+						hpLoss *= 0.25;
+					}
 					if ( caster->behavior == &actPlayer )
 					{
 						int playerhit = caster->skill[2];
@@ -13608,7 +13657,7 @@ Entity* castSpell(Uint32 caster_uid, spell_t* spell, bool using_magicstaff, bool
 				{
 					caster->setEffect(EFF_SALAMANDER_HEART, (Uint8)2, 5 * TICKS_PER_SECOND, true, true, true);
 				}
-				else if ( spell->ID == SPELL_BREATHE_FIRE 
+				else if ( (spell->ID == SPELL_BREATHE_FIRE || spell->ID == SPELL_BREATHE_FIRE_HOLY)
 					&& !strcmp(element->element_internal_name, spellElementMap[SPELL_ELEMENT_PROPULSION_MAGIC_SPRAY].element_internal_name) )
 				{
 					if ( /*prevMP*/stats[player]->MP >= stats[player]->MAXMP * 0.75 )

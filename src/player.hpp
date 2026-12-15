@@ -1851,7 +1851,7 @@ public:
 		int getCharacterWeight();
 		int getCharacterEquippedWeight();
 		int getCharacterModifiedWeight(int* customWeight = nullptr, bool equippedCustomWeight = false);
-		real_t getSpeedFactor(real_t weightratio, Sint32 DEX);
+		real_t getSpeedFactor(real_t weightratio, const Sint32 baseDEX);
 		real_t getCurrentMovementSpeed();
 		void handlePlayerCameraPosition(bool useRefreshRateDelta);
 		void reset();
@@ -2452,6 +2452,8 @@ public:
 	public:
 		std::map<int, int> itemDegradeRng;
 		std::set<int> learnedSpells;
+		std::set<int> clientLearnedSpells;
+		std::pair<Item, Item> clientBestShadowTargets;
 		std::vector<std::pair<int, int>> ducksInARow;
 		std::vector<std::pair<int, Uint32>> pendingDucks;
 		std::map<int, int> favoriteBooksAchievement;
@@ -2489,6 +2491,7 @@ public:
 		void divineFavorModPips(int mod);
 		void printDivineFavor();
 		void divineFavorModItem(int itemValue);
+		void divineFavorModItemProc(Item* item);
 		int numFishingCaught = 0;
 		bool itemDegradeRoll(Item* item, int skillID = -1, int* checkInterval = nullptr);
 		void onItemDegrade(Item* item);
@@ -2505,6 +2508,7 @@ public:
 		int feltHatTingle = 0;
 		int xpBonusGained = 0;
 		std::map<Uint32, std::pair<Uint32, int>> backstabLastTick;
+		std::set<Uint32> silverGlaiveProc;
 		int fociHolyChargeTime = 0;
 		int fociDarkChargeTime = 0;
 		int lastFociHeldType = 0;
@@ -2515,6 +2519,14 @@ public:
 			RNG_ROLL_GROWTH,
 			RNG_ROLL_SILKEN_BOW,
 			RNG_ROLL_SPELL_LEVELS,
+			RNG_ROLL_BLACKIRON_AXE,
+			RNG_ROLL_BLACKIRON_MACE,
+			RNG_ROLL_BLACKIRON_TRIDENT,
+			RNG_ROLL_BLACKIRON_SWORD,
+			RNG_ROLL_SILVER_AXE,
+			RNG_ROLL_SILVER_MACE,
+			RNG_ROLL_SILVER_GLAIVE,
+			RNG_ROLL_SILVER_SWORD,
 			RNG_ROLL_ENUM_END
 		};
 		std::map<int, int> escalatingRngRolls;
@@ -2530,6 +2542,7 @@ public:
 		std::map<int, real_t> sustainedSpellIDCounter;
 		bool updateSustainedSpellEvent(int spellID, real_t value, real_t scaleValue, Entity* hitEntity);
 		bool rollRngProc(RngRollTypes rngType, int chance, int spellID = -1);
+		bool rollRngProcWeapon(ItemType weaponType, int chance);
 		std::map<Uint32, int> enemyRaisedBlockingAgainst;
 		std::map<Uint32, int> enemyRaisedStealthAgainst;
 		bool allowedRaiseBlockingAgainstEntity(Entity& attacker);
@@ -2583,6 +2596,8 @@ public:
 			GBREAK_DEFACE,
 			GBREAK_DEGRADE
 		};
+		void divineMaceProc(BreakableEvent eventType, Entity* hitentity);
+		int getDivineMaceEffectTier();
 		int gremlinBreakableCounter = 0;
 		void incrementBreakableCounter(BreakableEvent eventType, Entity* entity);
 		int getBreakableCounterTier();

@@ -3003,7 +3003,14 @@ void gameLogic(void)
 							net_packet->address.host = net_clients[c - 1].host;
 							net_packet->address.port = net_clients[c - 1].port;
 							net_packet->len = 5;
-							sendPacketSafe(net_sock, -1, net_packet, c - 1);
+							if ( ticks % (TICKS_PER_SECOND * 5) == 0 )
+							{
+								sendPacketSafe(net_sock, -1, net_packet, c - 1);
+							}
+							else
+							{
+								sendPacket(net_sock, -1, net_packet, c - 1);
+							}
 						}
 						if ( losingConnection[c] && ticks - client_keepalive[c] == 1 )
 						{
@@ -3363,7 +3370,14 @@ void gameLogic(void)
 					net_packet->address.host = net_server.host;
 					net_packet->address.port = net_server.port;
 					net_packet->len = 5;
-					sendPacketSafe(net_sock, -1, net_packet, 0);
+					if ( ticks % (TICKS_PER_SECOND * 5) == 0 )
+					{
+						sendPacketSafe(net_sock, -1, net_packet, 0);
+					}
+					else
+					{
+						sendPacket(net_sock, -1, net_packet, 0);
+					}
 				}
 				if ( losingConnection[0] && ticks - client_keepalive[0] == 1 )
 				{

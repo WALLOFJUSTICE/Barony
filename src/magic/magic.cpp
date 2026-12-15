@@ -2633,10 +2633,57 @@ Entity* spellEffectPolymorph(Entity* target, Entity* parent, bool fromMagicSpell
 	}
 	else if ( target->behavior == &actPlayer )
 	{
+		if ( targetStats->amulet && targetStats->amulet->type == AMULET_UNCHANGING )
+		{
+			//playSoundEntity(target, 163, 128);
+			messagePlayerColor(target->skill[2], MESSAGE_STATUS | MESSAGE_HINT, makeColorRGB(0, 255, 0), Language::get(7561));
+			playSoundEntity(target, 166, 128);
+			target->degradeAmuletProc(targetStats, AMULET_UNCHANGING);
+			return nullptr;
+		}
+
+		bool alreadyPolymorphed = false;
+		if ( int strength = targetStats->getEffectActive(EFF_POLYMORPH_CONTROL) )
+		{
+			if ( targetStats->getEffectActive(EFF_POLYMORPH) )
+			{
+				//Monster poly_race = target->playerGetMonsterRaceFromPolymorph();
+				Monster control_race = getMonsterFromPlayerRace(strength - 1);
+				if ( control_race != customMonster )
+				{
+					messagePlayer(target->skill[2], MESSAGE_STATUS | MESSAGE_HINT, Language::get(3189));
+					playSoundEntity(target, 163, 128);
+					return nullptr;
+				}
+				alreadyPolymorphed = true;
+			}
+			else
+			{
+				int originalRace = target->getMonsterFromPlayerRace(targetStats->playerRace);
+				if ( targetStats->stat_appearance != 0 )
+				{
+					originalRace = HUMAN;
+				}
+				if ( customMonster == originalRace )
+				{
+					messagePlayer(target->skill[2], MESSAGE_STATUS | MESSAGE_HINT, Language::get(7559));
+					return nullptr;
+				}
+			}
+		}
+
 		if ( target->setEffect(EFF_POLYMORPH, true, effectDuration, true) )
 		{
-			spawnExplosion(target->x, target->y, target->z);
-			playSoundEntity(target, 400, 92);
+			//createParticleFociDark(target, SPELL_NONE, true);
+			if ( alreadyPolymorphed )
+			{
+				playSoundEntity(target, 912, 128);
+			}
+			else
+			{
+				spawnExplosion(target->x, target->y, target->z);
+				playSoundEntity(target, 400, 92);
+			}
 			createParticleDropRising(target, 593, 1.f);
 			serverSpawnMiscParticles(target, PARTICLE_EFFECT_RISING_DROP, 593);
 
@@ -3308,8 +3355,9 @@ Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, r
 			{
 				playSoundEntity(monster, 166, 128);
 				//playSoundEntity(&my, 178, 128);
-				createParticleErupt(monster, 983);
-				serverSpawnMiscParticles(monster, PARTICLE_EFFECT_ERUPT, 983);
+				createParticleFociSorcery(monster, SPELL_NONE, true, true);
+				//createParticleErupt(monster, 983);
+				//serverSpawnMiscParticles(monster, PARTICLE_EFFECT_ERUPT, 983);
 
 				if ( Stat* monsterStats = monster->getStats() )
 				{
@@ -3661,6 +3709,10 @@ Entity* spellEffectFlameSprite(Entity& caster, spellElement_t& element, real_t x
 						monsterStats->MISC_FLAGS[STAT_FLAG_MONSTER_DISABLE_HC_SCALING] = 1;
 
 						monsterStats->setAttribute("SUMMONED_CREATURE", "1");
+						if ( caster.behavior == &actMonster )
+						{
+							monsterStats->MISC_FLAGS[STAT_FLAG_XP_PERCENT_AWARD] = 1;
+						}
 
 						int lvl = getSpellDamageFromID(SPELL_FLAME_ELEMENTAL, &caster, nullptr, &caster);
 						int maxlvl = getSpellDamageSecondaryFromID(SPELL_FLAME_ELEMENTAL, &caster, nullptr, &caster);
@@ -3710,6 +3762,56 @@ Entity* spellEffectFlameSprite(Entity& caster, spellElement_t& element, real_t x
 	return monster;
 }
 
+bool Entity::spellEffectUnchangingProtection(bool minorChance)
+{
+	if ( Stat* myStats = getStats() )
+	{
+		if ( behavior != &actPlayer )
+		{
+			return false;
+		}
+		if ( myStats->amulet && myStats->amulet->type == AMULET_UNCHANGING )
+		{
+			static Uint32 lastTick[MAXPLAYERS] = { 0, 0, 0, 0 };
+			bool doNotify = false;
+			if ( minorChance )
+			{
+				if ( ::ticks - lastTick[skill[2]] >= 15 * TICKS_PER_SECOND )
+				{
+					doNotify = true;
+					lastTick[skill[2]] = ::ticks;
+				}
+			}
+			else
+			{
+				doNotify = true;
+				lastTick[skill[2]] = ::ticks;
+			}
+
+			if ( doNotify )
+			{
+				messagePlayerColor(skill[2], MESSAGE_STATUS | MESSAGE_HINT, makeColorRGB(0, 255, 0), Language::get(7561));
+				playSoundEntity(this, 166, 128);
+			}
+
+			if ( minorChance )
+			{
+				if ( doNotify )
+				{
+					degradeAmuletProc(myStats, myStats->amulet->type, minorChance);
+				}
+			}
+			else
+			{
+				degradeAmuletProc(myStats, myStats->amulet->type, minorChance);
+			}
+
+			return true;
+		}
+	}
+	return false;
+}
+
 bool Entity::spellEffectPreserveItem(Item* item)
 {
 	if ( !item ) { return false; }
@@ -3723,6 +3825,12 @@ bool Entity::spellEffectPreserveItem(Item* item)
 		{
 			return false;
 		}
+		if ( item->type == AMULET_PRESERVE )
+		{
+			return false;
+		}
+
+		bool hasAmulet = myStats->amulet && myStats->amulet->type == AMULET_PRESERVE;
 		if ( myStats->getEffectActive(EFF_PRESERVE) )
 		{
 			if ( spell_t* preserveSpell = getActiveMagicEffect(SPELL_PRESERVE) )
@@ -3749,7 +3857,10 @@ bool Entity::spellEffectPreserveItem(Item* item)
 						playSoundEntity(this, 163, 128);
 						messagePlayerColor(skill[2], MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(6657), item->getName());
 					}
-					return false;
+					if ( !hasAmulet )
+					{
+						return false;
+					}
 				}
 				else
 				{
@@ -3764,6 +3875,17 @@ bool Entity::spellEffectPreserveItem(Item* item)
 					return true;
 				}
 			}
+		}
+		if ( hasAmulet )
+		{
+			if ( behavior == &actPlayer )
+			{
+				spawnMagicEffectParticles(this->x, this->y, this->z / 2, 174);
+				playSoundEntity(this, 166, 128);
+				messagePlayerColor(skill[2], MESSAGE_COMBAT, makeColorRGB(0, 255, 0), Language::get(7560), item->getName());
+			}
+			degradeAmuletProc(myStats, AMULET_PRESERVE);
+			return true;
 		}
 	}
 	return false;
@@ -4482,9 +4604,18 @@ bool Entity::spellEffectTrueBloodStatusEffect(int effect, Entity* attacker, bool
 						}
 					}
 
+					static Uint32 lastNotifyTick[MAXPLAYERS] = { 0, 0, 0, 0 };
+					Uint32 lastTick = lastNotifyTick[skill[2]];
+					bool notify = ::ticks - lastTick >= TICKS_PER_SECOND;
 					players[skill[2]]->mechanics.trueBloodEffectsTick[effect] = ::ticks;
 
-					messagePlayerColor(skill[2], MESSAGE_STATUS, makeColorRGB(0, 255, 0), Language::get(7431));
+					if ( notify )
+					{
+						lastNotifyTick[skill[2]] = ::ticks;
+						messagePlayerColor(skill[2], MESSAGE_STATUS, makeColorRGB(0, 255, 0), Language::get(7431));
+						playSoundEntity(this, 168, 128);
+						spawnMagicEffectParticles(this->x, this->y, this->z, 169);
+					}
 
 					if ( spell_t* spell = getActiveMagicEffect(SPELL_TRUE_BLOOD) )
 					{
@@ -4492,8 +4623,13 @@ bool Entity::spellEffectTrueBloodStatusEffect(int effect, Entity* attacker, bool
 							SPELL_TRUE_BLOOD, 64.0, 1.0, nullptr);
 						this->safeConsumeMP(1);
 					}
-					playSoundEntity(this, 168, 128);
-					spawnMagicEffectParticles(this->x, this->y, this->z, 169);
+					else
+					{
+						if ( myStats->amulet && myStats->amulet->type == AMULET_TRUE_BLOOD )
+						{
+							this->degradeAmuletProc(myStats, myStats->amulet->type);
+						}
+					}
 					return true;
 				}
 			}
@@ -4531,7 +4667,14 @@ bool Entity::spellEffectInnoculateStatusEffect(int effect, Entity* attacker, boo
 							}
 						}
 
+						static Uint32 lastNotifyTick[MAXPLAYERS] = { 0, 0, 0, 0 };
+						Uint32 lastTick = lastNotifyTick[skill[2]];
 						players[skill[2]]->mechanics.innoculateEffectsTick[effect] = ::ticks;
+						bool notify = ::ticks - lastTick >= TICKS_PER_SECOND;
+						if ( notify )
+						{
+							lastNotifyTick[skill[2]] = ::ticks;
+						}
 
 						int cost = getSpellDamageFromID(SPELL_INNOCULATE, this, nullptr, this);
 						cost = std::max(1, std::max(cost, getSpellDamageSecondaryFromID(SPELL_INNOCULATE, this, nullptr, this)));
@@ -4542,7 +4685,7 @@ bool Entity::spellEffectInnoculateStatusEffect(int effect, Entity* attacker, boo
 								modMP(-myStats->MP);
 							}
 							spell->sustain = false;
-							if ( behavior == &actPlayer )
+							if ( behavior == &actPlayer && notify )
 							{
 								playSoundEntity(this, 163, 128);
 								messagePlayerColor(skill[2], MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(7231));
@@ -4553,9 +4696,12 @@ bool Entity::spellEffectInnoculateStatusEffect(int effect, Entity* attacker, boo
 						{
 							if ( behavior == &actPlayer )
 							{
-								spawnMagicEffectParticles(this->x, this->y, this->z, 169);
-								playSoundEntity(this, 168, 128);
-								messagePlayerColor(skill[2], MESSAGE_COMBAT, makeColorRGB(0, 255, 0), Language::get(7230));
+								if ( notify )
+								{
+									spawnMagicEffectParticles(this->x, this->y, this->z, 169);
+									playSoundEntity(this, 168, 128);
+									messagePlayerColor(skill[2], MESSAGE_COMBAT, makeColorRGB(0, 255, 0), Language::get(7230));
+								}
 								magicOnSpellCastEvent(this, this, attacker, SPELL_INNOCULATE, spell_t::SPELL_LEVEL_EVENT_DEFAULT | spell_t::SPELL_LEVEL_EVENT_MINOR_CHANCE, 1);
 							}
 							return true;
@@ -4624,7 +4770,8 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 		resistance = 0;
 		trapResist = 0;
 	}
-	if ( spellID == SPELL_HOLY_FIRE || spellID == SPELL_EXORCISED_GROUND || spellID == SPELL_ETERNALS_GAZE )
+	if ( spellID == SPELL_HOLY_FIRE || spellID == SPELL_EXORCISED_GROUND || spellID == SPELL_ETERNALS_GAZE
+		|| spellID == SPELL_PRECISION_STRIKE )
 	{
 		// pure dmg
 		dmgGib = DMG_STRONGER;
@@ -4697,7 +4844,12 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 			return true;
 		}
 
-		playSoundEntity(hitentity, 28, 128);
+		int vol = 128;
+		if ( damageSourceProjectile.behavior == &actParticleAestheticOrbit )
+		{
+			vol = 64;
+		}
+		playSoundEntity(hitentity, 28, vol);
 		int oldHP = targetStats->HP;
 
 		Sint32 preResistanceDamage = damage;
@@ -4787,6 +4939,7 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 			|| spellID == SPELL_SLIME_FIRE
 			|| spellID == SPELL_FLAME_SHIELD
 			|| spellID == SPELL_BREATHE_FIRE
+			|| spellID == SPELL_BREATHE_FIRE_HOLY
 			|| spellID == SPELL_METEOR
 			|| spellID == SPELL_METEOR_SHOWER
 			|| spellID == SPELL_NOVA_FLAME
@@ -4954,7 +5107,7 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 
 			if ( spellID == SPELL_WATER_BOLT )
 			{
-				if ( targetStats->getEffectActive(EFF_POLYMORPH) )
+				if ( targetStats->getEffectActive(EFF_POLYMORPH) && !targetStats->getEffectActive(EFF_POLYMORPH_CONTROL) )
 				{
 					hitentity->setEffect(EFF_POLYMORPH, false, 0, true);
 					hitentity->effectPolymorph = 0;
@@ -5749,7 +5902,7 @@ bool spellEffectConflicted(Entity* caster, Entity* ent)
 	//return false;
 }
 
-Entity* spellCreateGenericArcEffect(Entity* parent, Entity* hitentity, int spellID, int baseDamage)
+Entity* spellCreateGenericArcEffect(Entity* parent, Entity* hitentity, int spellID, int baseDamage, Entity** outHitEntity)
 {
 	if ( !hitentity ) { return nullptr; }
 
@@ -5831,10 +5984,13 @@ Entity* spellCreateGenericArcEffect(Entity* parent, Entity* hitentity, int spell
 
 		if ( spellID == SPELL_FOCI_WINDBLAST || spellID == SPELL_FOCI_STATIC_ARCS
 			|| spellID == SPELL_FOCI_ARCS
+			|| spellID == SPELL_BREATHE_FIRE_HOLY
 			|| spellID == SPELL_LIGHTNING )
 		{
+			int sprite = spellID == SPELL_BREATHE_FIRE_HOLY ? 288 :
+				(spellID == SPELL_FOCI_WINDBLAST ? 2446 : 2153);
 			if ( Entity* gib = spawnFociGib(hitentity->x, hitentity->y, 1.0, tangent, 0.0, parent ? parent->getUID() : 0, 
-				spellID == SPELL_FOCI_WINDBLAST ? 2446 : 2153, local_rng.rand(), autohitEntity) )
+				sprite, local_rng.rand(), autohitEntity) )
 			{
 				node_t* node = list_AddNodeFirst(&gib->children);
 				node->element = copySpell(getSpellFromID(spellID));
@@ -5869,6 +6025,10 @@ Entity* spellCreateGenericArcEffect(Entity* parent, Entity* hitentity, int spell
 							hitprops->hits++;
 						}
 					}*/
+				}
+				if ( outHitEntity )
+				{
+					*outHitEntity = autohitEntity;
 				}
 				return gib;
 			}

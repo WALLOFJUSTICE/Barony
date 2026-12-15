@@ -610,6 +610,19 @@ typedef enum ItemType
 	SILVER_SWORD_UNIQUE,
 	KEY_VOID,
 	FOOD_GRYPHON_EGG,
+	RING_BALANCE,
+	RING_SKILL,
+	RING_POLYMORPH,
+	AMULET_POLYMORPH,
+	RING_UNCHANGING,
+	RING_SKILL_GREATER,
+	RING_POWER,
+	AMULET_UNCHANGING,
+	AMULET_FREEACTION,
+	AMULET_PRESERVE,
+	AMULET_LIGHT,
+	AMULET_BLOOD_WARD,
+	AMULET_TRUE_BLOOD,
 	ITEM_ENUM_MAX
 } ItemType;
 const int NUMITEMS = ITEM_ENUM_MAX;
@@ -742,6 +755,10 @@ public:
 	char* getScrollLabel() const;
 	const char* getTomeLabel() const;
 	int getTomeSpellID() const;
+	int getRingBalanceStatMod(int statIndex, const Stat* wielder = nullptr) const;
+	int getRingSkillStatMod(int statIndex, const Stat* wielder = nullptr) const;
+	int getRingSkillMod(int skillIndex, const Stat* wielder = nullptr) const;
+	int getDivineAxeBonusDamage(Entity* entity, Stat* myStats) const;
 
 	void apply(int player, Entity* entity);
 	void applyLockpickToWall(int player, int x, int y) const;
@@ -1047,6 +1064,10 @@ static const int SCRAP_MAX_STACK_QTY = 101;
 static const int THROWN_GEM_MAX_STACK_QTY = 9;
 static const int MAGICSTAFF_SCEPTER_CHARGE_MAX = 101;
 static const int TOME_APPEARANCE_MAX = 1024;
+static const int RING_BALANCE_APPEARANCE_MAX = 30;
+static const int RING_SKILL_APPEARANCE_MAX = 16 * 6; // skills x stats
+static const int RING_SKILL_GREATER_APPEARANCE_MAX = 18;
+static const int JEWELRY_POLYMORPH_APPEARANCE_MAX = PlayerRaces::RACE_ENUM_END - 4; // no shapeshifts
 
 //-----ITEM COMPARISON FUNCS-----
 /*

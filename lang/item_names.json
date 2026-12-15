@@ -2334,19 +2334,19 @@
             "name_unidentified": "blackiron trident"
 		},
 		"silver_axe_unique": {
-			"name_identified": "silver axe of ???",
+			"name_identified": "silver axe of balance",
 			"name_unidentified": "silver axe"
 		},
 		"silver_glaive_unique": {
-			"name_identified": "silver glaive of ???",
+			"name_identified": "silver glaive of precision",
 			"name_unidentified": "silver glaive"
 		},
 		"silver_mace_unique": {
-			"name_identified": "silver mace of ???",
+			"name_identified": "silver mace of destruction",
 			"name_unidentified": "silver mace"
 		},
 		"silver_sword_unique": {
-			"name_identified": "silver sword of ???",
+			"name_identified": "silver sword of purging",
 			"name_unidentified": "silver sword"
 		},
 		"key_void": {
@@ -2356,7 +2356,59 @@
 		"food_gryphon_egg": {
 			"name_identified": "egg",
 			"name_unidentified": "egg"
-		}
+		},
+		"ring_balance": {
+            "name_identified": "ring of balance",
+            "name_unidentified": "ring"
+        },
+		"ring_skill": {
+            "name_identified": "ring of skill",
+            "name_unidentified": "ring"
+        },
+		"ring_polymorph": {
+            "name_identified": "ring of polymorph",
+            "name_unidentified": "ring"
+        },
+		"amulet_polymorph": {
+            "name_identified": "amulet of polymorph",
+            "name_unidentified": "amulet"
+        },
+		"ring_unchanging": {
+            "name_identified": "ring of unchanging",
+            "name_unidentified": "ring"
+        },
+		"ring_skill_greater": {
+            "name_identified": "ring of greater skill",
+            "name_unidentified": "ring"
+        },
+		"ring_power": {
+            "name_identified": "ring of power",
+            "name_unidentified": "ring"
+        },
+		"amulet_unchanging": {
+            "name_identified": "amulet of unchanging",
+            "name_unidentified": "amulet"
+        },
+		"amulet_freeaction": {
+            "name_identified": "amulet of free action",
+            "name_unidentified": "amulet"
+        },
+		"amulet_preserve": {
+            "name_identified": "amulet of preservation",
+            "name_unidentified": "amulet"
+        },
+		"amulet_light": {
+            "name_identified": "amulet of light",
+            "name_unidentified": "amulet"
+        },
+		"amulet_blood_ward": {
+            "name_identified": "amulet of blood ward",
+            "name_unidentified": "amulet"
+        },
+		"amulet_true_blood": {
+            "name_identified": "amulet of true blood",
+            "name_unidentified": "amulet"
+        }
     },
 	"spell_names": {
         "spell_forcebolt": {

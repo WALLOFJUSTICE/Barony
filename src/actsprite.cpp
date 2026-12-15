@@ -419,7 +419,14 @@ Entity* spawnExplosion(Sint16 x, Sint16 y, Sint16 z, SoundChannelGroupIndex chan
 	SPRITE_FRAMES = 10;
 	SPRITE_ANIMSPEED = 2;
 	SPRITE_LIT = 1;
-	playSoundEntityLocal(entity, 153, volumeOverride > 0 ? volumeOverride : 128, channelIndex);
+	if ( volumeOverride == 1 )
+	{
+		//skip
+	}
+	else
+	{
+		playSoundEntityLocal(entity, 153, volumeOverride > 0 ? volumeOverride : 128, channelIndex);
+	}
 	Entity* explosion = entity;
 	for (i = 0; i < 10; ++i)
 	{

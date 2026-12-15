@@ -4330,6 +4330,32 @@ void setupSpells()   ///TODO: Verify this function.
 		"spell_wind_touch");
 	spell->hide_from_ui = true;
 
+	spell = createSimpleSpell(
+		SPELL_PRECISION_STRIKE,
+		100, // difficulty
+		1, // mana
+		1, // base mana
+		1, // overload
+		0, // damage
+		1, // duration
+		"spell_precision_strike");
+	spell->hide_from_ui = true;
+
+	spellElementConstructor(SPELL_BREATHE_FIRE_HOLY,
+		1,		// mana
+		1,		// base mana
+		1,		// overload
+		0,		// damage
+		50,	// duration
+		"spell_element_breathe_fire_holy");
+	spell = spellConstructor(
+		SPELL_BREATHE_FIRE_HOLY,										// ID
+		100,												// difficulty
+		"spell_breathe_fire_holy",										// internal name
+		// elements
+		{ SPELL_ELEMENT_PROPULSION_MAGIC_SPRAY, SPELL_BREATHE_FIRE_HOLY }
+	);
+
 	std::vector<node_t*> subElementsToCopy;
 	std::map<int, int> spellSchoolCounters;
 	for ( int i = 0; i < NUM_SPELLS; ++i )

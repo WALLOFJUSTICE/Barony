@@ -7439,26 +7439,27 @@ real_t Player::PlayerMovement_t::getWeightRatio(int weight, Sint32 STR)
 
 static ConsoleVariable<float> cvar_player_max_speed_factor("/player_max_speed_factor", 1.0);
 
-real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
+real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, const Sint32 baseDEX)
 {
+	Sint32 modifiedDEX = baseDEX;
 	real_t slowSpeedPenalty = 0.0;
 	real_t maxSpeed = getMaximumSpeed();
 	if ( !stats[player.playernum]->getEffectActive(EFF_FAST) 
 		&& (stats[player.playernum]->getEffectActive(EFF_SLOW) || stats[player.playernum]->getEffectActive(EFF_SLOW_COLD)) )
 	{
-		DEX = std::min(DEX - 3, -2);
+		modifiedDEX = std::min(modifiedDEX - 3, -2);
 		slowSpeedPenalty = 2.0;
 	}
 	else if ( !stats[player.playernum]->getEffectActive(EFF_FAST) && stats[player.playernum]->getEffectActive(EFF_DISRUPTED) )
 	{
 		if ( stats[player.playernum]->getEffectActive(EFF_DISRUPTED) == 1 )
 		{
-			DEX = std::min(DEX - 3, -2);
+			modifiedDEX = std::min(modifiedDEX - 3, -2);
 			slowSpeedPenalty = 1.0;
 		}
 		else
 		{
-			DEX = std::min(DEX - 3, -2);
+			modifiedDEX = std::min(modifiedDEX - 3, -2);
 			slowSpeedPenalty = 2.0;
 		}
 	}
@@ -7474,20 +7475,45 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 		maxSpeed += 1.0;
 	}
 
+	float slowMult = 1.0;
+	if ( stats[player.playernum]->ring && stats[player.playernum]->ring->type == RING_CONSTITUTION )
+	{
+		if ( stats[player.playernum]->ring->beatitude >= 0 || shouldInvertEquipmentBeatitude(stats[player.playernum]) )
+		{
+			slowMult -= std::min(50, 20 + abs(stats[player.playernum]->ring->beatitude) * 5) / 100.0;
+		}
+		else
+		{
+			slowMult -= 0.2;
+			//slowMult += std::max(50, 20 + (std::max(0, abs(stats[player.playernum]->ring->beatitude) - 1) * 5)) / 100.0;
+		}
+	}
+
+	//slowSpeedPenalty *= (slowMult);
+
 	if ( !strcmp(map.filename, "void.lmp") )
 	{
 		maxSpeed *= 0.75;
 	}
 	if ( int effectStrength = stats[player.playernum]->getEffectActive(EFF_BURDENED) )
 	{
-		maxSpeed *= std::max(0.5, 1.0 - (effectStrength * 0.05));
+		maxSpeed *= std::max(0.5, 1.0 - (effectStrength * 0.05) * slowMult);
 	}
 	if ( svFlags & SV_FLAG_CHEATS )
 	{
 		maxSpeed *= std::min(1.f, *cvar_player_max_speed_factor);
 	}
 
-	real_t speedFactor = std::min((((DEX) * .4) + 8.5 - slowSpeedPenalty) * weightratio, maxSpeed);
+	real_t speedFactor = std::min((((modifiedDEX) * .4) + 8.5 - slowSpeedPenalty) * weightratio, maxSpeed);
+	if ( modifiedDEX < baseDEX )
+	{
+		if ( slowMult < 1.0 || slowMult > 1.0 )
+		{
+			real_t speedFactorOriginal = std::min((((baseDEX) * .4) + 8.5 - 0.0) * weightratio, maxSpeed);
+			speedFactor += (speedFactorOriginal - speedFactor) * (1.0 - slowMult);
+			speedFactor = std::max(0.0, std::min(maxSpeed, speedFactor));
+		}
+	}
 	/*if ( DEX <= 5 )
 	{
 		speedFactor = std::min(((DEX * 0.5) + 8.5) * weightratio, maxSpeed);
@@ -7500,7 +7526,7 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 	if ( stats[player.playernum]->getEffectActive(EFF_BASTION_MUSHROOM)
 		|| stats[player.playernum]->getEffectActive(EFF_BASTION_ROOTS) )
 	{
-		speedFactor *= 0.4;
+		speedFactor *= (1.0 - 0.6 * (slowMult));
 	}
 	if ( stats[player.playernum]->type == SALAMANDER && stats[player.playernum]->getEffectActive(EFF_SALAMANDER_HEART) )
 	{
@@ -7512,14 +7538,13 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 			}
 			else
 			{
-				real_t ratioLimit = 0.5;
 				if ( effectStrength == 4 )
 				{
-					speedFactor *= ratioLimit;
+					speedFactor *= (1.0 - 0.5 * slowMult);
 				}
 				else if ( effectStrength == 3 )
 				{
-					speedFactor *= 0.75;
+					speedFactor *= (1.0 - 0.25 * slowMult);
 				}
 			}
 		}
@@ -7530,14 +7555,14 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 		&& stats[player.playernum]->getEffectActive(EFF_GROWTH) > 1 )
 	{
 		int bonus = std::min(3, stats[player.playernum]->getEffectActive(EFF_GROWTH) - 1);
-		speedFactor *= 1.0 - (bonus * 0.10);
+		speedFactor *= 1.0 - (bonus * 0.10) * slowMult;
 	}
 	if ( stats[player.playernum]->type == DRYAD
 		&& !stats[player.playernum]->helmet
 		&& stats[player.playernum]->getEffectActive(EFF_GROWTH) > 1 )
 	{
 		int bonus = std::min(3, stats[player.playernum]->getEffectActive(EFF_GROWTH) - 1);
-		speedFactor *= 1.0 - (bonus * 0.05);
+		speedFactor *= 1.0 - (bonus * 0.05) * slowMult;
 	}
 
 	if ( stats[player.playernum]->getEffectActive(EFF_NIMBLENESS) )
@@ -7555,13 +7580,13 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 
 	if ( stats[player.playernum]->getEffectActive(EFF_MAXIMISE) )
 	{
-		speedFactor *= 1.0 - 0.1 * std::min(5, (stats[player.playernum]->getEffectActive(EFF_MAXIMISE) & 0xF));
+		speedFactor *= 1.0 - 0.1 * std::min(5, (stats[player.playernum]->getEffectActive(EFF_MAXIMISE) & 0xF)) * slowMult;
 	}
 
 	if ( stats[player.playernum]->shield && stats[player.playernum]->shield->type == SCUTUM && stats[player.playernum]->defending )
 	{
-		real_t reduction = std::min(1.0, std::max(0.0, 0.0 + 0.15 * stats[player.playernum]->getModifiedProficiency(PRO_SHIELD) / 100.0));
-		speedFactor *= reduction;
+		real_t reduction = std::min(1.0, std::max(0.0, 1.0 - 0.15 * stats[player.playernum]->getModifiedProficiency(PRO_SHIELD) / 100.0));
+		speedFactor *= 1.0 - reduction * slowMult;
 	}
 
 	for ( node_t* node = stats[player.playernum]->inventory.first; node != NULL; node = node->next )
@@ -7573,7 +7598,7 @@ real_t Player::PlayerMovement_t::getSpeedFactor(real_t weightratio, Sint32 DEX)
 			{
 				if ( items[item->type].hasAttribute("EFF_WEIGHT_BURDEN") )
 				{
-					speedFactor *= (items[item->type].attributes["EFF_WEIGHT_BURDEN"]) / 100.0;
+					speedFactor *= 1.0 - (((100 - items[item->type].attributes["EFF_WEIGHT_BURDEN"])) / 100.0) * slowMult;
 				}
 			}
 		}
@@ -9099,6 +9124,17 @@ void playerDebugTests(Entity* my)
 	static std::map<std::string, XPGain_t> xpGained;
 	static std::map<std::string, std::map<std::string, XPGain_t>> xpGainedBiome;
 	static std::map<int, bool> killingDoneLookup;
+
+	static ConsoleVariable<int> cvar_test_load_levels("/test_load_levels", 0);
+	if ( *cvar_test_load_levels )
+	{
+		if ( currentlevel < 35 && players[clientnum]->entity && players[clientnum]->entity->ticks > 5 )
+		{
+			consoleCommand("/nextlevel");
+		}
+		return;
+	}
+
 	if ( currentlevel == 0 )
 	{
 		xpGained.clear();
@@ -10914,6 +10950,17 @@ void actPlayer(Entity* my)
 			net_packet->address.port = net_server.port;
 			net_packet->len = 9;
 			sendPacketSafe(net_sock, -1, net_packet, 0);
+
+			if ( my->effectShapeshift != NOTHING || my->effectPolymorph != NOTHING )
+			{
+				strcpy((char*)net_packet->data, "SHAP");
+				net_packet->data[4] = clientnum;
+				SDLNet_Write32(my->getUID(), &net_packet->data[5]);
+				net_packet->address.host = net_server.host;
+				net_packet->address.port = net_server.port;
+				net_packet->len = 9;
+				sendPacketSafe(net_sock, -1, net_packet, 0);
+			}
 		}
 	}
 
@@ -11954,6 +12001,81 @@ void actPlayer(Entity* my)
 			else
 			{
 				stats[PLAYER_NUM]->EFFECTS_TIMERS[EFF_VAMPIRICAURA] = 0;
+			}
+		}
+
+		if ( multiplayer == CLIENT && PLAYER_ALIVETIME >= 50 && (PLAYER_ALIVETIME == 50 || (PLAYER_ALIVETIME % (15 * TICKS_PER_SECOND) == 0)) )
+		{
+			// submit to server
+			strcpy((char*)net_packet->data, "SPLS");
+			net_packet->data[4] = clientnum;
+			net_packet->data[5] = 0;
+			net_packet->data[6] = 0;
+			net_packet->data[7] = 0;
+			net_packet->data[8] = 0;
+			net_packet->data[9] = 0;
+
+			{
+				Item* item = my->getBestMeleeWeaponIHave();
+				SDLNet_Write16(item ? (Sint16)item->type : BRONZE_SWORD, &net_packet->data[10]);
+				net_packet->data[12] = item ? (int)item->status : EXCELLENT;
+				SDLNet_Write16(item ? (Sint16)item->beatitude : 0, &net_packet->data[13]);
+				SDLNet_Write16(item ? (Uint16)1 : (Uint16)0, &net_packet->data[15]);
+				SDLNet_Write32(item ? (Uint32)item->appearance : 0, &net_packet->data[17]);
+				net_packet->data[21] = (item && item->identified) ? 1 : 0;
+			}
+
+			{
+				Item* item = my->getBestShieldIHave();
+				SDLNet_Write16(item ? (Sint16)item->type : WOODEN_SHIELD, &net_packet->data[22]);
+				net_packet->data[24] = item ? (int)item->status : EXCELLENT;
+				SDLNet_Write16(item ? (Sint16)item->beatitude : 0, &net_packet->data[25]);
+				SDLNet_Write16(item ? (Uint16)1 : (Uint16)0, &net_packet->data[27]);
+				SDLNet_Write32(item ? (Uint32)item->appearance : 0, &net_packet->data[29]);
+				net_packet->data[33] = (item && item->identified) ? 1 : 0;
+			}
+
+			std::set<int> learnedSpells;
+			for ( auto node = stats[PLAYER_NUM]->inventory.first; node; node = node->next )
+			{
+				if ( Item* item = (Item*)node->element )
+				{
+					if ( item->type == SPELL_ITEM )
+					{
+						if ( item->appearance < 1000 )
+						{
+							if ( item->appearance > 0 && item->appearance < NUM_SPELLS )
+							{
+								if ( auto spell = getSpellFromID(item->appearance) )
+								{
+									learnedSpells.insert(spell->ID);
+								}
+							}
+						}
+					}
+				}
+			}
+
+			int numSpells = std::min(220, (int)learnedSpells.size());
+			net_packet->data[34] = numSpells;
+			int i = -1;
+			for ( auto& id : learnedSpells )
+			{
+				++i;
+				if ( i >= numSpells ) { break; }
+				SDLNet_Write16(id, &net_packet->data[23 + i * 2]);
+			}
+
+			net_packet->address.host = net_server.host;
+			net_packet->address.port = net_server.port;
+			net_packet->len = 35 + numSpells * 2;
+			if ( PLAYER_ALIVETIME == 50 )
+			{
+				sendPacketSafe(net_sock, -1, net_packet, 0);
+			}
+			else
+			{
+				sendPacket(net_sock, -1, net_packet, 0);
 			}
 		}
 	}
@@ -13260,7 +13382,9 @@ void actPlayer(Entity* my)
 
 						Compendium_t::Events_t::eventUpdateWorld(PLAYER_NUM, Compendium_t::CPDM_SWIM_BURN_CURED, "murky water", 1);
 					}
-					if ( stats[PLAYER_NUM]->getEffectActive(EFF_POLYMORPH) )
+					if ( stats[PLAYER_NUM]->getEffectActive(EFF_POLYMORPH) 
+						&& !stats[PLAYER_NUM]->getEffectActive(EFF_POLYMORPH_CONTROL)
+						&& !my->spellEffectUnchangingProtection(true) )
 					{
 						if ( stats[PLAYER_NUM]->getEffectActive(EFF_POLYMORPH) )
 						{

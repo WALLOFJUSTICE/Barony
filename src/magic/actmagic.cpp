@@ -1400,6 +1400,7 @@ bool magicOnSpellCastEvent(Entity* parent, Entity* projectile, Entity* hitentity
 		if ( projectile->actmagicSpray > 0 )
 		{
 			if ( spellID == SPELL_BREATHE_FIRE
+				|| spellID == SPELL_BREATHE_FIRE_HOLY
 				|| spellID == SPELL_GREASE_SPRAY
 				|| spellID == SPELL_SLIME_ACID )
 			{
@@ -1914,7 +1915,7 @@ void magicOnEntityHit(Entity* parent, Entity* particle, Entity* hitentity, Stat*
 				}
 			}
 		}
-		if ( spellID == SPELL_FLAMES || spellID == SPELL_BREATHE_FIRE )
+		if ( spellID == SPELL_FLAMES || spellID == SPELL_BREATHE_FIRE || spellID == SPELL_BREATHE_FIRE_HOLY )
 		{
 			additionalFlags |= spell_t::SPELL_LEVEL_EVENT_MINOR_CHANCE;
 		}
@@ -2039,7 +2040,9 @@ void magicOnEntityHit(Entity* parent, Entity* particle, Entity* hitentity, Stat*
 				}
 			}
 		}
-		else if ( particle->actmagicSpray == 2 && spellID != SPELL_BREATHE_FIRE 
+		else if ( particle->actmagicSpray == 2 
+			&& spellID != SPELL_BREATHE_FIRE 
+			&& spellID != SPELL_BREATHE_FIRE_HOLY
 			&& spellID != SPELL_BUFFET
 			&& spellID != SPELL_CYCLONE
 			&& spellID != SPELL_FLAME_SHIELD )
@@ -4009,7 +4012,8 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 						|| spell->ID == SPELL_FOCI_STATIC_ARCS
 						|| spell->ID == SPELL_FOCI_SNOW
 						|| spell->ID == SPELL_FOCI_NEEDLES || spell->ID == SPELL_FOCI_SANDBLAST || spell->ID == SPELL_FOCI_WINDBLAST
-						|| spell->ID == SPELL_BREATHE_FIRE )
+						|| spell->ID == SPELL_BREATHE_FIRE
+						|| spell->ID == SPELL_BREATHE_FIRE_HOLY )
 					{
 						if ( spell->ID == SPELL_FOCI_WINDBLAST )
 						{
@@ -4889,7 +4893,9 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 											}
 										}
 
-										if ( hitstats && hitstats->getEffectActive(EFF_POLYMORPH) )
+										if ( hitstats && hitstats->getEffectActive(EFF_POLYMORPH) 
+											&& !hitstats->getEffectActive(EFF_POLYMORPH_CONTROL)
+											&& !hit.entity->spellEffectUnchangingProtection(true) )
 										{
 											hit.entity->setEffect(EFF_POLYMORPH, false, 0, true);
 											hit.entity->effectPolymorph = 0;
@@ -5649,6 +5655,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 					|| spell->ID == SPELL_FOCI_FIRE 
 					|| spell->ID == SPELL_FLAME_SHIELD
 					|| spell->ID == SPELL_BREATHE_FIRE
+					|| spell->ID == SPELL_BREATHE_FIRE_HOLY
 					|| spell->ID == SPELL_FIREBLAST )
 				{
 					bool explode = !strcmp(element->element_internal_name, spellElement_fire.element_internal_name)
@@ -5673,6 +5680,7 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 						int customSoundVolume = 0;
 						if ( spell->ID == SPELL_FOCI_FIRE 
 							|| spell->ID == SPELL_BREATHE_FIRE
+							|| spell->ID == SPELL_BREATHE_FIRE_HOLY
 							|| spell->ID == SPELL_FLAME_SHIELD )
 						{
 							if ( ticks - lastMagicSoundPlayed[spell->ID] < 10 )
@@ -5696,22 +5704,53 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							customSoundVolume = 64;
 						}
 
-						// Attempt to set the Entity on fire
-						int prevBurningCounter = hit.entity->flags[BURNING] ? hit.entity->char_fire : 0;
-						hit.entity->SetEntityOnFire((parent && parent->getStats()) ? parent : nullptr);
-						if ( hit.entity->flags[BURNING] 
-							&& (prevBurningCounter == 0 || (spell->ID == SPELL_FOCI_FIRE || spell->ID == SPELL_BREATHE_FIRE)) )
+						if ( spell->ID == SPELL_BREATHE_FIRE_HOLY )
 						{
-							if ( (parent && parent->behavior == &actPlayer) || spell->ID == SPELL_FLAMES )
+							// holy fire
+							if ( hitstats )
 							{
-								if ( spell->ID == SPELL_FOCI_FIRE 
-									|| spell->ID == SPELL_BREATHE_FIRE )
+								if ( !hitstats->getEffectActive(EFF_HOLY_FIRE) )
 								{
-									hit.entity->char_fire = std::min(element->getDurationSecondary(), prevBurningCounter + element->duration);
+									Uint8 effectStrength = (hitstats->getEffectActive(EFF_DIVINE_FIRE) & 0xF);
+									if ( effectStrength >= 10 )
+									{
+										if ( hit.entity->setEffect(EFF_HOLY_FIRE, true, 5 * TICKS_PER_SECOND, true, true, false, false) )
+										{
+											int burnDuration = 5 * TICKS_PER_SECOND + 5;
+											if ( Entity* fx = createParticleAestheticOrbit(hit.entity, 288, burnDuration, PARTICLE_EFFECT_HOLY_FIRE) )
+											{
+												fx->flags[SPRITE] = true;
+												fx->flags[INVISIBLE] = true;
+												fx->skill[3] = parent ? parent->getUID() : 0;
+											}
+											spawnHeatOrbitSpin(hit.entity, 288, true);
+											//playSoundEntity(hit.entity, 164, 128);
+											messagePlayerColor(hit.entity->isEntityPlayer(), MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(4324));
+											serverSpawnMiscParticles(hit.entity, PARTICLE_EFFECT_HOLY_FIRE, 288, 0, burnDuration);
+										}
+									}
 								}
-								else
+							}
+						}
+						else
+						{
+							// Attempt to set the Entity on fire
+							int prevBurningCounter = hit.entity->flags[BURNING] ? hit.entity->char_fire : 0;
+							hit.entity->SetEntityOnFire((parent && parent->getStats()) ? parent : nullptr);
+							if ( hit.entity->flags[BURNING]
+								&& (prevBurningCounter == 0 || (spell->ID == SPELL_FOCI_FIRE || spell->ID == SPELL_BREATHE_FIRE)) )
+							{
+								if ( (parent && parent->behavior == &actPlayer) || spell->ID == SPELL_FLAMES )
 								{
-									hit.entity->char_fire = std::min(hit.entity->char_fire, element->duration);
+									if ( spell->ID == SPELL_FOCI_FIRE
+										|| spell->ID == SPELL_BREATHE_FIRE )
+									{
+										hit.entity->char_fire = std::min(element->getDurationSecondary(), prevBurningCounter + element->duration);
+									}
+									else
+									{
+										hit.entity->char_fire = std::min(hit.entity->char_fire, element->duration);
+									}
 								}
 							}
 						}
@@ -5800,11 +5839,11 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 								}
 							}
 
-							if ( spell->ID == SPELL_BREATHE_FIRE )
+							if ( spell->ID == SPELL_BREATHE_FIRE || spell->ID == SPELL_BREATHE_FIRE_HOLY )
 							{
 								Stat* parentStats = parent ? parent->getStats() : nullptr;
 								Uint8 effectStrength = (hitstats->getEffectActive(EFF_DIVINE_FIRE) & 0xF);
-								int maxStrength = 10;
+								int maxStrength = spell->ID == SPELL_BREATHE_FIRE_HOLY ? 15 : 10;
 								if ( parentStats )
 								{
 									int minStrength = 2;
@@ -5813,7 +5852,17 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 									{
 										minStrength += 3;
 									}
-									maxStrength = std::min(maxStrength, minStrength + std::max(0, statGetCHR(parent->getStats(), parent)) / 5);
+									if ( !spell->magicstaff )
+									{
+										if ( spell->ID == SPELL_BREATHE_FIRE_HOLY )
+										{
+											maxStrength = std::min(maxStrength, minStrength + std::max(0, statGetCHR(parent->getStats(), parent)) / 5);
+										}
+										else
+										{
+											maxStrength = std::min(maxStrength, minStrength + std::max(0, statGetCHR(parent->getStats(), parent)) / 10);
+										}
+									}
 								}
 								if ( effectStrength < maxStrength )
 								{
@@ -7408,7 +7457,9 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 
 								if ( hit.entity->behavior == &actPlayer )
 								{
-									if ( hitstats && hitstats->getEffectActive(EFF_POLYMORPH) )
+									if ( hitstats && hitstats->getEffectActive(EFF_POLYMORPH) 
+										&& !hitstats->getEffectActive(EFF_POLYMORPH_CONTROL)
+										&& !hit.entity->spellEffectUnchangingProtection(true) )
 									{
 										hit.entity->setEffect(EFF_POLYMORPH, false, 0, true);
 										hit.entity->effectPolymorph = 0;
@@ -8789,6 +8840,10 @@ void actMagicMissile(Entity* my)   //TODO: Verify this function.
 							}
 
 							int duration = element->duration;
+							if ( parent && parent->behavior == &actMonster )
+							{
+								duration *= 2;
+							}
 							if ( !hitstats->getEffectActive(EFF_PUNISHMENT) && hit.entity->setEffect(EFF_PUNISHMENT, effectStrength, duration, true, true, true) )
 							{
 								if ( Entity* fx = createParticleAestheticOrbit(hit.entity, 2363, element->duration, PARTICLE_EFFECT_PUNISH_ORBIT) )
@@ -10296,7 +10351,8 @@ Entity* createParticleAestheticOrbit(Entity* parent, int sprite, int duration, i
 	if ( effectType == PARTICLE_EFFECT_DEFY_FLESH_ORBIT 
 		|| effectType == PARTICLE_EFFECT_PUNISH_ORBIT
 		|| effectType == PARTICLE_EFFECT_MARK_SPIRIT
-		|| effectType == PARTICLE_EFFECT_SMITE_PINPOINT )
+		|| effectType == PARTICLE_EFFECT_SMITE_PINPOINT
+		|| effectType == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE )
 	{
 		TileEntityList.addEntity(*entity);
 	}
@@ -10560,6 +10616,7 @@ void actParticleAestheticOrbit(Entity* my)
 				|| my->skill[1] == PARTICLE_EFFECT_METEOR_STATIONARY_ORBIT
 				|| my->skill[1] == PARTICLE_EFFECT_BLOOD_BUBBLE
 				|| my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT 
+				|| my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE
 				|| my->skill[1] == PARTICLE_EFFECT_FOCI_LIGHT
 				|| my->skill[1] == PARTICLE_EFFECT_FOCI_DARK
 				|| my->skill[1] == PARTICLE_EFFECT_FOCI_SORCERY
@@ -12393,7 +12450,9 @@ void actParticleAestheticOrbit(Entity* my)
 				}
 			}
 		}
-		else if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT || my->skill[1] == PARTICLE_EFFECT_TURN_UNDEAD )
+		else if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT 
+			|| my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE
+			|| my->skill[1] == PARTICLE_EFFECT_TURN_UNDEAD )
 		{
 			if ( my->skill[5] == 0 )
 			{
@@ -12404,7 +12463,8 @@ void actParticleAestheticOrbit(Entity* my)
 				my->skill[5] = 1;
 				if ( !my->actmagicNoLight )
 				{
-					if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT )
+					if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT
+						|| my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE )
 					{
 						createParticleFociLight(parent ? parent : my, SPELL_PINPOINT, false);
 					}
@@ -12465,17 +12525,31 @@ void actParticleAestheticOrbit(Entity* my)
 										{
 											Entity* caster = uidToEntity(my->skill[3]);
 
-											if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT )
+											if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT
+												|| my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE )
 											{
-												int flatDamage = getSpellDamageFromID(SPELL_PINPOINT, caster, caster ? caster->getStats() : nullptr,
-													my, my->actmagicSpellbookBonus / 100.0);
-												if ( parent->isSmiteWeakMonster() )
+												int spellID = my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE ? SPELL_PRECISION_STRIKE : SPELL_PINPOINT;
+												int flatDamage = 0;
+												if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE )
 												{
-													flatDamage *= 2.0;
-													playSoundEntity(parent, 249, 64);
+													flatDamage = parent->getHP();
+													if ( parent->isSmiteWeakMonster() )
+													{
+														playSoundEntity(parent, 249, 64);
+													}
 												}
-												flatDamage += my->skill[4];
-												if ( applyGenericMagicDamage(caster, parent, *my, SPELL_PINPOINT, flatDamage, true) )
+												else
+												{
+													flatDamage = getSpellDamageFromID(SPELL_PINPOINT, caster, caster ? caster->getStats() : nullptr,
+														my, my->actmagicSpellbookBonus / 100.0);
+													if ( parent->isSmiteWeakMonster() )
+													{
+														flatDamage *= 2.0;
+														playSoundEntity(parent, 249, 64);
+													}
+													flatDamage += my->skill[4];
+												}
+												if ( applyGenericMagicDamage(caster, parent, *my, spellID, flatDamage, true) )
 												{
 													messagePlayerColor(parent->isEntityPlayer(), MESSAGE_COMBAT, makeColorRGB(255, 0, 0), Language::get(7188));
 												}
@@ -12545,7 +12619,8 @@ void actParticleAestheticOrbit(Entity* my)
 
 			my->x = my->fskill[4];
 			my->y = my->fskill[5];
-			if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT )
+			if ( my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT
+				|| my->skill[1] == PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE )
 			{
 				my->roll -= 0.25;
 				my->pitch = PI / 2 + my->fskill[1] * PI / 6;

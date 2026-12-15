@@ -186,6 +186,13 @@ Sint32 Stat::getModifiedProficiency(int skill) const
 			}
 		}
 	}
+	if ( ring )
+	{
+		if ( ring->type == RING_SKILL || ring->type == RING_SKILL_GREATER )
+		{
+			equipmentBonus += ring->getRingSkillMod(skill, this);
+		}
+	}
 
 	int effectBonus = 0;
 	if ( getEffectActive(EFF_NIMBLENESS)

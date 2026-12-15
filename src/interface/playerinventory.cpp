@@ -4750,6 +4750,19 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
             keystatus[SDLK_KP_4] = 0;
             item->status = std::max(BROKEN, static_cast<Status>(item->status - 1));
         }
+		if ( keystatus[SDLK_KP_9] )
+		{
+			keystatus[SDLK_KP_9] = 0;
+			item->appearance++;
+		}
+		if ( keystatus[SDLK_KP_7] )
+		{
+			keystatus[SDLK_KP_7] = 0;
+			if ( item->appearance > 0 )
+			{
+				--item->appearance;
+			}
+		}
         if ( keystatus[SDLK_KP_5] )
         {
             keystatus[SDLK_KP_5] = 0;
@@ -5439,6 +5452,30 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
 							}
 						}
                     }
+					else if ( (item->type == RING_SKILL || item->type == RING_SKILL_GREATER) && icon.conditionalAttribute == "EFF_RING_SKILL_BASE" )
+					{
+						int skillID = -1;
+						for ( int i = 0; i < NUMPROFICIENCIES; ++i )
+						{
+							int result = item->getRingSkillMod(i, stats[player]);
+							if ( result != 0 )
+							{
+								skillID = i;
+								break;
+							}
+						}
+						if ( skillID >= 0 )
+						{
+							for ( auto& skill : Player::SkillSheet_t::skillSheetData.skillEntries )
+							{
+								if ( skill.skillId == skillID )
+								{
+									icon.iconPath = skill.skillIconPath;
+									break;
+								}
+							}
+						}
+					}
                     else if ( itemCategory(item) == SCROLL )
                     {
                         if ( icon.conditionalAttribute.find("scroll_") != std::string::npos )
@@ -5663,6 +5700,65 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
                             continue;
                         }
                     }
+					else if ( (item->type == RING_SKILL || item->type == RING_SKILL_GREATER
+						|| item->type == RING_BALANCE)
+						&& (icon.conditionalAttribute == "STR"
+						|| icon.conditionalAttribute == "DEX"
+						|| icon.conditionalAttribute == "CON"
+						|| icon.conditionalAttribute == "INT"
+						|| icon.conditionalAttribute == "PER"
+						|| icon.conditionalAttribute == "CHR") )
+					{
+						std::string stat1 = "";
+						std::string stat2 = "";
+						Sint16 oldBless = item->beatitude;
+						item->beatitude = 0;
+						for ( int i = STAT_STR; i < NUMSTATS; ++i )
+						{
+							int result = 0;
+							if ( item->type == RING_BALANCE )
+							{
+								result = item->getRingBalanceStatMod(i, nullptr);
+							}
+							else
+							{
+								result = item->getRingSkillStatMod(i, nullptr);
+							}
+							if ( result != 0 )
+							{
+								switch ( i )
+								{
+								case STAT_STR:
+									result > 0 ? stat1 = "STR" : stat2 = "STR";
+									break;
+								case STAT_DEX:
+									result > 0 ? stat1 = "DEX" : stat2 = "DEX";
+									break;
+								case STAT_CON:
+									result > 0 ? stat1 = "CON" : stat2 = "CON";
+									break;
+								case STAT_INT:
+									result > 0 ? stat1 = "INT" : stat2 = "INT";
+									break;
+								case STAT_PER:
+									result > 0 ? stat1 = "PER" : stat2 = "PER";
+									break;
+								case STAT_CHR:
+									result > 0 ? stat1 = "CHR" : stat2 = "CHR";
+									break;
+								}
+							}
+						}
+						item->beatitude = oldBless;
+						if ( stat1 == icon.conditionalAttribute || stat2 == icon.conditionalAttribute )
+						{
+							// has these stats
+						}
+						else
+						{
+							continue;
+						}
+					}
                     else
                     {
                         if ( !items[item->type].hasAttribute(icon.conditionalAttribute) )
@@ -5975,9 +6071,62 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
                             continue;
                         }
                     }
-                    else if ( tag.compare("equipment_stat_bonus") == 0 )
-                    {
-                        if ( !items[item->type].hasAttribute("STR")
+					else if ( tag.compare("equipment_stat_bonus") == 0 )
+					{
+						if ( item->type == RING_SKILL || item->type == RING_SKILL_GREATER
+							|| item->type == RING_BALANCE )
+						{
+							std::string stat1 = "";
+							std::string stat2 = "";
+							Sint16 oldBless = item->beatitude;
+							item->beatitude = 0;
+							for ( int i = STAT_STR; i < NUMSTATS; ++i )
+							{
+								int result = 0;
+								if ( item->type == RING_BALANCE )
+								{
+									result = item->getRingBalanceStatMod(i, nullptr);
+								}
+								else
+								{
+									result = item->getRingSkillStatMod(i, nullptr);
+								}
+								if ( result != 0 )
+								{
+									switch ( i )
+									{
+									case STAT_STR:
+										result > 0 ? stat1 = "STR" : stat2 = "STR";
+										break;
+									case STAT_DEX:
+										result > 0 ? stat1 = "DEX" : stat2 = "DEX";
+										break;
+									case STAT_CON:
+										result > 0 ? stat1 = "CON" : stat2 = "CON";
+										break;
+									case STAT_INT:
+										result > 0 ? stat1 = "INT" : stat2 = "INT";
+										break;
+									case STAT_PER:
+										result > 0 ? stat1 = "PER" : stat2 = "PER";
+										break;
+									case STAT_CHR:
+										result > 0 ? stat1 = "CHR" : stat2 = "CHR";
+										break;
+									}
+								}
+							}
+							item->beatitude = oldBless;
+							if ( stat1 != "" || stat2 != "" )
+							{
+								// has these stats
+							}
+							else
+							{
+								continue;
+							}
+						}
+                        else if ( !items[item->type].hasAttribute("STR")
                             && !items[item->type].hasAttribute("DEX")
                             && !items[item->type].hasAttribute("CON")
                             && !items[item->type].hasAttribute("INT")
@@ -6030,7 +6179,8 @@ void Player::HUD_t::updateFrameTooltip(Item* item, const int x, const int y, int
                     }
 					else if ( tag.compare("armor_ac_text") == 0
 						|| tag.compare("armor_base_ac") == 0
-						|| tag.compare("on_bless_or_curse") == 0 )
+						|| tag.compare("on_bless_or_curse") == 0
+						|| tag.compare("armor_ac_text_newline") == 0 )
 					{
 						if ( !Item::doesItemProvideBeatitudeAC(item->type) )
 						{

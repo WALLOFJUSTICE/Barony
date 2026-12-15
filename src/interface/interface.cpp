@@ -5108,6 +5108,13 @@ bool GenericGUIMenu::isItemEnchantArmorable(const Item* item)
 
 	if ( items[item->type].item_slot != NO_EQUIP )
 	{
+		if ( items[item->type].item_slot == EQUIPPABLE_IN_SLOT_RING )
+		{
+			if ( items[item->type].hasAttribute("AC") )
+			{
+				return true;
+			}
+		}
 		if ( items[item->type].item_slot != EQUIPPABLE_IN_SLOT_AMULET
 			&& items[item->type].item_slot != EQUIPPABLE_IN_SLOT_RING
 			&& items[item->type].item_slot != EQUIPPABLE_IN_SLOT_WEAPON )
@@ -12054,6 +12061,8 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case BONE_HELM:
 		case LEATHER_BREASTPIECE_EVASION:
 		case HAT_FELT_DUNCE:
+		case RING_BALANCE:
+		case RING_UNCHANGING:
 			*metal = 1;
 			*magic = 2;
 			break;
@@ -12074,6 +12083,14 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case CLOAK_DENDRITE_STEALTH:
 		case CLOAK_DENDRITE_SPIRITS:
 		case AMULET_BURNINGRESIST:
+		case RING_SKILL:
+		case RING_POLYMORPH:
+		case AMULET_POLYMORPH:
+		case AMULET_UNCHANGING:
+		case AMULET_FREEACTION:
+		case AMULET_PRESERVE:
+		case AMULET_LIGHT:
+		case AMULET_BLOOD_WARD:
 			*metal = 1;
 			*magic = 3;
 			break;
@@ -12121,6 +12138,9 @@ bool GenericGUIMenu::tinkeringGetItemValue(const Item* item, int* metal, int* ma
 		case ROBE_HEALER:
 		case ROBE_MONK:
 		case ROBE_WIZARD:
+		case RING_SKILL_GREATER:
+		case RING_POWER:
+		case AMULET_TRUE_BLOOD:
 			*metal = 1;
 			*magic = 4;
 			break;
@@ -30271,6 +30291,10 @@ CalloutRadialMenu::CalloutType CalloutRadialMenu::getCalloutTypeForEntity(const 
 			}
 		}
 	}
+	else if ( parent->behavior == &actFloorDecoration && parent->sprite == 1594 )
+	{
+		type = CALLOUT_TYPE_EXIT;
+	}
 	else if ( parent->behavior == &::actExpansionEndGamePortal
 		|| parent->behavior == &actWinningPortal )
 		{
@@ -32883,11 +32907,18 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 			strcat(interactText, Language::get(selectedEntity.getColliderLangName()));
 		}
 	}
-	else if ( selectedEntity.behavior == &actFloorDecoration && selectedEntity.sprite == 991 )
+	else if ( selectedEntity.behavior == &actFloorDecoration && (selectedEntity.sprite == 991 || selectedEntity.sprite == 1594) )
 	{
 		if ( updateInteractText )
 		{
-			strcat(interactText, Language::get(4363)); // "sign"
+			if ( selectedEntity.sprite == 991 )
+			{
+				strcat(interactText, Language::get(4363)); // "sign"
+			}
+			else if ( selectedEntity.sprite == 1594 )
+			{
+				strcat(interactText, Language::get(4361)); // "level exit"
+			}
 		}
 	}
 	else if ( selectedEntity.behavior == &actPedestalBase )

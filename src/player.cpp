@@ -3297,6 +3297,7 @@ void Player::init() // for use on new/restart game, UI related
 	hamletShopkeeperSkillLimit[playernum].clear();
 	mechanics.baseSpellLevelUpProcs.clear();
 	mechanics.learnedSpells.clear();
+	mechanics.clientLearnedSpells.clear();
 	mechanics.ducksInARow.clear();
 	mechanics.pendingDucks.clear();
 	mechanics.numFishingCaught = 0;
@@ -3333,6 +3334,32 @@ void Player::init() // for use on new/restart game, UI related
 	mechanics.bountiesClaimed = 0;
 	mechanics.client_hunger_score = 0;
 	mechanics.xpBonusGained = 0;
+	mechanics.silverGlaiveProc.clear();
+
+	mechanics.clientBestShadowTargets.first.appearance = 0;
+	mechanics.clientBestShadowTargets.first.type = BRONZE_SWORD;
+	mechanics.clientBestShadowTargets.first.appearance = 0;
+	mechanics.clientBestShadowTargets.first.count = 0;
+	mechanics.clientBestShadowTargets.first.beatitude = 0;
+	mechanics.clientBestShadowTargets.first.node = nullptr;
+	mechanics.clientBestShadowTargets.first.status = EXCELLENT;
+	mechanics.clientBestShadowTargets.first.identified = true;
+	mechanics.clientBestShadowTargets.first.uid = 0;
+	mechanics.clientBestShadowTargets.first.isDroppable = false;
+	mechanics.clientBestShadowTargets.first.x = 0;
+	mechanics.clientBestShadowTargets.first.y = 0;
+	mechanics.clientBestShadowTargets.second.appearance = 0;
+	mechanics.clientBestShadowTargets.second.type = WOODEN_SHIELD;
+	mechanics.clientBestShadowTargets.second.appearance = 0;
+	mechanics.clientBestShadowTargets.second.count = 0;
+	mechanics.clientBestShadowTargets.second.beatitude = 0;
+	mechanics.clientBestShadowTargets.second.node = nullptr;
+	mechanics.clientBestShadowTargets.second.status = EXCELLENT;
+	mechanics.clientBestShadowTargets.second.identified = true;
+	mechanics.clientBestShadowTargets.second.uid = 0;
+	mechanics.clientBestShadowTargets.second.isDroppable = false;
+	mechanics.clientBestShadowTargets.second.x = 0;
+	mechanics.clientBestShadowTargets.second.y = 0;
 
 	mechanics.setDivineFavor(0);
 	mechanics.divineOfferingsHistory.clear();
@@ -3406,6 +3433,33 @@ void Player::cleanUpOnEntityRemoval()
 	mechanics.hudDashTime = 0;
 	mechanics.backstabLastTick.clear();
 	mechanics.feltHatTingle = 0;
+	mechanics.clientLearnedSpells.clear();
+	mechanics.silverGlaiveProc.clear();
+
+	mechanics.clientBestShadowTargets.first.appearance = 0;
+	mechanics.clientBestShadowTargets.first.type = BRONZE_SWORD;
+	mechanics.clientBestShadowTargets.first.appearance = 0;
+	mechanics.clientBestShadowTargets.first.count = 0;
+	mechanics.clientBestShadowTargets.first.beatitude = 0;
+	mechanics.clientBestShadowTargets.first.node = nullptr;
+	mechanics.clientBestShadowTargets.first.status = EXCELLENT;
+	mechanics.clientBestShadowTargets.first.identified = true;
+	mechanics.clientBestShadowTargets.first.uid = 0;
+	mechanics.clientBestShadowTargets.first.isDroppable = false;
+	mechanics.clientBestShadowTargets.first.x = 0;
+	mechanics.clientBestShadowTargets.first.y = 0;
+	mechanics.clientBestShadowTargets.second.appearance = 0;
+	mechanics.clientBestShadowTargets.second.type = WOODEN_SHIELD;
+	mechanics.clientBestShadowTargets.second.appearance = 0;
+	mechanics.clientBestShadowTargets.second.count = 0;
+	mechanics.clientBestShadowTargets.second.beatitude = 0;
+	mechanics.clientBestShadowTargets.second.node = nullptr;
+	mechanics.clientBestShadowTargets.second.status = EXCELLENT;
+	mechanics.clientBestShadowTargets.second.identified = true;
+	mechanics.clientBestShadowTargets.second.uid = 0;
+	mechanics.clientBestShadowTargets.second.isDroppable = false;
+	mechanics.clientBestShadowTargets.second.x = 0;
+	mechanics.clientBestShadowTargets.second.y = 0;
 
 	mechanics.pendingDucks.clear();
 	mechanics.numFishingCaught = 0;
@@ -8912,11 +8966,12 @@ void Player::PlayerMechanics_t::incrementBreakableCounter(Player::PlayerMechanic
 			{
 				if ( Stat* targetStats = entity->getStats() )
 				{
-					if ( targetStats->type == CRYSTALGOLEM
+					if ( /*targetStats->type == CRYSTALGOLEM
 						|| targetStats->type == AUTOMATON
 						|| targetStats->type == MINIMIMIC
 						|| targetStats->type == MIMIC
-						|| monsterIsImmobileTurret(entity, targetStats) )
+						|| monsterIsImmobileTurret(entity, targetStats)*/
+						entity->isConstructMonster() )
 					{
 						amount = 3;
 					}
@@ -9006,6 +9061,46 @@ std::map<int, real_t> prng_tables
 	{90,	0.8889},
 	{95,	0.9474},
 };
+
+bool Player::PlayerMechanics_t::rollRngProcWeapon(ItemType weaponType, int chance)
+{
+	if ( weaponType == SILVER_AXE_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_SILVER_AXE, chance);
+	}
+	else if ( weaponType == SILVER_GLAIVE_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_SILVER_GLAIVE, chance);
+	}
+	else if ( weaponType == SILVER_MACE_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_SILVER_MACE, chance);
+	}
+	else if ( weaponType == SILVER_SWORD_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_SILVER_SWORD, chance);
+	}
+	else if ( weaponType == BLACKIRON_TRIDENT_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_BLACKIRON_TRIDENT, chance);
+	}
+	else if ( weaponType == BLACKIRON_AXE_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_BLACKIRON_AXE, chance);
+	}
+	else if ( weaponType == BLACKIRON_SWORD_UNIQUE )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_BLACKIRON_SWORD, chance);
+	}
+	else if ( weaponType == BLACKIRON_MACE_DIZZYING )
+	{
+		return rollRngProc(RngRollTypes::RNG_ROLL_BLACKIRON_MACE, chance);
+	}
+	else
+	{
+		return false;
+	}
+}
 
 // escalating rng
 bool Player::PlayerMechanics_t::rollRngProc(Player::PlayerMechanics_t::RngRollTypes rngType, int chance, int spellID)
@@ -9148,6 +9243,80 @@ void Player::PlayerMechanics_t::divineFavorModPips(int mod)
 				prev, divine_favor, currentPips, getDivineFavorPips());
 		}
 	}
+}
+
+void Player::PlayerMechanics_t::divineFavorModItemProc(Item* item)
+{
+	if ( !item ) { return; }
+	int modFavor = 0;
+	if ( item->type == SILVER_GLAIVE_UNIQUE || item->type == SILVER_AXE_UNIQUE
+		|| item->type == SILVER_SWORD_UNIQUE || item->type == SILVER_MACE_UNIQUE )
+	{
+		modFavor = items[item->type].hasAttribute("EFF_FAVOR_COST") 
+			? items[item->type].attributes["EFF_FAVOR_COST"] : 0;
+		if ( item->type == SILVER_AXE_UNIQUE )
+		{
+			real_t ratio = 1 - (abs(5 - getDivineFavorPips()) * 2 / 10.0);
+			modFavor *= (1 + ratio * 3);
+		}
+	}
+
+	int prevPips = getDivineFavorPips();
+	divine_favor -= modFavor;
+	divine_favor = std::max(0, divine_favor);
+	divine_favor = std::min(DIVINE_FAVOR_MAX, divine_favor);
+	if ( getDivineFavorPips() < prevPips )
+	{
+		if ( !(item->type == SILVER_AXE_UNIQUE && prevPips >= 6) )
+		{
+			messagePlayerColor(player.playernum, MESSAGE_DEBUG, makeColorRGB(255, 255, 0), Language::get(7563));
+			playSoundEntity(player.entity, 902, 128);
+		}
+	}
+}
+
+void Player::PlayerMechanics_t::divineMaceProc(Player::PlayerMechanics_t::BreakableEvent eventType, Entity* hitentity)
+{
+	if ( player.entity && hitentity && hitentity->behavior == &actMonster)
+	{
+		if ( stats[player.playernum]->weapon && stats[player.playernum]->weapon->type == SILVER_MACE_UNIQUE)
+		{
+			divineFavorModItemProc(stats[player.playernum]->weapon);
+
+			int pips = getDivineFavorPips();
+			Uint8 prevEffect = stats[player.playernum]->getEffectActive(EFF_SILVER_WEAPON_BUFF);
+			int mod = 1;
+			if ( eventType == BreakableEvent::GBREAK_KILL )
+			{
+				mod = 2;
+				if ( !(hitentity && hitentity->behavior == &actMonster && !hitentity->monsterAllyGetPlayerLeader()
+					&& hitentity->isConstructMonster()) )
+				{
+					return;
+				}
+			}
+			Uint8 effectStrength = std::max(1, std::min(prevEffect + mod, (pips + 1) * 4));
+			int duration = !prevEffect ? 60 * TICKS_PER_SECOND : stats[player.playernum]->EFFECTS_TIMERS[EFF_SILVER_WEAPON_BUFF];
+			if ( player.entity->setEffect(EFF_SILVER_WEAPON_BUFF, effectStrength, duration, false, true, true) )
+			{
+				if ( prevEffect == 0 )
+				{
+					messagePlayerColor(player.playernum, MESSAGE_STATUS, makeColorRGB(255, 255, 0),
+						Language::get(7562));
+				}
+			}
+		}
+	}
+}
+
+int Player::PlayerMechanics_t::getDivineMaceEffectTier()
+{
+	int tier = 0;
+	if ( Uint32 effectStrength = stats[player.playernum]->getEffectActive(EFF_SILVER_WEAPON_BUFF) )
+	{
+		tier = 1 + effectStrength / 8;
+	}
+	return tier;
 }
 
 void Player::PlayerMechanics_t::divineFavorModItem(int itemValue)

@@ -317,6 +317,8 @@ static const int SPELL_FOCI_STATIC_ARCS = 294;
 static const int SPELL_POISON_TOUCH = 295;
 static const int SPELL_STATIC_TOUCH = 296;
 static const int SPELL_WIND_TOUCH = 297;
+static const int SPELL_PRECISION_STRIKE = 298;
+static const int SPELL_BREATHE_FIRE_HOLY = 299;
 
 static const int NUM_SPELLS = 350;
 
@@ -500,6 +502,7 @@ static const int PARTICLE_EFFECT_DECONSTRUCT_MP = 134;
 static const int PARTICLE_EFFECT_DECONSTRUCT_SPLINTER = 135;
 static const int PARTICLE_EFFECT_FIREWALL_FADE = 136;
 static const int PARTICLE_EFFECT_SAWBLADE = 137;
+static const int PARTICLE_EFFECT_SMITE_PINPOINT_GLAIVE = 138;
 
 // actmagicIsVertical constants
 static const int MAGIC_ISVERTICAL_NONE = 0;
@@ -1383,7 +1386,7 @@ bool entityWantsJewel(int tier, Entity& entity, Stat& stats, bool checkTypeOnly)
 bool spellIsNaturallyLearnedByRaceOrClass(Entity* caster, Stat& stat, int spellID, int player = -1);
 bool spellEffectConflicted(Entity* caster, Entity* ent);
 Entity* spellOnStaticApply(Entity* caster, Entity* hitentity, int spellID);
-Entity* spellCreateGenericArcEffect(Entity* caster, Entity* hitentity, int spellID, int baseDamage);
+Entity* spellCreateGenericArcEffect(Entity* caster, Entity* hitentity, int spellID, int baseDamage, Entity** outHitEntity);
 Uint8 getStaticEffectIncrement(Uint8 effectStrength, int increment, int effectMax, int spellID);
 
 struct AOEIndicators_t

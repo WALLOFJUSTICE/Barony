@@ -370,6 +370,16 @@ void actFociGib(Entity* my)
 							}
 						}
 					}
+					else if ( my->sprite >= 288 && my->sprite <= 299 )
+					{
+						if ( my->ticks % 4 == 0 )
+						{
+							if ( my->sprite < 299 )
+							{
+								++my->sprite;
+							}
+						}
+					}
 					else if ( my->sprite == 2154 )
 					{
 						my->x = GIB_ORBIT_X;
@@ -907,7 +917,7 @@ void actFociGib(Entity* my)
 			}
 
 		}
-		else if ( my->sprite >= 233 && my->sprite <= 244 )
+		else if ( (my->sprite >= 233 && my->sprite <= 244) || (my->sprite >= 288 && my->sprite <= 299) )
 		{
 			if ( my->ticks % 2 == 0 )
 			{
@@ -1334,7 +1344,7 @@ Entity* spawnFociGib(real_t x, real_t y, real_t z, real_t dir, real_t velocityBo
 		my->y += 6.0 * sin(dir);
 		lifetime += 10;
 	}
-	else if ( sprite == 255 || (sprite >= 233 && sprite <= 244) )
+	else if ( sprite == 255 || (sprite >= 233 && sprite <= 244) || (sprite >= 288 && sprite <= 299) )
 	{
 		foci_vel = 1.5;
 		foci_vel_decay = 0.95;

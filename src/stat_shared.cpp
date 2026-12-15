@@ -1782,9 +1782,18 @@ void setDefaultMonsterStats(Stat* stats, int sprite)
 			stats->PER = 25;
 			stats->CHR = -5;
 			stats->EXP = 0;
-			stats->LVL = 35;
+			stats->LVL = 30;
 			stats->GOLD = 0;
 			stats->RANDOM_GOLD = 0;
+
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_1] = 1;
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_1 + ITEM_CHANCE] = 50;
+
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_2] = 1;
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_2 + ITEM_CHANCE] = 25;
+
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_3] = 1;
+			stats->EDITOR_ITEMS[ITEM_SLOT_INV_3 + ITEM_CHANCE] = 5;
 			break;
 		case 308:
 		case (1000 + HAUNTED_ARMOR):

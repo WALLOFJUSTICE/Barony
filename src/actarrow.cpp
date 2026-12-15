@@ -2018,7 +2018,11 @@ void actArrow(Entity* my)
 						{
 							// no "hit by arrow!" message, let the knockback do the work.
 						}
-						else if ( my->arrowQuiverType == QUIVER_HUNTING && !(hitstats->amulet && hitstats->amulet->type == AMULET_POISONRESISTANCE)
+						else if ( my->arrowQuiverType == QUIVER_HUNTING 
+							&& !(hitstats->amulet 
+								&& (hitstats->amulet->type == AMULET_POISONRESISTANCE
+									|| hitstats->amulet->type == AMULET_TRUE_BLOOD
+									|| hitstats->amulet->type == AMULET_BLOOD_WARD))
 							&& !(hitstats->type == INSECTOID) )
 						{
 							// no "hit by arrow!" message, let the hunting arrow effect do the work.
@@ -2239,7 +2243,11 @@ void actArrow(Entity* my)
 							}
 							statusEffectApplied = true;
 						}
-						else if ( my->arrowQuiverType == QUIVER_HUNTING && !(hitstats->amulet && hitstats->amulet->type == AMULET_POISONRESISTANCE)
+						else if ( my->arrowQuiverType == QUIVER_HUNTING 
+							&& !(hitstats->amulet 
+								&& (hitstats->amulet->type == AMULET_POISONRESISTANCE
+									|| hitstats->amulet->type == AMULET_TRUE_BLOOD
+									|| hitstats->amulet->type == AMULET_BLOOD_WARD))
 							&& !(hitstats->type == INSECTOID) && procEffect )
 						{
 							if ( !hitstats->getEffectActive(EFF_POISONED) && hitstats->isPoisonable() )

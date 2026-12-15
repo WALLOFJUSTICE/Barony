@@ -198,6 +198,8 @@ static const int EFF_REGROWTH = 173;
 static const int EFF_PHASED = 174;
 static const int EFF_WALK_MP = 175;
 static const int EFF_CAMOUFLAGED = 176;
+static const int EFF_POLYMORPH_CONTROL = 177;
+static const int EFF_SILVER_WEAPON_BUFF = 178;
 static const int NUMEFFECTS = 192;
 
 // stats

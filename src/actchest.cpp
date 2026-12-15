@@ -237,6 +237,7 @@ void createChestInventory(Entity* my, int chestType)
 		}
 		break;
 	case 3:
+	{
 		//Treasures, jewelry, gems 'n stuff.
 		itemcount = /*(rng.rand() % 5) +*/ 1;
 		for ( i = 0; i < itemcount; ++i )
@@ -250,6 +251,27 @@ void createChestInventory(Entity* my, int chestType)
 				newItem(GEM_GLASS, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, inventory);
 			}
 		}
+
+		bool uniqueSpawn = false;
+		if ( rng.rand() % 20 == 0 )
+		{
+			spawnModifiers.emplace_back("spawn_unique", RING);
+			spawnModifiers.emplace_back("spawn_unique", AMULET);
+
+			ItemType type = itemLevelCurveEntity(*my, RING, 0, currentlevel + 5, rng, &spawnModifiers);
+			if ( type != GEM_ROCK )
+			{
+				int bless = std::min(5, 1 + rng.rand() % (std::max(1, currentlevel / 5)));
+				Item* item = newItem(type, static_cast<Status>(WORN + rng.rand() % 3), bless, 1, rng.rand(), false, inventory);
+				if ( item )
+				{
+					itemLevelCurvePostProcess(my, item, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
+				}
+				uniqueSpawn = true;
+			}
+			spawnModifiers.clear();
+		}
+
 		//Random chance to spawn a ring or an amulet or some other jewelry.
 		if ( rng.rand() % 2 )
 		{
@@ -291,6 +313,7 @@ void createChestInventory(Entity* my, int chestType)
 			}
 		}
 		break;
+	}
 	case 4:
 	{
 		//Weapons, armor, stuff.
@@ -620,14 +643,25 @@ void createChestInventory(Entity* my, int chestType)
 				}
 				break;
 			case 7:
+			{
 				// 10% unique drop
 				spawnModifiers.emplace_back("spawn_unique", ARMOR);
-				item = newItem(itemLevelCurveEntity(*my, ARMOR, 0, currentlevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, inventory);
+				int bless = 0;
+				if ( rng.rand() % 10 == 0 )
+				{
+					bless++;
+				}
+				if ( rng.rand() % 10 == 0 )
+				{
+					bless++;
+				}
+				item = newItem(itemLevelCurveEntity(*my, ARMOR, 0, currentlevel + 5, rng, &spawnModifiers), static_cast<Status>(WORN + rng.rand() % 3), bless, 1, rng.rand(), false, inventory);
 				if ( item )
 				{
 					itemLevelCurvePostProcess(my, item, rng, currentlevel, &lastGeneratedItemType, &lastGeneratedItemSpellType);
 				}
 				break;
+			}
 			case 8:
 				// 10% charging scroll
 				item = newItem(SCROLL_CHARGING, static_cast<Status>(WORN + rng.rand() % 3), 0, 1, rng.rand(), false, inventory);

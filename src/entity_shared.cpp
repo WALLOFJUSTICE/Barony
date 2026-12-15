@@ -1390,6 +1390,19 @@ char itemNameStrings[NUM_ITEM_STRINGS][32] =
 	"silver_sword_unique",
 	"key_void",
 	"food_gryphon_egg",
+	"ring_balance",
+	"ring_skill",
+	"ring_polymorph",
+	"amulet_polymorph",
+	"ring_unchanging",
+	"ring_skill_greater",
+	"ring_power",
+	"amulet_unchanging",
+	"amulet_freeaction",
+	"amulet_preserve",
+	"amulet_light",
+	"amulet_blood_ward",
+	"amulet_true_blood",
 	""
 };
 
@@ -1848,6 +1861,12 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"ring_regeneration",
 		"ring_teleportation",
 		"ring_resolve",
+		"ring_balance",
+		"ring_skill",
+		"ring_polymorph",
+		"ring_unchanging",
+		"ring_skill_greater",
+		"ring_power",
 		""
 	},
 	{
@@ -1860,6 +1879,13 @@ char itemStringsByType[10][NUM_ITEM_STRINGS_BY_TYPE][32] =
 		"amulet_strangulation",
 		"amulet_poisonresistance",
 		"amulet_burningresist",
+		"amulet_polymorph",
+		"amulet_unchanging",
+		"amulet_freeaction",
+		"amulet_preserve",
+		"amulet_light",
+		"amulet_blood_ward",
+		"amulet_true_blood",
 		""
 	},
 	{
