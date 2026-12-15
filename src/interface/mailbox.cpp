@@ -824,7 +824,14 @@ void GenericGUIMenu::MailboxGui_t::updateMailMenu()
 	baseFrame->setDisabled(false);
 	if ( auto baseFrameImg = baseFrame->findImage("mail base img") )
 	{
-		baseFrameImg->path = "*#images/ui/Shrines/pillar_box/PillarBox_Base_00.png";
+		if ( mailboxStation && mailboxStation->sprite == 1619 )
+		{
+			baseFrameImg->path = "*#images/ui/Shrines/pillar_box/PillarBox_Base_02.png";
+		}
+		else
+		{
+			baseFrameImg->path = "*#images/ui/Shrines/pillar_box/PillarBox_Base_00.png";
+		}
 	}
 
 	mailFrame->setSize(mailFramePos);
