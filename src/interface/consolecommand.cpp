@@ -5741,6 +5741,11 @@ namespace ConsoleCommands {
 							printlog("Map: %s Wall lock: Material: %s, pickable: %d, skeleton key: %d, auto gen key: %d", f.c_str(), Language::get(6383 + entity->wallLockMaterial), entity->wallLockPickable,
 								entity->wallLockPickableSkeletonKey, entity->wallLockAutoGenKey);
 						}
+						/*if ( entity->sprite == 33 && entity->pressurePlateTriggerType != 0 )
+						{
+							printlog("Map: %s pressure plate set to: %d at x: %d y: %d", f.c_str(), entity->pressurePlateTriggerType, (int)(entity->x / 16), (int)(entity->y / 16));
+							break;
+						}*/
 					}
 				}
 				// will crash the game but will show results of every map load :)
@@ -7760,6 +7765,15 @@ namespace ConsoleCommands {
 		messagePlayer(clientnum, MESSAGE_MISC, "Error: %s (min %d max %d realm %d", items[error.type].getIdentifiedName(), error.minlvl, error.maxlvl, (int)error.realm);
 	}
 
+	});
+
+	static ConsoleCommand ccmd_debug_liturgy("/debug_liturgy", "", []CCMD{
+		if ( !(svFlags & SV_FLAG_CHEATS) )
+		{
+			messagePlayer(clientnum, MESSAGE_MISC, Language::get(277));
+			return;
+		}
+		players[clientnum]->mechanics.createLiturgySequence();
 	});
 }
 

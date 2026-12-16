@@ -3063,9 +3063,35 @@ void actLeafPile(Entity* my)
 			if ( spinTimer == 0 )
 			{
 				--my->skill[6];
-				if ( my->skill[6] == 0 && my->sprite != 2730 )
+
+				bool isPaper = my->sprite == 2730;
+				bool doSpin = true;
+				if ( isPaper )
 				{
-					if ( my->skill[11] == 0 ) // trapped, not paper
+					doSpin = false;
+					if ( gameStatistics[STATISTICS_BACKROOMS_KEYS] >= 2 || Player::PlayerMechanics_t::backroomsTimer > 0 )
+					{
+						if ( Player::PlayerMechanics_t::backroomsTimer > 0 )
+						{
+							doSpin = true;
+						}
+						else
+						{
+							int chance = (7 - std::min(gameStatistics[STATISTICS_BACKROOMS_KEYS], 6));
+							if ( chance > 0 )
+							{
+								if ( local_rng.rand() % chance == 0 )
+								{
+									doSpin = true;
+								}
+							}
+						}
+					}
+				}
+
+				if ( my->skill[6] == 0 && doSpin )
+				{
+					if ( my->skill[11] == 0 && !isPaper ) // trapped, not paper
 					{
 						spinEvent = local_rng.rand() % 8 == 0 ? 2 : 1;
 					}

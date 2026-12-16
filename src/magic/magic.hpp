@@ -578,6 +578,7 @@ static const int PARTICLE_TIMER_ACTION_SUMMON_SKULL_HEAD = 65;
 static const int PARTICLE_TIMER_ACTION_DECONSTRUCT_SHATTER = 66;
 static const int PARTICLE_TIMER_ACTION_FIREWALL_FADE = 67;
 static const int PARTICLE_TIMER_ACTION_KEEP_EXIT_WALL = 68;
+static const int PARTICLE_TIMER_ACTION_ROOTS1_VOID = 69;
 
 struct ParticleEmitterHit_t
 {
@@ -616,6 +617,7 @@ struct ParticleTimerEffect_t
 		EFFECT_FIRE_WAVE_SAWTRAP,
 		EFFECT_GENERIC_WAVE,
 		EFFECT_FIRE_WAVE_SAWTRAP_EXIT,
+		EFFECT_ROOTS_SELF_VOID,
 	};
 	struct Effect_t
 	{
@@ -1359,7 +1361,7 @@ void spellEffectShadowTag(Entity& my, spellElement_t& element, Entity* parent, i
 bool spellEffectDemonIllusion(Entity& my, spellElement_t& element, Entity* parent, Entity* target, int resistance);
 Entity* spellEffectAdorcise(Entity& caster, spellElement_t& element, real_t x, real_t y, Item* itemToAdorcise);
 Entity* spellEffectFlameSprite(Entity& caster, spellElement_t& element, real_t x, real_t y);
-Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, real_t y);
+Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, real_t y, Entity* aroundEntity);
 Entity* spellEffectDemesneDoor(Entity& caster, Entity& doorFrame);
 void magicSetResistance(Entity* entity, Entity* parent, int& resistance, real_t& damageMultiplier, DamageGib& dmgGib, int& trapResist, int spellID);
 Sint32 convertResistancePointsToMagicValue(Sint32 value, int resistance);

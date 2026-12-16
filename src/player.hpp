@@ -2608,6 +2608,7 @@ public:
 		std::vector<std::pair<Uint32, std::string>> liturgyTextSequence;
 		void createLiturgySequence();
 		std::vector<Stat*> phaseOtherStats;
+		static int backroomsTimer;
 		PlayerMechanics_t(Player& p) : player(p)
 		{};
 		~PlayerMechanics_t();

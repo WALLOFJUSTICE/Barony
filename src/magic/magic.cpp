@@ -3312,7 +3312,7 @@ bool spellEffectDemonIllusion(Entity& my, spellElement_t& element, Entity* paren
 	return false;
 }
 
-Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, real_t y)
+Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, real_t y, Entity* aroundEntity)
 {
 	Entity* monster = nullptr;
 	{
@@ -3320,6 +3320,16 @@ Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, r
 		int tx = static_cast<int>(std::floor(x)) >> 4;
 		int ty = static_cast<int>(std::floor(y)) >> 4;
 		int dist = 1;
+
+		if ( aroundEntity && caster.getRace() == SHADOW )
+		{
+			int tempx = static_cast<int>(std::floor(aroundEntity->x + cos(aroundEntity->yaw + PI) * 64.0)) >> 4;
+			int tempy = static_cast<int>(std::floor(aroundEntity->y + sin(aroundEntity->yaw + PI) * 64.0)) >> 4;
+			tx = tempx;
+			ty = tempy;
+			dist = 16;
+		}
+
 		std::vector<std::pair<int, int>> goodspots;
 		for ( int iy = std::max(1, ty - dist); iy < std::min(ty + dist, static_cast<int>(map.height)); ++iy )
 		{
@@ -3337,9 +3347,41 @@ Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, r
 		}
 		else
 		{
-			if ( !checkObstacle((tx << 4) + 8, (ty << 4) + 8, &caster, NULL, true, true, false, false) )
+			if ( aroundEntity && caster.getRace() == SHADOW )
 			{
-				monster = summonMonster(HOLOGRAM, tx * 16.0 + 8, ty * 16.0 + 8, true);
+				for ( auto it = goodspots.begin(); it != goodspots.end(); )
+				{
+					if ( it->first >= 0 && it->first < map.width && it->second >= 0 && it->second < map.height )
+					{
+						int x = it->first;
+						int y = it->second;
+						bool anyVismap = false;
+						for ( int i = 0; i < MAXPLAYERS; ++i )
+						{
+							if ( !client_disconnected[i] )
+							{
+								if ( cameras[i].vismap && cameras[i].vismap[y + x * map.height] )
+								{
+									anyVismap = true;
+									break;
+								}
+							}
+						}
+						if ( anyVismap )
+						{
+							it = goodspots.erase(it);
+							continue;
+						}
+					}
+					++it;
+				}
+			}
+			else
+			{
+				if ( !checkObstacle((tx << 4) + 8, (ty << 4) + 8, &caster, NULL, true, true, false, false) )
+				{
+					monster = summonMonster(HOLOGRAM, tx * 16.0 + 8, ty * 16.0 + 8, true);
+				}
 			}
 			while ( !monster && goodspots.size() )
 			{
@@ -3353,11 +3395,18 @@ Entity* spellEffectHologram(Entity& caster, spellElement_t& element, real_t x, r
 
 			if ( monster )
 			{
-				playSoundEntity(monster, 166, 128);
-				//playSoundEntity(&my, 178, 128);
-				createParticleFociSorcery(monster, SPELL_NONE, true, true);
-				//createParticleErupt(monster, 983);
-				//serverSpawnMiscParticles(monster, PARTICLE_EFFECT_ERUPT, 983);
+				if ( caster.getRace() == SHADOW )
+				{
+					playSoundEntity(monster, 77, 64);
+				}
+				else
+				{
+					playSoundEntity(monster, 166, 128);
+					//playSoundEntity(&my, 178, 128);
+					createParticleFociSorcery(monster, SPELL_NONE, true, true);
+					//createParticleErupt(monster, 983);
+					//serverSpawnMiscParticles(monster, PARTICLE_EFFECT_ERUPT, 983);
+				}
 
 				if ( Stat* monsterStats = monster->getStats() )
 				{
@@ -4845,7 +4894,8 @@ bool applyGenericMagicDamage(Entity* caster, Entity* hitentity, Entity& damageSo
 		}
 
 		int vol = 128;
-		if ( damageSourceProjectile.behavior == &actParticleAestheticOrbit )
+		if ( damageSourceProjectile.behavior == &actParticleAestheticOrbit 
+			|| damageSourceProjectile.behavior == &actParticleFloorMagic )
 		{
 			vol = 64;
 		}

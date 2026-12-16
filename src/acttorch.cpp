@@ -469,7 +469,7 @@ void Entity::actLightSource()
 		if ( !strncmp(map.filename, "backrooms", 9) )
 		{
 			int cycle = (::ticks % (10 * TICKS_PER_SECOND)) / 10;
-			if ( (this->getUID() % 50) == cycle )
+			if ( (this->getUID() % 50) == cycle || Player::PlayerMechanics_t::backroomsTimer > 0 )
 			{
 				LIGHTSOURCE_LIGHT = 0;
 				removeLightField();

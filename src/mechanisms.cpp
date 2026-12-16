@@ -1799,12 +1799,20 @@ void Entity::actWallLock()
 	}
 	node_t* nextnode = nullptr;
 	Entity* key = nullptr;
+	std::vector<Entity*> additionalKeys;
 	for ( node_t* node = this->children.first; node != nullptr; node = nextnode )
 	{
 		nextnode = node->next;
 		if ( node->element != nullptr )
 		{
-			key = (Entity*)node->element;
+			if ( !key )
+			{
+				key = (Entity*)node->element;
+			}
+			else
+			{
+				additionalKeys.push_back((Entity*)node->element);
+			}
 		}
 	}
 
@@ -1819,8 +1827,140 @@ void Entity::actWallLock()
 		{
 			list_RemoveNode(key->mynode);
 		}
+		for ( auto keys : additionalKeys )
+		{
+			list_RemoveNode(keys->mynode);
+		}
 		list_RemoveNode(mynode);
 		return;
+	}
+
+	if ( wallLockMaterial == 8 )
+	{
+		if ( wallLockBulletinState == 0 && gameStatistics[STATISTICS_BACKROOMS_KEYS] != 0 && wallLockState == LOCK_NO_KEY )
+		{
+			wallLockBulletinState = gameStatistics[STATISTICS_BACKROOMS_KEYS];
+		}
+		else if ( gameStatistics[STATISTICS_BACKROOMS_KEYS] > wallLockBulletinState )
+		{
+			if ( wallLockState == LOCK_KEY_ACTIVE )
+			{
+				wallLockBulletinState = gameStatistics[STATISTICS_BACKROOMS_KEYS];
+			}
+		}
+
+		wallLockBulletinState = std::min(6, wallLockBulletinState);
+
+		if ( this->ticks == TICKS_PER_SECOND )
+		{
+			if ( multiplayer != CLIENT )
+			{
+				for ( int i = 0; i < MAXPLAYERS; ++i )
+				{
+					serverUpdatePlayerGameplayStats(i, STATISTICS_BACKROOMS_KEYS, gameStatistics[STATISTICS_BACKROOMS_KEYS]);
+				}
+			}
+		}
+
+		/*if ( keystatus[SDLK_g] )
+		{
+			keystatus[SDLK_g] = 0;
+			++gameStatistics[STATISTICS_BACKROOMS_KEYS];
+			if ( gameStatistics[STATISTICS_BACKROOMS_KEYS] >= 7 )
+			{
+				gameStatistics[STATISTICS_BACKROOMS_KEYS] = 0;
+			}
+		}*/
+
+		int index = -1;
+		bool previousAnim = false;
+		for ( auto key : additionalKeys )
+		{
+			++index;
+
+			real_t forward = 0.0;
+			real_t side = 0.0;
+			real_t up = 0.0;
+			switch ( index )
+			{
+			case 0:
+			default:
+				forward = 0.0;
+				side = 3.0;
+				up = -4;
+				break;
+			case 1:
+				forward = 0.0;
+				side = 1;
+				up = -3.5;
+				break;
+			case 2:
+				forward = 0.0;
+				side = -2.5;
+				up = -2;
+				break;
+			case 3:
+				forward = 0.0;
+				side = -2.0;
+				up = -4.5;
+				break;
+			case 4:
+				forward = 0.25;
+				side = 4.0;
+				up = -0.75;
+				break;
+			case 5:
+				forward = 0.5;
+				side = -2.5;
+				up = 0.5;
+				break;
+			}
+			key->x = x + forward * cos(yaw) + side * cos(yaw + PI / 2);
+			key->y = y + forward * sin(yaw) + side * sin(yaw + PI / 2);
+			key->z = z + up;
+
+			const real_t squishRate = 6.f;
+			real_t squishFactor = 0.3f;
+			real_t& squishAngle = key->fskill[0];
+			real_t& spawnAnim = key->fskill[2];
+
+			if ( key->flags[INVISIBLE] && wallLockBulletinState >= (index + 1) && !previousAnim && spawnAnim <= 0.0 )
+			{
+				spawnAnim = 0.01;
+			}
+
+			if ( spawnAnim > 0.0 )
+			{
+				spawnAnim = std::max(0.0, spawnAnim - 0.025);
+				if ( spawnAnim <= 0.0 )
+				{
+					key->flags[INVISIBLE] = false;
+					squishAngle = 0.75;
+					playSoundEntityLocal(key, 612 + local_rng.rand() % 3, 32);
+				}
+			}
+			
+			if ( squishAngle < 0.0 )
+			{
+				squishFactor *= std::max(0.0, (1.0 + squishAngle));
+			}
+			const real_t inc = squishRate * (PI / TICKS_PER_SECOND);
+
+			real_t& keySquish = key->fskill[1];
+			keySquish = squishAngle * 2 * PI;
+			const real_t squish = sin(keySquish) * squishFactor;
+			squishAngle -= squishRate * (0.5 / TICKS_PER_SECOND);
+
+			squishAngle = std::max(squishAngle, -1.0);
+			if ( squishAngle > -1.0 || spawnAnim > 0.0 )
+			{
+				previousAnim = true;
+			}
+
+			key->scalex = 1.0 - squish;
+			key->scaley = 1.0 - squish;
+			key->scalez = 1.0 + squish;
+		}
 	}
 
 	static ConsoleVariable<float> cvar_wall_lock_key_z("/wall_lock_key_z", 0.5);
@@ -1847,6 +1987,11 @@ void Entity::actWallLock()
 			wallLockInit = 1;
 			wallLockPickHealth = 50;
 			wallLockPreventLockpickExploit = 0;
+
+			if ( wallLockMaterial == 8 && wallLockBulletinState >= 6 )
+			{
+				wallLockInvertPower = 1;
+			}
 			if ( wallLockInvertPower != 0 )
 			{
 				updateNeighbors = true; // once off power the neighbours since needs an external kick
@@ -1868,15 +2013,18 @@ void Entity::actWallLock()
 				{
 					if ( players[i] && players[i]->entity )
 					{
-						if ( wallLockState == LOCK_NO_KEY )
+						if ( wallLockState == LOCK_NO_KEY && !(wallLockMaterial == 8 && wallLockBulletinState >= 6) )
 						{
 							if ( !players[i]->isLocalPlayer() )
 							{
 								if ( wallLockPower == 1 )
 								{
-									// already been lockpicked
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
-									playSoundEntity(this, 152, 64);
+									if ( wallLockMaterial != 8 )
+									{
+										// already been lockpicked
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+										playSoundEntity(this, 152, 64);
+									}
 								}
 								else if ( wallLockPlayerInteracting == players[i]->entity->getUID() )
 								{
@@ -1893,8 +2041,15 @@ void Entity::actWallLock()
 								}
 								else if ( wallLockPlayerInteracting != 0 )
 								{
-									// someone else is using that
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+									if ( wallLockMaterial == 8 )
+									{
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7575));
+									}
+									else
+									{
+										// someone else is using that
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+									}
 								}
 								else
 								{
@@ -1907,16 +2062,26 @@ void Entity::actWallLock()
 							{
 								if ( wallLockPower == 1 )
 								{
-									// already been lockpicked
-									messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
-									playSoundEntity(this, 152, 64);
+									if ( wallLockMaterial != 8 )
+									{
+										// already been lockpicked
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6430), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+										playSoundEntity(this, 152, 64);
+									}
 								}
 								else if ( wallLockPlayerInteracting != 0 )
 								{
 									// someone else is using that
 									if ( wallLockPlayerInteracting != players[i]->entity->getUID() )
 									{
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+										if ( wallLockMaterial == 8 )
+										{
+											messagePlayer(i, MESSAGE_INTERACTION, Language::get(7575));
+										}
+										else
+										{
+											messagePlayer(i, MESSAGE_INTERACTION, Language::get(6377), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+										}
 									}
 								}
 								else
@@ -1945,31 +2110,105 @@ void Entity::actWallLock()
 											steamStatisticUpdate(STEAM_STAT_PREMIUM_LOOTBOX, STEAM_STAT_INT, 1);
 										}
 
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6378), foundWallLockKey->getName());
+										if ( wallLockMaterial == 8 ) // void
+										{
+											messagePlayerColor(i, MESSAGE_INTERACTION, makeColorRGB(0, 255, 0), Language::get(7567));
+										}
+										else
+										{
+											messagePlayer(i, MESSAGE_INTERACTION, Language::get(6378), foundWallLockKey->getName());
+										}
 										consumeItem(foundWallLockKey, i);
 										wallLockState = LOCK_KEY_START;
 										serverUpdateEntitySkill(this, 0);
 
-										if ( !strncmp(map.filename, "backrooms", 9) )
+										if ( wallLockMaterial == 8 ) // void
 										{
-											if ( wallLockMaterial == 8 ) // void
+											int val = gameStatistics[STATISTICS_BACKROOMS_KEYS] + 1;
+											for ( int i = 0; i < MAXPLAYERS; ++i )
 											{
-												serverUpdatePlayerGameplayStats(0, STATISTICS_BACKROOMS_KEYS, 1);
+												serverUpdatePlayerGameplayStats(i, STATISTICS_BACKROOMS_KEYS, val);
 											}
 										}
 									}
 									else
 									{
-										// no matching key
-										messagePlayer(i, MESSAGE_INTERACTION, Language::get(6379), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
-										playSoundEntity(this, 152, 64);
+										if ( wallLockMaterial == 8 )
+										{
+											messagePlayer(i, MESSAGE_INTERACTION, Language::get(7565));
+										}
+										else
+										{
+											// no matching key
+											messagePlayer(i, MESSAGE_INTERACTION, Language::get(6379), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
+											playSoundEntity(this, 152, 64);
+										}
 									}
 								}
 							}
 						}
 						else
 						{
-							if ( wallLockState == LOCK_KEY_ACTIVE || wallLockState == LOCK_KEY_INACTIVE )
+							if ( wallLockMaterial == 8 )
+							{
+								if ( key )
+								{
+									auto keyChatter = ((key->skill[3]) >> (i * 8)) & 0xFF;
+									int line = wallLockBulletinState - keyChatter;
+									if ( line == 1 )
+									{
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7569));
+									}
+									else if ( line == 2 )
+									{
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7570));
+									}
+									else if ( line == 3 )
+									{
+										std::time_t timeNow = getTime();
+										struct tm* localTimeNow = nullptr;
+										localTimeNow = std::localtime(&timeNow);
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7571),
+											localTimeNow->tm_year + 1900, localTimeNow->tm_mon + 1, localTimeNow->tm_mday);
+									}
+									else if ( line == 4 )
+									{
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7572));
+									}
+									else if ( line == 5 )
+									{
+										int numplayers = 0;
+										for ( int i = 0; i < MAXPLAYERS; ++i )
+										{
+											if ( !client_disconnected[i] )
+											{
+												++numplayers;
+											}
+										}
+										if ( numplayers )
+										{
+											int player = local_rng.rand() % numplayers;
+											messagePlayer(i, MESSAGE_INTERACTION, Language::get(7573), stats[player]->name);
+										}
+									}
+									else if ( line == 6 )
+									{
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7574));
+									}
+									else
+									{
+										messagePlayer(i, MESSAGE_INTERACTION, Language::get(7568));
+									}
+									++keyChatter;
+									if ( keyChatter >= wallLockBulletinState )
+									{
+										keyChatter = 0;
+									}
+									key->skill[3] &= ~(0xFF << (i * 8));
+									key->skill[3] |= (keyChatter & 0xFF) << (i * 8);
+								}
+							}
+							else if ( wallLockState == LOCK_KEY_ACTIVE || wallLockState == LOCK_KEY_INACTIVE )
 							{
 								if ( wallLockState == LOCK_KEY_ACTIVE )
 								{
@@ -2011,6 +2250,8 @@ void Entity::actWallLock()
 	if ( key )
 	{
 		real_t& inset = key->fskill[0];
+
+		bool voidKey = key->sprite == 2726;
 		if ( wallLockState == LOCK_NO_KEY )
 		{
 			key->flags[INVISIBLE] = true;
@@ -2022,22 +2263,63 @@ void Entity::actWallLock()
 
 		if ( wallLockState == LOCK_KEY_START )
 		{
-			playSoundEntityLocal(this, 702 + local_rng.rand() % 5, 128);
+			if ( voidKey )
+			{
+				playSoundEntityLocal(this, 902, 128);
+			}
+			else
+			{
+				playSoundEntityLocal(this, 702 + local_rng.rand() % 5, 128);
+			}
 			wallLockState = LOCK_KEY_ENTER;
 			key->roll = 0.0;
-			inset = 1.0;
+			if ( voidKey )
+			{
+				inset = 2.0;
+			}
+			else
+			{
+				inset = 1.0;
+			}
 			fskill[0] = 0.0;
 		}
 		else if ( wallLockState == LOCK_KEY_ENTER )
 		{
 			fskill[0] = 0.0;
-			inset -= std::max(0.01, inset / 10.0);
+			if ( voidKey )
+			{
+				if ( inset >= 1.0 )
+				{
+					inset -= 0.025;
+				}
+				else
+				{
+					real_t prev = inset;
+					inset -= std::max(0.01, inset / 20.0);
+					if ( prev >= 0.25 && inset < 0.25 )
+					{
+						playSoundEntityLocal(this, 894, 128);
+					}
+				}
+			}
+			else
+			{
+				inset -= std::max(0.01, inset / 10.0);
+			}
 			if ( inset <= 0.001 )
 			{
 				inset = 0.0;
 				wallLockState = LOCK_KEY_ACTIVE_START;
-				playSoundEntityLocal(this, 56, 64);
+				if ( voidKey )
+				{
+					playSoundEntityLocal(this, 893, 128);
+				}
+				else
+				{
+					playSoundEntityLocal(this, 56, 64);
+				}
 			}
+
 		}
 		else if ( wallLockState == LOCK_KEY_ACTIVE_START )
 		{
@@ -2092,8 +2374,81 @@ void Entity::actWallLock()
 		key->focalz -= scaleDown / 2;
 
 		real_t travel = 0.95 + 1.5 * inset;
+		if ( voidKey )
+		{
+			travel = 2.0 * (0.95 + 1.5 * inset);
+			if ( inset >= 1.0 )
+			{
+				travel += inset - 1.0;
+			}
+			travel += 2.0;
+			travel -= 4.0 * sin(fskill[0]);
+			key->roll += key->fskill[1];
+			key->fskill[1] += 0.05 + inset * 0.2;
+			real_t scale = std::min(1.0, 1.0 - (inset - 1.0));
+			scale *= cos(fskill[0]);
+			key->scalex = scale;
+			key->scaley = scale;
+			key->scalez = scale;
+			//key->focalz += scale / 2;
+		}
+
 		key->x = this->x + travel * cos(this->yaw);
 		key->y = this->y + travel * sin(this->yaw);
+
+		if ( voidKey )
+		{
+			key->z = this->z - 3.5;
+			if ( wallLockState == LOCK_KEY_START
+				|| wallLockState == LOCK_KEY_ENTER )
+			{
+				if ( Entity* fx = spawnMagicParticleCustom(key, 2374, 0.15, 1.0) )
+				{
+					fx->roll = 0.0;
+					fx->pitch = PI / 2;
+					fx->x -= 2.0 * cos(key->yaw);
+					fx->y -= 2.0 * sin(key->yaw);
+					fx->vel_x = 0.5 * cos(key->yaw);
+					fx->vel_y = 0.5 * sin(key->yaw);
+					fx->scalex *= key->scalex;
+					fx->scaley *= key->scaley;
+					fx->scalez *= key->scalez;
+				}
+			}
+			else if ( wallLockState == LOCK_KEY_ACTIVE_START )
+			{
+				createParticleFociDark(this, SPELL_NONE, false);
+				for ( int i = 0; i < 2; ++i )
+				{
+					if ( Entity* fx = createParticleAOEIndicator(key, key->x, key->y, key->z, TICKS_PER_SECOND + 20, 16) )
+					{
+						fx->x += -3.0 * cos(yaw);
+						fx->y += -3.0 * sin(yaw);
+						fx->pitch = PI / 2;
+						fx->scalex = 0.5;
+						fx->scaley = 0.5;
+						fx->z -= 7.5;
+						fx->yaw = yaw;
+						fx->yaw += i * PI;
+						fx->actSpriteFollowUID = 0;
+						fx->actSpriteCheckParentExists = 0;
+
+						if ( auto indicator = AOEIndicators_t::getIndicator(fx->skill[10]) )
+						{
+							//indicator->arc = PI / 2;
+							indicator->indicatorColor = makeColorRGB(132, 47, 241);
+							//indicator->cacheType = AOEIndicators_t::CACHE_STAREMASTER_STARE;
+							indicator->loop = false;
+							indicator->gradient = 4;
+							indicator->framesPerTick = 2;
+							indicator->ticksPerUpdate = 1;
+							indicator->delayTicks = 0;
+							indicator->expireAlphaRate = 0.97;
+						}
+					}
+				}
+			}
+		}
 	}
 
 	if ( multiplayer != CLIENT )
@@ -2105,6 +2460,12 @@ void Entity::actWallLock()
 		// comment out power_to_neighbors if we dont want this running all the time
 		// running all the time matches switch behavior so that 1 thing toggling doesnt shut the network
 		// if multiple active mechanisms are also powering it
+
+		if ( wallLockMaterial == 8 && gameStatistics[STATISTICS_BACKROOMS_KEYS] < 6 )
+		{
+			updateNeighbors = false;
+			power_to_neighbors = false;
+		}
 
 		if ( updateNeighbors || power_to_neighbors ) 
 		{

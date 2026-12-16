@@ -13532,6 +13532,31 @@ void assignActions(map_t* map)
 					tempNode->deconstructor = &emptyDeconstructor;
 					tempNode->size = sizeof(Entity*);
 				}
+
+				if ( entity->wallLockMaterial == 8 )
+				{
+					// bulletin board objects
+					for ( int i = 0; i < 6; ++i )
+					{
+						Entity* childEntity = newEntity(2735 + i, 1, map->entities, nullptr); // lock
+						childEntity->parent = entity->getUID();
+						childEntity->x = entity->x + 4 * cos(entity->yaw);
+						childEntity->y = entity->y + 4 * sin(entity->yaw);
+						childEntity->z = entity->z - 0.5;
+						childEntity->yaw = entity->yaw;
+						childEntity->sizex = 1;
+						childEntity->sizey = 1;
+						childEntity->flags[PASSABLE] = true;
+						childEntity->flags[BLOCKSIGHT] = false;
+						childEntity->flags[UNCLICKABLE] = true;
+						childEntity->flags[PASSABLE] = true;
+						childEntity->flags[INVISIBLE] = true;
+						node_t* tempNode = list_AddNodeLast(&entity->children);
+						tempNode->element = childEntity; // add the node to the children list.
+						tempNode->deconstructor = &emptyDeconstructor;
+						tempNode->size = sizeof(Entity*);
+					}
+				}
 			}
 				break;
 			case 212:

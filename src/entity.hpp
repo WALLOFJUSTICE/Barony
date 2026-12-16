@@ -720,6 +720,7 @@ public:
 	Sint32& wallLockPickableSkeletonKey; //skill[13]
 	Sint32& wallLockPreventLockpickExploit; //skill[14]
 	Sint32& wallLockAutoGenKey; //skill[15]
+	Sint32& wallLockBulletinState = skill[16];
 
 	//--THROWN PROJECTILE--
 	Sint32& thrownProjectilePower; //skill[19]

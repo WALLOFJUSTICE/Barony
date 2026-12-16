@@ -1231,6 +1231,10 @@ void serverUpdatePlayerGameplayStats(int player, int gameplayStat, int changeval
 		{
 			gameStatistics[gameplayStat] |= changeval;
 		}
+		else if ( gameplayStat == STATISTICS_BACKROOMS_KEYS )
+		{
+			gameStatistics[gameplayStat] = changeval;
+		}
 		else if ( gameplayStat == STATISTICS_BARDIC_INSPIRATION )
 		{
 			if ( changeval == 0 )
@@ -6213,6 +6217,10 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		{
 			gameStatistics[gameplayStat] = changeval;
 		}
+		else if ( gameplayStat == STATISTICS_BACKROOMS_KEYS )
+		{
+			gameStatistics[gameplayStat] = changeval;
+		}
 		else if ( gameplayStat == STATISTICS_FLAVORTOWN )
 		{
 			gameStatistics[gameplayStat] |= changeval;
@@ -7807,6 +7815,11 @@ static std::unordered_map<Uint32, void(*)()> clientPacketHandlers = {
 		bool increaseDurability = net_packet->data[8] == 1 ? true : false;
 		processMovementChargingInventory(players[clientnum]->entity, amount, increaseDurability);
 	} },
+
+	{ 'BCKR', []() {
+		int val = SDLNet_Read32(&net_packet->data[4]);
+		Player::PlayerMechanics_t::backroomsTimer = std::max(0, val);
+	} },
 };
 
 void clientHandlePacket()
@@ -8753,7 +8766,14 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 				Uint16 key = SDLNet_Read16(&net_packet->data[10]);
 				if ( key >= WOODEN_SHIELD && key < NUMITEMS )
 				{
-					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6378), items[key].getIdentifiedName());
+					if ( entity->wallLockMaterial == 8 ) // void
+					{
+						messagePlayerColor(player, MESSAGE_INTERACTION, makeColorRGB(0, 255, 0), Language::get(7567));
+					}
+					else
+					{
+						messagePlayer(player, MESSAGE_INTERACTION, Language::get(6378), items[key].getIdentifiedName());
+					}
 					Compendium_t::Events_t::eventUpdateWorld(player, Compendium_t::CPDM_KEYLOCK_UNLOCKED_KEY, "wall locks", 1);
 					Compendium_t::Events_t::eventUpdate(player, Compendium_t::CPDM_KEYLOCK_UNLOCKED_KEY, (ItemType)key, 1);
 					if ( key == KEY_IRON )
@@ -8779,18 +8799,26 @@ static std::unordered_map<Uint32, void(*)()> serverPacketHandlers = {
 
 				entity->wallLockState = Entity::WallLockStates::LOCK_KEY_START;
 				serverUpdateEntitySkill(entity, 0);
-				if ( !strncmp(map.filename, "backrooms", 9) )
+				if ( entity->wallLockMaterial == 8 ) // void
 				{
-					if ( entity->wallLockMaterial == 8 ) // void
+					int val = gameStatistics[STATISTICS_BACKROOMS_KEYS] + 1;
+					for ( int i = 0; i < MAXPLAYERS; ++i )
 					{
-						serverUpdatePlayerGameplayStats(0, STATISTICS_BACKROOMS_KEYS, 1);
+						serverUpdatePlayerGameplayStats(i, STATISTICS_BACKROOMS_KEYS, val);
 					}
 				}
 			}
 			else if ( entity->wallLockState == Entity::WallLockStates::LOCK_NO_KEY && net_packet->data[9] == 0 )
 			{
-				messagePlayer(player, MESSAGE_INTERACTION, Language::get(6379));
-				playSoundEntity(entity, 152, 64);
+				if ( entity->wallLockMaterial == 8 )
+				{
+					messagePlayer(player, MESSAGE_INTERACTION, Language::get(7565));
+				}
+				else
+				{
+					messagePlayer(player, MESSAGE_INTERACTION, Language::get(6379));
+					playSoundEntity(entity, 152, 64);
+				}
 			}
 			entity->wallLockClientInteractDelay = 0;
 			entity->wallLockPlayerInteracting = 0;

@@ -6619,6 +6619,16 @@ void actMonster(Entity* my)
 								}
 #endif
 
+								if ( myStats->type == SHADOW && myStats->getAttribute("special_npc") == "the entity" )
+								{
+									int x = my->x / 16;
+									int y = my->y / 16;
+									if ( map.tileHasAttribute(x, y, 0, map_t::TILE_ATTRIBUTE_START_ROOM) )
+									{
+										doIdleSound = false;
+									}
+								}
+
 								if ( doIdleSound )
 								{
 									// MONSTER_SOUND general sfx

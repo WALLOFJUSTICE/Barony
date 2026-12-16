@@ -49,7 +49,7 @@ void Item::applySkeletonKey(int player, Entity& entity)
 		}
 		interacted = true;
 	}
-	else if ( entity.behavior == &actWallLock )
+	else if ( entity.behavior == &actWallLock && entity.wallLockMaterial != 8 )
 	{
 		if ( entity.wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
 		{
@@ -636,7 +636,7 @@ void Item::applyLockpick(int player, Entity& entity)
 			}
 		}
 	}
-	else if ( entity.behavior == &actWallLock )
+	else if ( entity.behavior == &actWallLock && entity.wallLockMaterial != 8 )
 	{
 		if ( entity.wallLockState != Entity::WallLockStates::LOCK_NO_KEY )
 		{

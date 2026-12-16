@@ -15014,6 +15014,7 @@ void floorMagicClientReceive(Entity* my)
 	}
 	else if ( my->actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_PATH
 		|| my->actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF
+		|| my->actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_VOID
 		|| my->actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_TILE_VOID
 		|| my->actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_SUSTAIN
 		|| my->actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_SUSTAIN_EXPAND
@@ -15052,6 +15053,7 @@ void floorMagicParticleSetUID(Entity& fx, bool noupdate)
 	val |= (((Uint16)(0) & 0xFFF) << 8);
 	if ( fx.actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_PATH
 		|| fx.actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF
+		|| fx.actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_VOID
 		|| fx.actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_SUSTAIN
 		|| fx.actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_SUSTAIN_EXPAND
 		|| fx.actfloorMagicType == ParticleTimerEffect_t::EFFECT_ROOTS_TILE
@@ -20681,6 +20683,20 @@ void actParticleTimer(Entity* my)
 					floorMagicParticleSetUID(*fx, true);
 				}
 			}
+			else if ( my->particleTimerCountdownAction == PARTICLE_TIMER_ACTION_ROOTS1_VOID )
+			{
+				if ( my->ticks == 1 && multiplayer != CLIENT )
+				{
+					Entity* fx = createFloorMagic(ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID,
+						2199, my->x, my->y, 7.5, my->yaw, PARTICLE_LIFE);
+					//playSoundEntity(fx, data.sfx, 64);
+					fx->parent = my->getUID();
+					fx->actmagicNoParticle = 1;
+					fx->sizex = 6;
+					fx->sizey = 6;
+					floorMagicParticleSetUID(*fx, true);
+				}
+			}
 			else if ( my->particleTimerCountdownAction == PARTICLE_TIMER_ACTION_ROOTS_SUSTAIN )
 			{
 				if ( my->ticks == 1 && multiplayer != CLIENT )
@@ -22563,6 +22579,7 @@ void actParticleTimer(Entity* my)
 							fx->actmagicNoParticle = 1;
 						}
 						else if ( data.effectType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF
+							|| data.effectType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_VOID
 							|| data.effectType == ParticleTimerEffect_t::EFFECT_ROOTS_SELF_SUSTAIN
 							|| data.effectType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN_EXPAND
 							|| data.effectType == ParticleTimerEffect_t::EFFECT_ROOTS_TILE
@@ -25990,6 +26007,7 @@ void actParticleFloorMagic(Entity* my)
 		}
 
 		if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF
+			|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID
 			|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_TILE
 			|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_TILE_VOID
 			|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN
@@ -26343,6 +26361,7 @@ void actParticleFloorMagic(Entity* my)
 			}*/
 		}
 		else if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF
+			|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID
 			|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN )
 		{
 			BaronyRNG rng;
@@ -26386,12 +26405,17 @@ void actParticleFloorMagic(Entity* my)
 				}
 				int numLocations = locations.size();
 
+				int sprite = 1766;
+				if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID )
+				{
+					sprite = 2200;
+				}
 				real_t dist = 24.0 - 8.0 * i;
 				while ( locations.size() )
 				{
 					int pick = rng.rand() % locations.size();
 					float yaw = locations[pick];
-					Entity* root = createParticleRoot(1766, my->x + dist * cos(yaw), my->y + dist * sin(yaw),
+					Entity* root = createParticleRoot(sprite, my->x + dist * cos(yaw), my->y + dist * sin(yaw),
 						7.5, rng.rand() % 360 * (PI / 180.0), PARTICLE_LIFE);
 					root->focalz = -0.5;
 					int roll = rng.rand() % 8;
@@ -26459,6 +26483,7 @@ void actParticleFloorMagic(Entity* my)
 
 			int radius = 1;
 			if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF
+				|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID
 				|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN
 				|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_TILE
 				|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN_EXPAND )
@@ -27201,6 +27226,7 @@ void actParticleFloorMagic(Entity* my)
 							}
 						}
 						else if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF
+							|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID
 							|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN
 							|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN_EXPAND
 							|| my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_TILE
@@ -27220,7 +27246,7 @@ void actParticleFloorMagic(Entity* my)
 							if ( stats && entityDist(my, entity) < radius * 16.0 + 16.0 )
 							{
 								if ( !entity->monsterIsTargetable() || entity == caster ) { continue; }
-								if ( caster )
+								if ( caster || my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID )
 								{
 									if ( caster && caster->behavior == &actMonster )
 									{
@@ -27238,6 +27264,11 @@ void actParticleFloorMagic(Entity* my)
 												continue;
 											}
 										}
+									}
+
+									if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID )
+									{
+										if ( stats->type == SHADOW ) { continue; }
 									}
 
 									// check overlapping roots
@@ -27294,11 +27325,14 @@ void actParticleFloorMagic(Entity* my)
 										int bonusEffect = 0;
 										if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_SUSTAIN )
 										{
-											if ( Stat* casterStats = caster->getStats() )
+											if ( caster )
 											{
-												if ( casterStats->type == DRYAD && casterStats->getEffectActive(EFF_GROWTH) >= 2 )
+												if ( Stat* casterStats = caster->getStats() )
 												{
-													bonusEffect = std::max(bonusEffect, casterStats->getEffectActive(EFF_GROWTH) - 1);
+													if ( casterStats->type == DRYAD && casterStats->getEffectActive(EFF_GROWTH) >= 2 )
+													{
+														bonusEffect = std::max(bonusEffect, casterStats->getEffectActive(EFF_GROWTH) - 1);
+													}
 												}
 											}
 										}
@@ -27309,6 +27343,10 @@ void actParticleFloorMagic(Entity* my)
 											if ( entity->setEffect(EFF_ROOTED, true, TICKS_PER_SECOND, false) )
 											{
 												spawnMagicEffectParticles(entity->x, entity->y, entity->z, 1758);
+											}
+											if ( my->actfloorMagicType == ParticleTimerEffect_t::EffectType::EFFECT_ROOTS_SELF_VOID )
+											{
+												entity->setEffect(EFF_SLOW, true, 3 * TICKS_PER_SECOND, false);
 											}
 											if ( parentTimer && parentTimer->particleTimerVariable3 == SPELL_BLADEVINES )
 											{

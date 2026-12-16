@@ -2238,7 +2238,7 @@ void Entity::colliderAssignProperties(Entity* entity, bool mapGeneration, map_t*
 				{
 					if ( picked < 1000 )
 					{
-						if ( entity->entity_rng->rand() % 5 > 0 )
+						if ( entity->entity_rng->rand() % 5 > 0 || picked == 11 )
 						{
 							picked += 1000;
 						}
@@ -2606,7 +2606,19 @@ void actColliderDecoration(Entity* my)
 
 			if ( my->colliderCurrentHP > 0 )
 			{
-				if ( my->colliderSpellEvent > 0 )
+				bool delaySpellEvent = false;
+				if ( (my->colliderSpellEvent % 1000) == 10 || (my->colliderSpellEvent % 1000) == 11 )
+				{
+					if ( !strncmp(map.filename, "backrooms", 9) )
+					{
+						if ( gameStatistics[STATISTICS_BACKROOMS_KEYS] < 3 )
+						{
+							delaySpellEvent = true;
+						}
+					}
+				}
+
+				if ( my->colliderSpellEvent > 0 && !delaySpellEvent )
 				{
 					if ( my->colliderCreatedParent != 0 && my->ticks >= 10 * TICKS_PER_SECOND )
 					{
@@ -2763,9 +2775,27 @@ void actColliderDecoration(Entity* my)
 						}
 						if ( found )
 						{
+							if ( effectType == 10 || effectType == 11 )
+							{
+								my->colliderCurrentHP = 0;
+								if ( effectType == 10 )
+								{
+									if ( floorMagicCreateRoots(my->x, my->y, my, 0, SPELL_ROOTS, 5 * TICKS_PER_SECOND, PARTICLE_TIMER_ACTION_ROOTS1_VOID, true) )
+									{
+										//spawnMagicEffectParticles(my->x, my->y, my->z, 171);
+										//playSoundEntity(my, 171, 128);
+										createParticleFociDark(my, SPELL_NONE, true, true);
+										playSoundEntity(my, 912, 128);
+										playSoundEntity(my, 911, 128);
+									}
+								}
+							}
+							else
+							{
+								my->colliderSpellEventTrigger = 1 + local_rng.rand() % 75;
+								serverUpdateEntitySkill(my, 21);
+							}
 							my->colliderSpellEventCooldown = 4 * TICKS_PER_SECOND;
-							my->colliderSpellEventTrigger = 1 + local_rng.rand() % 75;
-							serverUpdateEntitySkill(my, 21);
 						}
 					}
 				}

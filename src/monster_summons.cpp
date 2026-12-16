@@ -1791,6 +1791,15 @@ void hologramAnimate(Entity* my, Stat* myStats, double dist)
 
 		my->z = 0.0;
 		my->creatureHandleLiftZ();
+
+		if ( ((my->ticks % (8 * TICKS_PER_SECOND)) == (my->getUID() % (8 * TICKS_PER_SECOND))) && hologramParent && hologramParent->getRace() == SHADOW )
+		{
+			bool doIdleSound = true;
+			if ( doIdleSound )
+			{
+				MONSTER_SOUND = playSoundEntity(my, 313 + (local_rng.rand() % 3), 128);
+			}
+		}
 	}
 
 	int bodypart = 0;

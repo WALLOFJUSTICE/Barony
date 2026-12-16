@@ -515,6 +515,85 @@ void shadowMoveBodyparts(Entity* my, Stat* myStats, double dist)
 				*cvar_shadow_spell += 1;
 			}
 		}
+
+		if ( myStats->getAttribute("special_npc") == "the entity" )
+		{
+			int progress = std::min(gameStatistics[STATISTICS_BACKROOMS_KEYS], 6);
+			if ( my->ticks == (100 - (15 * progress)) * TICKS_PER_SECOND )
+			{
+				if ( !uidToEntity(my->monsterTarget) && my->monsterSpecialTimer == 0 && my->monsterSpecialState == 0 )
+				{
+					//messagePlayer(0, "Shadow idle telepotty.");
+					my->monsterSpecialState = SHADOW_TELEPORT_ONLY;
+					my->monsterSpecialTimer = MONSTER_SPECIAL_COOLDOWN_SHADOW_PASIVE_TELEPORT;
+					my->shadowTeleportToTarget(nullptr, 3); // teleport in closer range
+					my->monsterState = MONSTER_STATE_WAIT;
+				}
+			}
+			if ( (my->ticks % (TICKS_PER_SECOND * 30)) == 0 )
+			{
+				int chance = 7 - progress;
+				if ( chance > 0 )
+				{
+					if ( local_rng.rand() % chance == 0 )
+					{
+						Player::PlayerMechanics_t::backroomsTimer = (2 + progress) * TICKS_PER_SECOND;
+						if ( my->monsterState == MONSTER_STATE_WAIT )
+						{
+							my->monsterMoveTime = 0;
+						}
+						for ( int i = 1; i < MAXPLAYERS; ++i )
+						{
+							if ( !client_disconnected[i] )
+							{
+								strcpy((char*)net_packet->data, "BCKR");
+								SDLNet_Write32(Player::PlayerMechanics_t::backroomsTimer, &net_packet->data[4]);
+								net_packet->address.host = net_clients[i - 1].host;
+								net_packet->address.port = net_clients[i - 1].port;
+								net_packet->len = 8;
+								sendPacketSafe(net_sock, -1, net_packet, i - 1);
+							}
+						}
+					}
+				}
+			}
+			if ( my->monsterSpecialState == 0 && my->monsterSpecialTimer == 0 )
+			{
+				if ( (my->ticks % (TICKS_PER_SECOND * 40)) == (TICKS_PER_SECOND * 15) )
+				{
+					int chance = 7 - progress;
+					if ( chance > 0 )
+					{
+						if ( local_rng.rand() % chance == 0 )
+						{
+							std::vector<Entity*> targets;
+							for ( int i = 0; i < MAXPLAYERS; ++i )
+							{
+								if ( players[i]->entity )
+								{
+									targets.push_back(players[i]->entity);
+								}
+							}
+
+							if ( targets.size() )
+							{
+								CastSpellProps_t props;
+								Entity* target = targets[local_rng.rand() % targets.size()];
+								props.target_x = my->x;
+								props.target_y = my->y;
+								props.targetUID = target->getUID();
+								castSpell(my->getUID(), getSpellFromID(SPELL_HOLOGRAM), true, false, false, &props);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if ( Player::PlayerMechanics_t::backroomsTimer > 0 )
+	{
+		--Player::PlayerMechanics_t::backroomsTimer;
 	}
 
 	//Shadow stares you down while he does his special ability windup, and any of his spellcasting animations.

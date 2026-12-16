@@ -3365,6 +3365,7 @@ void Player::init() // for use on new/restart game, UI related
 	mechanics.divineOfferingsHistory.clear();
 	mechanics.divineEventsOnFloor.clear();
 	mechanics.divineOfferingsMadeOnFloor.clear();
+	Player::PlayerMechanics_t::backroomsTimer = 0;
 
 	inventoryUI.appraisal.appraisalProgressionItems.clear();
 	inventoryUI.appraisal.manual_appraised_item = 0;
@@ -3396,6 +3397,7 @@ Player::PlayerMechanics_t::~PlayerMechanics_t()
 	}
 	phaseOtherStats.clear();
 }
+int Player::PlayerMechanics_t::backroomsTimer = 0;
 
 void Player::cleanUpOnEntityRemoval()
 {
@@ -3479,6 +3481,7 @@ void Player::cleanUpOnEntityRemoval()
 	mechanics.donationClaimed = false;
 	mechanics.client_hunger_score = 0;
 	mechanics.liturgyTextSequence.clear();
+	Player::PlayerMechanics_t::backroomsTimer = 0;
 
 	for ( int i = 0; i <= NUMEFFECTS; ++i )
 	{
@@ -4678,6 +4681,10 @@ void Player::WorldUI_t::setTooltipActive(Entity& tooltip)
 		{
 			interactText += Language::get(6354); // "use shrine";
 		}
+		else if ( parent->behavior == &::actWallLock && parent->wallLockMaterial == 8 )
+		{
+			interactText = Language::get(4023); // "Inspect"
+		}
 		else if ( parent->behavior == &::actWallLock )
 		{
 			static char buf[256] = "";
@@ -5359,7 +5366,7 @@ void Player::WorldUI_t::handleTooltips()
 								}
 							}
 						}
-						else if ( parent->behavior == &actWallLock )
+						else if ( parent->behavior == &actWallLock && parent->wallLockMaterial != 8 )
 						{
 							std::string wallLockStringNoKey;
 							std::string wallLockStringActivate;

@@ -257,6 +257,51 @@ void sound_update(int player, int index, int numplayers)
 				}
 			}
 		}
+
+		if ( soundAmbient_group )
+		{
+			if ( !strncmp(map.filename, "backrooms.lmp", 9) )
+			{
+				int numChannels = 0;
+				soundAmbient_group->getNumChannels(&numChannels);
+				if ( numChannels )
+				{
+					for ( int i = 0; i < numChannels; ++i )
+					{
+						FMOD::Channel* channel = nullptr;
+						soundAmbient_group->getChannel(i, &channel);
+						if ( channel )
+						{
+							bool playing = false;
+							channel->isPlaying(&playing);
+							if ( playing )
+							{
+								FMOD::Sound* sound = nullptr;
+								channel->getCurrentSound(&sound);
+								if ( sound && (sound == sounds[707] || sound == sounds[708]) )
+								{
+									float volume = 0.f;
+									channel->getVolume(&volume);
+
+									if ( Player::PlayerMechanics_t::backroomsTimer > 0 )
+									{
+										volume -= fadeout_increment * 5;
+										volume = std::max(0.75f, volume);
+										channel->setVolume(volume);
+									}
+									else
+									{
+										volume += fadein_increment * 5;
+										volume = std::min(1.f, volume);
+										channel->setVolume(volume);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
 #endif
 
 #ifdef DEBUG_EVENT_TIMERS

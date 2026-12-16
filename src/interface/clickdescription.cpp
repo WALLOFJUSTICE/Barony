@@ -342,7 +342,11 @@ void clickDescription(int player, Entity* entity)
 						}
 					}
 
-					if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
+					if ( wallLockMaterial == 8 )
+					{
+						messagePlayer(player, MESSAGE_INSPECTION, Language::get(7564));
+					}
+					else if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
 					{
 						messagePlayer(player, MESSAGE_INSPECTION, Language::get(6394), Language::get(wallLockMaterial == 8 ? 7550 : (6383 + wallLockMaterial)));
 					}

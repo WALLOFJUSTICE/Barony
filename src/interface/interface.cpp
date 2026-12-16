@@ -29633,6 +29633,10 @@ std::string CalloutRadialMenu::setCalloutText(Field* field, const char* iconName
 			{
 				objectName = Language::get(6986);
 			}
+			else if ( entity->behavior == &actWallLock && entity->wallLockMaterial == 8 )
+			{
+				objectName = Language::get(7566);
+			}
 			else if ( entity->behavior == &actEternalShrine
 				|| entity->behavior == &actEternalShrineLimb )
 			{
@@ -30144,15 +30148,22 @@ CalloutRadialMenu::CalloutType CalloutRadialMenu::getCalloutTypeForEntity(const 
 		|| parent->sprite == 2726 )
 	{
 		int wallLockState = parent->wallLockState;
+		int wallLockMaterial = parent->wallLockMaterial;
 		if ( (parent->sprite >= 1585 && parent->sprite <= 1592)
 			|| parent->sprite == 2726 )
 		{
 			if ( Entity* lock = uidToEntity(parent->parent) )
 			{
 				wallLockState = lock->wallLockState;
+				wallLockMaterial = lock->wallLockMaterial;
 			}
 		}
-		if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
+
+		if ( wallLockMaterial == 8 )
+		{
+			type = CALLOUT_TYPE_GENERIC_INTERACTABLE;
+		}
+		else if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
 		{
 			type = CALLOUT_TYPE_WALL_LOCK;
 		}
@@ -32570,7 +32581,15 @@ bool CalloutRadialMenu::allowedInteractEntity(Entity& selectedEntity, bool updat
 				wallLockMaterial = parent->wallLockMaterial;
 			}
 		}
-		if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
+
+		if ( wallLockMaterial == 8 )
+		{
+			if ( updateInteractText )
+			{
+				strcat(interactText, Language::get(7566));
+			}
+		}
+		else if ( wallLockState == Entity::WallLockStates::LOCK_NO_KEY )
 		{
 			if ( updateInteractText )
 			{
