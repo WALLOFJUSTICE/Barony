@@ -7743,50 +7743,39 @@ to accept invitation.#
 
 7434 "Be ye blessed,"
  "Not as the Eternals prepared the world for thee,"
- "But as thou shape thyself to their holy ways."#
-7435 "In thy strength,"
- "Abandon ye thy pride for its providence,"
+ "But as thou shape thyself to their glory."#
+7435 "Abandon ye faith in thy strength,"
  "For the Eternals lend grace,"
  "Even unto the rodents of the fields."#
 7436 "Wherever thou findest justice,"
- "Courage, love, duty, wisdom, truth, and mercy,"
+ "Courage, duty, wisdom, truth, and mercy,"
  "Thou findest the Eternals also."#
 7437 "Those among ye,"
  "Who art discouraged, weak, hungry, and poor,"
- "Seek ye the path of the Eternals,"
- "And peace thou shalt find."#
+ "Seek ye the path of the Eternals."#
 7438 "Among ye who pursue only the favor of men,"
  "And store up wealth to thine own honor,"
  "Demons dwell within thee already."#
-7439 "The wise man,"
- "Knoweth his fortune persists by grace."
- "The fool,"
- "Believeth in his own value as fortune's source."#
+7439 "The fool believeth his value maketh fortune."
+ "The wise man knoweth fortune is gained by grace."#
 7440 "Take ye the greatest duty thou might bear,"
  "For the Eternals rise up to bear it with thee,"
  "But they abandon those who bear none."#
-7441 "Seek ye not vengeance,"
- "For Eternity lies not with grudges which die with time."
- "Seek instead justice,"
- "And meter it as thou wouldst upon thyself."#
+7441 "Seek ye not vengeance, for grudges die,"
+ "They do not dwell in Eternity."
+ "Mete justice as thou wouldst upon thyself."#
 7442 "Before thou knewest the Eternals,"
- "They were known to thee,"
- "In thy mothers' compassion,"
- "Thy fathers' duty, thy brothers' vigilance,"
- "And thy neighbors' generosity."#
+ "They were known to thee by the virtues,"
+ "Of thy father, thy mother, and thy neighbor."#
 7443 "With survival as thy mask,"
- "Thou tradest grace for greed, and bore it as a virtue."
- "Thou demons,"
+ "Thou tradest grace for power, and bore it as a virtue."
  "Thy vile ways bringest chaos and death as its reward."#
-7444 "Eagerly thou dost carry earthen treasures,"
- "Rejecting what thy spirit requireth."
+7444 "Eagerly thou carrieth material treasures,"
  "Repent! Offer thy burdens to the Eternals,"
  "And thy shackles shall surely unbind."#
-7445 "A man who lives each day,"
- "To his own glory shall surely die,"
- "And his deeds shall be forgotten."
- "He who lives for the glory of Eternity",
- "Shall dwell there forever."#
+7445 "A man who dedicates his life,"
+ "To his own glory is forgotten."
+ "Instead, pursueth Eternity, forever enduring."#
 7446 The saw blade cuts through you!#
 7447 shrine#
 7448 cuts their life into pieces with a saw blade.#
@@ -7930,5 +7919,26 @@ INITIALIZING %s V1.3
 7561 Your amulet preserves your body from change!#
 7562 Your mace glows with destruction!#
 7563 Your weapon's potential feels weaker...#
+7564 You see a corkwood board.#
+7565 The board seems to call out for memories from the void.#
+7566 board#
+7567 Your void shard begins to float towards the board!#
+7568 Colorful pins are pressed into the corkwood.#
+7569 A pinned page says: 
+ "Please cooperate for a happy workplace!"
+ It's followed by a list of rules.#
+7570 Three small colorful papers are stuck here:
+ "Unlearn bad habits!", "Retrain to new processes!",
+ and "Pursue excellence!"#
+7571 A thin booklet is pinned here. It reads: 
+ "%04d-%02d-%02d"#
+7572 A red, glossy strip reads:
+ "Often, roads to success are under construction."#
+7573 Two small images show humans with flagons and pastries.
+ They are labeled, "Savoring the moment with
+ %s!"#
+7574 An envelope is pinned to the frame, stuffed with small notes.
+ It is labeled: "Express gratitude."#
+7575 The board is currently in use.#
 
 7999 END#

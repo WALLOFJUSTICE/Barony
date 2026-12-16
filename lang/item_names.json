@@ -2350,8 +2350,8 @@
 			"name_unidentified": "silver sword"
 		},
 		"key_void": {
-			"name_identified": "void key",
-			"name_unidentified": "void key"
+			"name_identified": "void fragment",
+			"name_unidentified": "void fragment"
 		},
 		"food_gryphon_egg": {
 			"name_identified": "egg",
